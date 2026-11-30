@@ -36,6 +36,23 @@ const staggerMs = Math.min(160, 1600 / Math.max(1, photos.length - 1));
   <main class="gallery-main flex-1 h-screen relative overflow-hidden">
     <div class="absolute inset-0 gradient-bg -z-10"></div>
     <div class="photo-wall" data-photo-wall>
+      <template data-photo-preview>
+        <dialog class="gallery-preview" aria-label="Photo preview">
+          <div class="gallery-preview-stage">
+            <button type="button" class="gallery-preview-image" aria-label="Close photo preview"></button>
+          </div>
+          {photos.length > 1 && (
+            <div class="gallery-preview-pager" role="group" aria-label="Photo navigation">
+              <button type="button" data-photo-step="-1" aria-label="Previous photo"></button>
+              <output aria-live="polite" aria-atomic="true">
+                <span class="sr-only">Photo </span><strong data-photo-number></strong>
+                <span aria-hidden="true"> / </span><span class="sr-only"> of </span>{photos.length}
+              </output>
+              <button type="button" data-photo-step="1" aria-label="Next photo"></button>
+            </div>
+          )}
+        </dialog>
+      </template>
       {photos.map((photo, index) => {
         const sizes = photoWallSizes(photo.scale ?? 1);
         return (
