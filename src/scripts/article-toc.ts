@@ -16,6 +16,8 @@ function initializeArticleTOC() {
   let sections: { heading: HTMLElement; link: HTMLAnchorElement }[] | undefined;
   let stopTracking: (() => void) | undefined;
   let active: HTMLAnchorElement | undefined;
+  let activeChapter: HTMLElement | null | undefined;
+  let openedByScroll: HTMLDetailsElement | undefined;
   let frame: number | undefined;
 
   function highlight() {
@@ -37,6 +39,16 @@ function initializeArticleTOC() {
     next?.classList.add('active');
     next?.setAttribute('aria-current', 'location');
     active = next;
+
+    const chapter = next?.closest<HTMLElement>('.toc-chapter');
+    if (chapter !== activeChapter) {
+      // Leave manually opened chapters available, and keep a focused link visible.
+      if (openedByScroll && !openedByScroll.contains(document.activeElement)) openedByScroll.open = false;
+      const details = chapter?.querySelector('details');
+      openedByScroll = details && !details.open ? details : undefined;
+      if (openedByScroll) openedByScroll.open = true;
+      activeChapter = chapter;
+    }
   }
 
   function schedule() {
