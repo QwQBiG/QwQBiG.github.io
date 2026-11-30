@@ -28,6 +28,7 @@ const poetryCollection = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string().optional(),
+    excerpt: z.string().optional(),
     date: z.date(),
     tags: z.array(z.string()).default([]),
     // 诗歌类型/体裁

@@ -7,6 +7,9 @@ tags: ["英文诗", "随吐集", "正篇", "早期作品"]
 genre: "英文诗"
 mood: []
 pin: false
+excerpt: |-
+  Before love's deadline seals its fate,
+  Let's seize our date, before it's too late.
 ---
 
 

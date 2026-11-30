@@ -74,7 +74,7 @@ const pageDescription = "A collection of original poems.";
             <a
               data-astro-prefetch={readingListPrefetch(index)}
               href={`/poetry/${post.slug}/`}
-              class="group block p-6 bg-white/30 backdrop-blur-sm rounded-2xl border border-white/50 hover:bg-white/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+              class="group flex min-w-0 flex-col p-6 bg-white/30 backdrop-blur-sm rounded-2xl border border-white/50 hover:bg-white/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
             >
               <div class="flex items-start justify-between gap-2 mb-3">
                 <div class="flex min-w-0 items-center gap-2">
@@ -94,13 +94,15 @@ const pageDescription = "A collection of original poems.";
                 )}
               </div>
 
-              {post.data.description && (
+              {post.data.description?.trim() && post.data.description.trim() !== post.data.title.trim() ? (
                 <p class="text-text-secondary text-sm mb-4 line-clamp-2">
                   {post.data.description}
                 </p>
+              ) : post.data.excerpt && (
+                <p class="poem-excerpt text-text-secondary text-sm leading-relaxed mb-4" lang={post.data.genre === '英文诗' ? 'en' : 'zh-CN'}>{post.data.excerpt}</p>
               )}
 
-              <div class="flex items-center justify-between text-xs text-text-muted">
+              <div class="mt-auto flex items-center justify-between text-xs text-text-muted">
                 <time datetime={post.data.date.toISOString()}>
                   {formatDisplayDate(post.data.date)}
                 </time>
@@ -128,3 +130,11 @@ const pageDescription = "A collection of original poems.";
 
   <Footer />
 </Layout>
+
+<style>
+  .poem-excerpt {
+    font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+</style>
