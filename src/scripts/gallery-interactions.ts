@@ -13,6 +13,7 @@ function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeB
   const desktop = photoPreviewSize(dimensions, false);
   closeButton.style.setProperty('--preview-compact-width', compact);
   closeButton.style.setProperty('--preview-width', desktop);
+  closeButton.style.setProperty('--preview-ratio', String(dimensions.previewWidth / dimensions.previewHeight));
   closeButton.style.aspectRatio = `${dimensions.previewWidth} / ${dimensions.previewHeight}`;
 
   const holder = full.parentElement!;
@@ -65,14 +66,15 @@ function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeB
 }
 
 function openPreview(card: HTMLAnchorElement, onClose: () => void) {
-  const photos = [...card.parentElement!.querySelectorAll<HTMLAnchorElement>('a.photo-card[data-photo-id]')];
+  const wall = card.parentElement!;
+  const photos = [...wall.querySelectorAll<HTMLAnchorElement>('a.photo-card[data-photo-id]')];
   let index = photos.indexOf(card);
-  const dialog = document.createElement('dialog');
-  dialog.className = 'gallery-preview';
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.setAttribute('aria-label', 'Close photo preview');
-  dialog.append(closeButton);
+  const template = wall.querySelector<HTMLTemplateElement>('[data-photo-preview]')!;
+  const dialog = template.content.querySelector('dialog')!.cloneNode(true) as HTMLDialogElement;
+  const closeButton = dialog.querySelector<HTMLButtonElement>('.gallery-preview-image')!;
+  const pager = dialog.querySelector<HTMLElement>('.gallery-preview-pager');
+  const number = pager?.querySelector<HTMLElement>('[data-photo-number]');
+  if (number) number.textContent = String(index + 1);
   let releasePhoto = displayPhoto(card, dialog, closeButton);
 
   function changePhoto(step: number) {
@@ -80,13 +82,14 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
     releasePhoto();
     index = (index + step + photos.length) % photos.length;
     releasePhoto = displayPhoto(photos[index], dialog, closeButton);
+    if (number) number.textContent = String(index + 1);
   }
   function dispose() {
     if (!dialog.isConnected) return;
     if (dialog.open) dialog.close();
     releasePhoto();
     dialog.remove();
-    if (photos[index] !== card) photos[index].focus({ preventScroll: true });
+    photos[index].focus({ preventScroll: true });
     onClose();
   }
   function dismiss() {
@@ -110,7 +113,7 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   let swiped = false;
   dialog.addEventListener('pointerdown', event => {
     swiped = false;
-    start = event.pointerType === 'touch' && event.isPrimary
+    start = event.pointerType === 'touch' && event.isPrimary && !pager?.contains(event.target as Node)
       ? { x: event.clientX, y: event.clientY, id: event.pointerId } : undefined;
   });
   dialog.addEventListener('pointercancel', () => { start = undefined; });
@@ -124,7 +127,13 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
     changePhoto(dx < 0 ? 1 : -1);
   });
   dialog.addEventListener('click', event => {
-    if (!swiped || event.detail === 0) dismiss();
+    if ((swiped && event.detail !== 0) || !(event.target instanceof Element)) return;
+    if (pager?.contains(event.target)) {
+      const button = event.target.closest<HTMLButtonElement>('button[data-photo-step]');
+      if (button) changePhoto(Number(button.dataset.photoStep));
+      return;
+    }
+    dismiss();
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   document.body.append(dialog);
