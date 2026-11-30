@@ -15,7 +15,12 @@ test('the homepage ships its responsive and interactive utilities without readin
   assert.ok(selectors.has('.grid')); // Homepage layout.
   assert.ok(selectors.has('.md\\:p-8')); // Padding supplied by the glass card component.
   assert.ok(selectors.has('.hidden')); // Updated by the music controls.
-  assert.ok(selectors.has('.\\[\\@media\\(min-width\\:924px\\)\\]\\:translate-x-64')); // Avatar return.
+  assert.ok(selectors.has('.desktop\\:translate-x-64')); // Avatar return.
+  let desktopGridAt = '';
+  root.walkRules('.desktop\\:grid', rule => {
+    if (rule.parent?.type === 'atrule' && rule.parent.name === 'media') desktopGridAt = rule.parent.params;
+  });
+  assert.equal(desktopGridAt, '(min-width: 924px)');
   assert.ok(!selectors.has('.prose'));
 });
 

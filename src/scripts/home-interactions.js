@@ -178,7 +178,7 @@
     navCard.style.zIndex = '';
 
     // 恢复桌面端位移类
-    navCard.classList.add('[@media(min-width:924px)]:translate-x-64', '[@media(min-width:924px)]:-translate-y-0');
+    navCard.classList.add('desktop:translate-x-64', 'desktop:-translate-y-0');
 
     // 移除 GPU 加速和布局转换类
     navCard.classList.remove('gpu-accelerated', 'nav-card-layout-change');
@@ -208,7 +208,7 @@
     navCard.style.top = '16px';
     navCard.style.left = '16px';
     navCard.style.zIndex = '9999';
-    navCard.classList.remove('[@media(min-width:924px)]:translate-x-64', '[@media(min-width:924px)]:-translate-y-0');
+    navCard.classList.remove('desktop:translate-x-64', 'desktop:-translate-y-0');
     navCard.classList.add('gpu-accelerated', 'nav-card-layout-change');
   }
 
@@ -219,7 +219,7 @@
     navCard.style.top = '16px';
     navCard.style.left = '16px';
     navCard.style.zIndex = '9999';
-    navCard.classList.remove('[@media(min-width:924px)]:translate-x-64', '[@media(min-width:924px)]:-translate-y-0');
+    navCard.classList.remove('desktop:translate-x-64', 'desktop:-translate-y-0');
     navCard.classList.remove('gpu-accelerated', 'nav-card-layout-change');
   }
 
