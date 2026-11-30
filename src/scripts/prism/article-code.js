@@ -56,7 +56,7 @@ function initialize() {
     prepareToolbar(pre);
     if (pre.dataset.processed === 'true') prepareCodeLines(code);
     fixXMLHighlighting(code);
-    enhanceSyntaxHighlighting(code);
+    if (!code.hasAttribute('data-code-syntax')) enhanceSyntaxHighlighting(code);
     if (pre.dataset.processed === 'true') {
       decorateBrackets(code);
       pre.dataset.rainbowProcessed = 'true';

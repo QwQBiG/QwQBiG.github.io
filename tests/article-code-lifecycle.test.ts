@@ -6,7 +6,10 @@ import { runInNewContext } from 'node:vm';
 test('article code decorates nearby blocks once, prepares matching blocks for search and ignores stale viewport callbacks', async () => {
   function article(...ids: string[]) {
     const blocks = ids.map(id => {
-      const code = { id, hasAttribute: (name: string) => name === 'data-code-lines' && id !== 'custom' };
+      const code = {
+        id, hasAttribute: (name: string) =>
+          (name === 'data-code-lines' && id !== 'custom') || (name === 'data-code-syntax' && id === 'near'),
+      };
       return Object.assign(new EventTarget(), {
         id, className: 'language-rust', dataset: { processed: 'false' },
         matches: () => true, querySelector: () => code,
@@ -33,6 +36,7 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
   const prepared: string[] = [];
   const decorated: string[] = [];
   const numbered: string[] = [];
+  const syntaxPasses: string[] = [];
   let inTransit = false;
   let settle!: () => void;
   const context = {
@@ -49,7 +53,7 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
     prepareCodeBlock(pre: Block) { prepared.push(pre.id); pre.dataset.processed = 'true'; },
     prepareCodeLines(code: { id: string }) { numbered.push(code.id); },
     decorateBrackets(code: { id: string }) { decorated.push(code.id); },
-    enhanceSyntaxHighlighting() {}, fixXMLHighlighting() {},
+    enhanceSyntaxHighlighting(code: { id: string }) { syntaxPasses.push(code.id); }, fixXMLHighlighting() {},
   };
   const source = await readFile(new URL('../src/scripts/prism/article-code.js', import.meta.url), 'utf8');
   const { prepareCodeSearch: prepareSearch, whenCodeReady } = runInNewContext(source.replace(/^import .*;$/gm, '').replaceAll('export function', 'function') + '\n({ prepareCodeSearch, whenCodeReady })', context);
@@ -107,4 +111,6 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
   assert.deepEqual(prepared, ['custom', 'near', 'far', 'unrelated', 'print', 'appendix', 'next']);
   assert.deepEqual(decorated, ['near', 'far', 'print', 'appendix', 'next'], 'without a viewport observer blocks enhance immediately');
   assert.deepEqual(numbered, decorated);
+  assert.deepEqual(syntaxPasses, decorated.filter(id => id !== 'near'),
+    'reuse precolored syntax and still enhance custom or previously built blocks');
 });
