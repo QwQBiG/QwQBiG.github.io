@@ -4,6 +4,7 @@ import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 interface SearchPost {
   title: string;
   description?: string;
+  excerpt?: string;
   slug: string;
   collection: 'cs' | 'poetry';
   date: string;
@@ -22,10 +23,10 @@ function highlight(text: string, pattern: RegExp) {
   ).join('');
 }
 
-function resultCard(post: SearchPost, pattern: RegExp, visibleTags: string[]) {
+function resultCard(post: SearchPost, pattern: RegExp, visibleTags: string[], preview?: string) {
   return `<a href="/${escapeHtml(post.collection)}/${escapeHtml(post.slug)}/" class="search-result-item block">
     <h3 class="search-result-title">${highlight(post.title, pattern)}</h3>
-    ${post.description ? `<p class="search-result-excerpt">${highlight(post.description, pattern)}</p>` : ''}
+    ${preview ? `<p class="search-result-excerpt">${highlight(preview, pattern)}</p>` : ''}
     <div class="search-result-meta">
       <time datetime="${escapeHtml(post.date)}">${formatDisplayDate(new Date(post.date))}</time>
       ${visibleTags.length ? `<span>${visibleTags.map(tag => highlight(tag, pattern)).join(', ')}</span>` : ''}
@@ -39,8 +40,11 @@ function message(text: string) {
 
 function indexPost(post: SearchPost) {
   const tags = (post.tags ?? []).map(tag => tag.toLowerCase());
-  const fields = [post.title.toLowerCase(), post.description?.toLowerCase() ?? '', ...tags];
-  return { post, fields, tags };
+  const description = post.description?.toLowerCase() ?? '';
+  const excerpt = post.excerpt?.toLowerCase();
+  const fields = [post.title.toLowerCase(), description, ...tags];
+  if (excerpt) fields.push(excerpt);
+  return { post, fields, tags, description, excerpt };
 }
 
 let posts: ReturnType<typeof indexPost>[] | undefined;
@@ -82,7 +86,7 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
       const pattern = new RegExp(`(${alternatives.join('|')})`, 'gi');
       const phraseMatches: string[] = [];
       const otherMatches: string[] = [];
-      for (const { post, fields, tags } of posts) {
+      for (const { post, fields, tags, description, excerpt } of posts) {
         if (!terms.every(term => fields.some(field => field.includes(term)))) continue;
 
         const originalTags = post.tags ?? [];
@@ -90,7 +94,8 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
         const visibleTags = [...new Set([...matchedTags, ...originalTags])].slice(0, 3);
         const exactPhrase = terms.length === 1 || fields.some(field => field.includes(query));
         const cards = exactPhrase ? phraseMatches : otherMatches;
-        cards.push(resultCard(post, pattern, visibleTags));
+        const showExcerpt = excerpt && phrases.some(phrase => excerpt.includes(phrase) && !description.includes(phrase));
+        cards.push(resultCard(post, pattern, visibleTags, showExcerpt ? post.excerpt : post.description));
       }
       results.innerHTML = phraseMatches.join('') + otherMatches.join('') || message('No matching posts.');
     }

@@ -56,6 +56,19 @@ export function getPostUrl(post: Post): string {
   return `/${post.collection}/${post.slug}/`;
 }
 
+export function getSearchPreview(post: Post): { description?: string; excerpt?: string } {
+  const { title, description } = post.data;
+  const excerpt = post.collection === 'poetry' ? post.data.excerpt?.trim().replace(/\s+/g, ' ') : undefined;
+  if (!excerpt) return { description };
+
+  // A text input joins pasted lines with spaces. Use the same text for
+  // matching and highlighting; keep a separate excerpt only for a distinct intro.
+  const intro = description?.trim();
+  if (!intro || intro === title.trim()) return { description: excerpt };
+  if (intro === excerpt) return { description };
+  return { description, excerpt };
+}
+
 function normalizeTagLabel(tag: string): string {
   return tag.trim().normalize('NFC');
 }
