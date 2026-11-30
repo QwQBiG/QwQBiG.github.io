@@ -1,5 +1,6 @@
 ---
 import { readingListPrefetch } from '../../utils/content-navigation';
+import { groupArticleHeadings } from '../../utils/article-contents';
 import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/layout/Footer.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
@@ -23,6 +24,14 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content, headings } = await render(post);
 const tocHeadings = headings.filter(heading => heading.depth <= 3);
+const chapters = groupArticleHeadings(tocHeadings).map(chapter => {
+  const exercise = chapter.sections.length > 0 && /^(\d{2})_([a-z]+(?:_[a-z]+)*)$/.exec(chapter.heading.text);
+  return {
+    ...chapter,
+    number: exercise ? exercise[1] : '',
+    title: exercise ? exercise[2][0].toUpperCase() + exercise[2].slice(1).replaceAll('_', ' ') : chapter.heading.text,
+  };
+});
 
 const { title, description, date, series, hidden } = post.data;
 const tags = getPostTags(post);
@@ -217,15 +226,25 @@ const pageTitle = `${title} - QwQBiG's World`;
                 <div class="toc-title">Contents</div>
                 <nav aria-label="Table of contents" data-article-toc>
                   <ul>
-                    {tocHeadings.map((heading) => (
-                      <li>
+                    {chapters.map(({ heading, sections, number, title }) => (
+                      <li class:list={[sections.length > 0 && 'toc-chapter']}>
                         <a
                           href={`#${heading.slug}`}
                           data-astro-reload
-                          class={`h${heading.depth}`}
+                          class:list={[`h${heading.depth}`, number && 'toc-exercise']}
                         >
-                          {heading.text}
+                          {number && <span class="toc-exercise-number">{number}</span>}{title}
                         </a>
+                        {sections.length > 0 && (
+                          <details>
+                            <summary aria-label={`Subsections of ${number && number + ' '}${title}`}></summary>
+                            <ul>
+                              {sections.map(section => (
+                                <li><a href={`#${section.slug}`} class={`h${section.depth}`} data-astro-reload>{section.text}</a></li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -282,6 +301,60 @@ const pageTitle = `${title} - QwQBiG's World`;
     scroll-margin-top: 6rem;
   }
 
+  .toc-chapter {
+    position: relative;
+  }
+
+  .toc-chapter > a {
+    margin-inline-end: 2.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .toc-exercise {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .toc-exercise-number {
+    color: var(--color-primary);
+    font-size: 0.75em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toc-chapter summary {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .toc-chapter summary::-webkit-details-marker { display: none; }
+
+  .toc-chapter summary::after {
+    content: '';
+    width: 0.42rem;
+    height: 0.42rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+  }
+
+  .toc-chapter details[open] > summary::after { transform: rotate(45deg); }
+  .toc-chapter summary:hover, .toc-chapter summary:focus-visible { color: var(--color-primary); }
+  .toc-chapter:has(a.active) > a { color: var(--color-primary); }
+  .toc-chapter details > ul {
+    margin-inline-start: 0.75rem;
+    border-inline-start: 1px solid var(--border-color);
+  }
+
   @media (max-width: 1023px) {
     .toc.article-mobile-toc {
       position: static;
@@ -290,7 +363,7 @@ const pageTitle = `${title} - QwQBiG's World`;
       padding: 0 1rem;
     }
 
-    .article-mobile-toc summary {
+    .article-mobile-toc > summary {
       margin: 0;
       padding-block: 0.65rem;
       cursor: pointer;
@@ -307,5 +380,8 @@ const pageTitle = `${title} - QwQBiG's World`;
       align-items: center;
       min-height: 44px;
     }
+
+    .toc-chapter > a { margin-inline-end: 44px; }
+    .toc-chapter summary { width: 44px; height: 44px; }
   }
 </style>

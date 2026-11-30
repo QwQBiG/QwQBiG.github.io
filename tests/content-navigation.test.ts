@@ -6,6 +6,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import { isContentNavigationPath } from '../src/utils/content-navigation.ts';
+import { groupArticleHeadings } from '../src/utils/article-contents.ts';
 
 test('client navigation stays within content routes and leaves presentation pages native', () => {
   for (const pathname of ['/cs/', '/cs/posts/rustseries/rustbasics/', '/series/', '/poetry/posts/verse/', '/tags/c%2B%2B/', '/archives/', '/search/', '/search']) {
@@ -110,11 +111,29 @@ test('floating navigation preserves native actions and continues the existing ba
   assert.equal(click(new Link('https://[')).defaultPrevented, false);
 });
 
+test('long article contents group real chapters without losing links or inventing a parent', () => {
+  const outline = (depths: number[]) => depths.map((depth, index) => ({ depth, slug: 'heading-' + index, text: 'Heading' }));
+  const long = outline([3, 1, 2, 3, 3, 2, 3, 2, 2, 3, 1, 3, 2, 3, 2, 3]);
+  const chapters = groupArticleHeadings(long);
+  assert.deepEqual(chapters.map(chapter => chapter.sections.length), [0, 0, 2, 1, 0, 1, 0, 0, 1, 1]);
+  assert.deepEqual(chapters.flatMap(chapter => [chapter.heading, ...chapter.sections]), long);
+  const atH1 = groupArticleHeadings(outline([1, ...Array(7).fill(2), 1, ...Array(7).fill(2)]));
+  assert.deepEqual(atH1.map(chapter => chapter.sections.length), [7, 7]);
+  assert.equal(groupArticleHeadings(outline(Array(20).fill(3))).length, 20);
+  assert.equal(groupArticleHeadings(long.slice(0, 10)).length, 10);
+});
+
 test('the TOC follows the current section across scroll jumps, layout shifts and page swaps', async () => {
+  const chapter = () => {
+    const details = { open: false, contains: (node: unknown) => node != null && node === details };
+    return { details, querySelector: () => details };
+  };
   class Link extends EventTarget {
     attributes = new Map<string, string>();
     classList = { add: (name: string) => this.classes.add(name), remove: (name: string) => this.classes.delete(name) };
     classes = new Set<string>();
+    chapter: ReturnType<typeof chapter> | null = null;
+    closest() { return this.chapter; }
     constructor(id: string) { super(); this.attributes.set('href', '#' + id); }
     getAttribute(name: string) { return this.attributes.get(name); }
     setAttribute(name: string, value: string) { this.attributes.set(name, value); }
@@ -135,6 +154,10 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   }
 
   const original = fixture(Array.from({ length: 50 }, (_, i) => i === 25 ? '1-网络' : 'section-' + i));
+  const midChapter = chapter();
+  const lastChapter = chapter();
+  for (const i of [24, 25]) original.links[i].chapter = midChapter;
+  original.links[49].chapter = lastChapter;
   const mobile = Object.assign(new EventTarget(), {
     open: false,
     querySelector: () => null,
@@ -148,6 +171,7 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   let headingLookups = 0;
   let page = original;
   const document = Object.assign(new EventTarget(), {
+    activeElement: null as unknown,
     querySelector: (selector: string) => selector === '[data-article-toc]' ? page.toc : selector === '[data-mobile-toc]' ? mobile : sidebar,
     getElementById: (id: string) => { headingLookups++; return page.headings.get(id); },
   });
@@ -197,19 +221,37 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   window.dispatchEvent(new Event('scroll'));
   flush();
   assert.deepEqual(active(), ['#1-网络']);
+  assert.equal(midChapter.details.open, true, 'arrival inside a chapter reveals its section links');
   assert.equal(page.links[25].dispatchEvent(new Event('click', { cancelable: true })), true);
+  midChapter.details.open = false;
 
   // At the same scroll position a taller code block pushes this heading below the reading line.
   page.headings.get('1-网络')!.top += 400;
   for (const callback of observers) callback();
   flush('resize');
   assert.deepEqual(active(), ['#section-24']);
+  assert.equal(midChapter.details.open, false, 'a manually closed chapter stays closed within that chapter');
+  lastChapter.details.open = true;
   offset = 99999;
   flush();
   assert.deepEqual(active(), ['#section-49']);
   offset = 0;
   flush('pageshow');
   assert.deepEqual(active(), []);
+  assert.equal(lastChapter.details.open, true, 'a manually opened chapter remains available');
+
+  offset = page.headings.get('section-24')!.top;
+  flush();
+  offset = 99999;
+  flush();
+  assert.equal(midChapter.details.open, false, 'an automatically opened chapter closes when leaving');
+  offset = page.headings.get('section-24')!.top;
+  flush();
+  document.activeElement = midChapter.details;
+  offset = 99999;
+  flush();
+  assert.equal(midChapter.details.open, true, 'scrolling does not hide keyboard focus');
+  document.activeElement = null;
 
   desktop.matches = false;
   desktop.dispatchEvent(new Event('change'));
