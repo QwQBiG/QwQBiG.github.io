@@ -2,10 +2,16 @@ import site from './tailwind.config.mjs';
 
 export default {
   ...site,
-  // Include shared components and client-side states as well as the initial markup.
+  theme: {
+    ...site.theme,
+    extend: { ...site.theme.extend, screens: { desktop: '924px' } },
+  },
+  // Only these templates and handlers supply utility classes to the homepage.
   content: [
     './src/pages/index.astro',
-    './src/components/**/*.{astro,js,jsx,mjs,ts,tsx}',
-    './src/{scripts,utils,data}/**/*.{js,mjs,ts}',
+    './src/components/CharacterPortrait.astro',
+    './src/components/ui/{GlassCard,HoverTilt}.astro',
+    './src/components/widgets/{CalendarWidget,ClockWidget,MusicWidget}.astro',
+    './src/scripts/home-interactions.js',
   ],
 };
