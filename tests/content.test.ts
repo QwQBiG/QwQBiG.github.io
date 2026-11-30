@@ -5,6 +5,7 @@ import {
   getPoetryListing,
   getPostTags,
   getPostUrl,
+  getSearchPreview,
   getTagKey,
   getTagUrl,
   isSeriesEntry,
@@ -50,6 +51,19 @@ function poetryPost(id: string, data: Partial<PoetryPost['data']> = {}): PoetryP
     },
   } as PoetryPost;
 }
+
+test('the search index includes copied poetry lines and only stores a separate excerpt for a distinct introduction', () => {
+  const excerpt = '  The river runs,\n  the moon is still.  ';
+  const preview = 'The river runs, the moon is still.';
+  for (const description of [undefined, '  ', 'River song', preview]) {
+    const poem = poetryPost('song.md', { title: 'River song', description, excerpt });
+    assert.deepEqual(getSearchPreview(poem), { description: preview });
+  }
+  const poem = poetryPost('song.md', { title: 'River song', description: 'Written in spring.', excerpt });
+  assert.deepEqual(getSearchPreview(poem), { description: 'Written in spring.', excerpt: preview });
+  assert.deepEqual(getSearchPreview(csPost('notes.md', { description: 'Notes' })), { description: 'Notes' });
+  assert.deepEqual(getSearchPreview(poetryPost('poem.md')), { description: undefined });
+});
 
 test('latest articles include standalone files, nested files, and poetry without counting series indexes', () => {
   const standalone = csPost('posts/project.md', { date: new Date('2026-08-01T12:00:00+08:00') });

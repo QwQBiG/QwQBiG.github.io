@@ -5,7 +5,7 @@ import FloatingNavCard from '../components/layout/FloatingNavCard.astro';
 import ContentIcon from '../components/ui/ContentIcon.astro';
 
 const pageTitle = "Search - QwQBiG's World";
-const pageDescription = "Search posts and poems by title, description, or tag.";
+const pageDescription = "Search titles, descriptions, tags, and poetry excerpts.";
 ---
 
 <Layout title={pageTitle} description={pageDescription}>
@@ -20,7 +20,7 @@ const pageDescription = "Search posts and poems by title, description, or tag.";
           <ContentIcon name="search" />Search
         </h1>
         <p class="font-sans text-lg text-text-secondary">
-          Search by title, description, or tag.
+          {pageDescription}
         </p>
       </div>
 

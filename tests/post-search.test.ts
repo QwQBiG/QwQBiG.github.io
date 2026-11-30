@@ -119,6 +119,25 @@ test('all keywords must match the same post across its fields, with complete phr
   assert.doesNotMatch(page.results.innerHTML, /href="\/cs\/phrase\/"/);
 });
 
+test('a poem with a distinct introduction displays whichever text matched the search', async () => {
+  const page = setup();
+  const description = 'Written in spring.';
+  const excerpt = 'The river runs, the moon is still.';
+  page.type('  THE RIVER RUNS,\nTHE MOON IS STILL. ');
+  page.paint();
+  assert.match(page.results.innerHTML, /Loading posts/);
+  await page.respond(Response.json([{ ...posts[0], collection: 'poetry', description, excerpt }]));
+  page.paint();
+  assert.match(page.results.innerHTML, />The river runs, the moon is still\.<\/mark>/);
+  page.type('spring');
+  page.paint();
+  assert.match(page.results.innerHTML, /Written in <mark[^>]*>spring<\/mark>/);
+  page.type('c++');
+  page.paint();
+  assert.match(page.results.innerHTML, /Written in spring\./);
+  assert.doesNotMatch(page.results.innerHTML, /The river runs/);
+});
+
 test('a failed HTTP response offers a retry which uses the current input', async () => {
   const page = setup();
   page.type('old');
