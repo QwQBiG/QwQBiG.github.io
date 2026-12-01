@@ -50,7 +50,7 @@ test('floating navigation preserves native actions and continues the existing ba
     },
   };
   const document = {
-    body, timeline: { get currentTime() { return clock; } },
+    body, documentElement: { dataset: {} }, timeline: { get currentTime() { return clock; } },
     addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler),
   };
   const code = stripTypeScriptTypes(await readFile(new URL('../src/scripts/content-navigation.ts', import.meta.url), 'utf8'))
@@ -86,11 +86,17 @@ test('floating navigation preserves native actions and continues the existing ba
   }
   assert.equal(navigation.length, 1);
   const incoming = { classList: body.classList, style: { animationDelay: '' } };
-  const swap = () => handlers.get('astro:before-swap')!({ type: 'astro:before-swap', newDocument: { body: incoming } });
+  const swap = (navigationType = 'push') => handlers.get('astro:before-swap')!({
+    type: 'astro:before-swap', navigationType, newDocument: { body: incoming, documentElement: document.documentElement },
+  });
   swap();
+  assert.deepEqual(document.documentElement.dataset, {});
   assert.equal(incoming.style.animationDelay, '-750ms');
   clock = 1060;
-  swap();
+  swap('traverse');
+  assert.deepEqual(document.documentElement.dataset, { restoringScroll: '' });
+  handlers.get('astro:after-swap')!({});
+  assert.deepEqual(document.documentElement.dataset, {});
   assert.equal(incoming.style.animationDelay, '-810ms');
   const started = { startTime: 1110 };
   handlers.get('animationstart')!({ target: body, animationName: 'gradientShift', animation: started });

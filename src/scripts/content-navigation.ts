@@ -37,6 +37,8 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('astro:before-swap', (event) => {
   if (!isTransitionBeforeSwapEvent(event)) return;
+  // Astro restores history coordinates immediately after inserting the new document.
+  if (event.navigationType === 'traverse') event.newDocument.documentElement.dataset.restoringScroll = '';
   const incoming = event.newDocument.body;
   if (!incoming.classList.contains('gradient-bg') || !document.body.classList.contains('gradient-bg')) {
     gradientStart = incomingStart = undefined;
@@ -55,6 +57,10 @@ document.addEventListener('astro:before-swap', (event) => {
   // insertion would synchronously style the new article just to read its clock.
   incomingStart = now;
   incoming.style.animationDelay = `${gradientStart - now}ms`;
+});
+
+document.addEventListener('astro:after-swap', () => {
+  delete document.documentElement.dataset.restoringScroll;
 });
 
 // A long swap can take more than one frame. Align the new animation with the
