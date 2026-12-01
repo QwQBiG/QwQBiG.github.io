@@ -4,8 +4,65 @@
   let diagramLifetime: AbortController | undefined;
   let diagramBody: HTMLElement | undefined;
   let diagramPage = 0;
+  let mermaidLibrary: typeof import('mermaid').default | undefined;
+
+  const diagramSelector = 'pre.language-mermaid, pre[class*="mermaid"]';
+  let alignRetriedDiagram: ((source: HTMLElement, visible: HTMLElement) => void) | undefined;
+
+  // Raw definitions and rendered diagrams can have very different heights.
+  // Remember the reader's chosen diagram for this reload, not just its scroll offset.
+  function restoreRetriedDiagram(blocks: NodeListOf<HTMLElement>, signal: AbortSignal) {
+    const index = globalThis.history?.state?.mermaidRetry;
+    if (!Number.isInteger(index)) return;
+    const { mermaidRetry, ...state } = history.state;
+    history.replaceState(state, '');
+    const target = blocks[index];
+    if (!target) return;
+
+    const tracking = new AbortController();
+    const cancel = () => {
+      tracking.abort();
+      alignRetriedDiagram = undefined;
+    };
+    const options = { signal: tracking.signal, passive: true };
+    signal.addEventListener('abort', cancel, options);
+    for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(name, cancel, options);
+    target.scrollIntoView({ behavior: 'instant', block: 'center' });
+    alignRetriedDiagram = (source, visible) => {
+      if (source !== target) return;
+      requestAnimationFrame(() => {
+        if (tracking.signal.aborted) return;
+        visible.scrollIntoView({ behavior: 'instant', block: 'center' });
+        cancel();
+      });
+    };
+  }
 
   type RenderDiagram = (block: HTMLElement) => Promise<void>;
+
+  // Module failures may be cached for the lifetime of the document, including
+  // failures in a diagram-specific chunk. Only the reader initiates a reload.
+  function offerDiagramReload(block: HTMLElement, signal: AbortSignal) {
+    const message = document.createElement('p');
+    message.lang = 'en';
+    message.className = 'text-sm text-text-secondary';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'underline';
+    button.textContent = 'Reload page to retry';
+    button.addEventListener('click', () => {
+      if (!navigator.onLine) {
+        message.firstChild!.textContent = 'Reconnect to load this diagram. ';
+        return;
+      }
+      const index = Array.from(document.querySelectorAll(diagramSelector)).indexOf(block);
+      history.replaceState({ ...history.state, mermaidRetry: index, scrollX, scrollY }, '');
+      window.location.reload();
+    }, { signal });
+    message.append('Couldn’t load this diagram. ', button);
+    block.before(message);
+    alignRetriedDiagram?.(block, message);
+  }
 
   function observeDiagrams(blocks: NodeListOf<HTMLElement>, signal: AbortSignal) {
     if (!blocks.length) return;
@@ -14,10 +71,12 @@
     let observer: IntersectionObserver | undefined;
     let render: RenderDiagram | undefined;
     let running = false;
+    let unavailable = false;
+    let waiting: HTMLElement | undefined;
     let frame: number | undefined;
 
     const fragment = watchArticleFragment(blocks[0].closest('article'), signal,
-      () => running || frame !== undefined || nearby.size > 0,
+      () => !unavailable && !waiting && (running || frame !== undefined || nearby.size > 0),
       () => { if (frame === undefined) void runNext(); });
 
     function nearest() {
@@ -39,7 +98,23 @@
 
     async function runNext() {
       frame = undefined;
-      if (signal.aborted || fragment?.travelling() || running || !nearby.size) return;
+      if (signal.aborted || fragment?.travelling() || running || waiting || unavailable || !nearby.size) return;
+      if (!mermaidLibrary && !render && globalThis.navigator?.onLine === false) {
+        const block = nearest();
+        if (!block) return;
+        waiting = document.createElement('p');
+        waiting.lang = 'en';
+        waiting.className = 'text-sm text-text-secondary';
+        waiting.textContent = 'Waiting for a connection to load diagrams.';
+        waiting.setAttribute('role', 'status');
+        block.before(waiting);
+        window.addEventListener('online', () => {
+          waiting?.remove();
+          waiting = undefined;
+          void runNext();
+        }, { once: true, signal });
+        return;
+      }
       running = true;
       try {
         render ??= await loadRenderer(signal);
@@ -50,8 +125,14 @@
         observer?.unobserve(block);
         await render(block);
       } catch (error) {
-        if (!signal.aborted) console.error('Mermaid 加载失败:', error);
-        if (!render) nearby.clear();
+        if (signal.aborted) return;
+        console.error('Mermaid 加载失败:', error);
+        if (!render) {
+          unavailable = true;
+          observer?.disconnect();
+          nearby.clear();
+          blocks.forEach(block => offerDiagramReload(block, signal));
+        }
       } finally {
         running = false;
         if (!signal.aborted && !fragment?.travelling() && nearby.size) frame = requestAnimationFrame(runNext);
@@ -75,12 +156,13 @@
     signal.addEventListener('abort', () => {
       observer?.disconnect();
       nearby.clear();
+      waiting?.remove();
       if (frame !== undefined) cancelAnimationFrame(frame);
     }, { once: true });
   }
 
   async function loadRenderer(signal: AbortSignal): Promise<RenderDiagram | undefined> {
-    const { default: mermaid } = await import('mermaid');
+    const mermaid = mermaidLibrary ??= (await import('mermaid')).default;
     if (signal.aborted) return;
     const page = ++diagramPage;
 
@@ -231,11 +313,21 @@
 
         // 初始化交互功能
         initMermaidInteraction(wrapper, container, content, zoomOutBtn, zoomInBtn, resetBtn, fullscreenBtn, signal);
+        alignRetriedDiagram?.(block, wrapper);
       } catch (err) {
+        // Mermaid can leave its temporary error SVG attached to the end of the page.
+        document.getElementById('d' + id)?.remove();
         if (signal.aborted || !block.isConnected) return;
         console.error('Mermaid 渲染失败:', err);
+        // Mermaid lazy-loads the grammar and layout for each diagram type.
+        if ((err instanceof TypeError && /dynamically imported module|importing a module script/i.test(err.message)) ||
+            (err instanceof Error && /^(loading chunk .*failed|unable to preload css)/i.test(err.message))) {
+          offerDiagramReload(block, signal);
+          return;
+        }
         content.innerHTML = '<div lang="en" style="color: red; padding: 20px;">This diagram could not be displayed.</div>';
         if (!wrapper.isConnected) block.before(wrapper);
+        alignRetriedDiagram?.(block, wrapper);
       }
     };
   }
@@ -444,7 +536,8 @@
     diagramLifetime?.abort();
     diagramBody = document.body;
     diagramLifetime = new AbortController();
-    const blocks = document.querySelectorAll<HTMLElement>('pre.language-mermaid, pre[class*="mermaid"]');
+    const blocks = document.querySelectorAll<HTMLElement>(diagramSelector);
+    restoreRetriedDiagram(blocks, diagramLifetime.signal);
     observeDiagrams(blocks, diagramLifetime.signal);
   };
 
