@@ -91,6 +91,8 @@ test('deferred rows keep exact source text, including empty lines, and bind once
 test('static blocks bind one toolbar without touching the source until copy', t => {
   class Control extends EventTarget {
     className = '';
+    attributes = new Map<string, string>();
+    setAttribute(name: string, value: string) { this.attributes.set(name, value); }
     appendChild() {}
     classList = { add() {}, remove() {} };
   }
@@ -130,7 +132,9 @@ test('static blocks bind one toolbar without touching the source until copy', t 
     assert.equal(prepareCodeBlock(pre), code);
     assert.equal(headers, 1);
     assert.equal(reads, 0);
-    assert.equal(controls.some(c => c.className === 'code-fold-toggle'), count > 15);
+    const fold = controls.find(c => c.className === 'code-fold-toggle');
+    assert.equal(Boolean(fold), count > 15);
+    if (fold) assert.equal(fold.attributes.get('aria-expanded'), 'true');
     controls.find(c => c.className === 'custom-copy-code')!.dispatchEvent(new Event('click'));
     assert.equal(reads, 1);
     assert.equal(copies.at(-1), source);

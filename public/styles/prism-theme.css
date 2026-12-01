@@ -279,7 +279,7 @@
   transition: transform 0.3s ease;
 }
 
-.prose pre[class*="language-"] .code-fold-toggle.folded svg {
+.prose pre[class*="language-"] .code-fold-toggle[aria-expanded="false"] svg {
   transform: rotate(180deg);
 }
 
@@ -323,6 +323,20 @@
 }
 
 /* 折叠状态 */
+.prose pre[class*="language-"].folded {
+  container-type: inline-size;
+}
+
+@container (max-width: 30rem) {
+  .prose pre[class*="language-"] .code-fold-hint {
+    position: static;
+    transform: none;
+    padding: 0 12px 6px;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+}
+
 .prose pre[class*="language-"].folded .code-content {
   max-height: 200px;
   overflow: hidden;

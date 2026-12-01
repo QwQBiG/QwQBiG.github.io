@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 test('article code decorates nearby blocks once, prepares matching blocks for search and ignores stale viewport callbacks', async () => {
+  const folded = new Set<string>();
   function article(...ids: string[]) {
     const blocks = ids.map(id => {
       const code = {
@@ -12,6 +13,7 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
       };
       return Object.assign(new EventTarget(), {
         id, className: 'language-rust', dataset: { processed: 'false' },
+        classList: { contains: (name: string) => name === 'folded' && folded.has(id) },
         matches: () => true, querySelector: () => code,
       });
     });
@@ -52,6 +54,7 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
     MutationObserver: class { observe(root: unknown) { observedRoots.push(root); } disconnect() {} takeRecords() { return []; } },
     prepareCodeBlock(pre: Block) { prepared.push(pre.id); pre.dataset.processed = 'true'; },
     prepareCodeLines(code: { id: string }) { numbered.push(code.id); },
+    toggleCodeFold(pre: Block) { assert.ok(folded.delete(pre.id)); },
     decorateBrackets(code: { id: string }) { decorated.push(code.id); },
     enhanceSyntaxHighlighting(code: { id: string }) { syntaxPasses.push(code.id); }, fixXMLHighlighting() {},
   };
@@ -85,8 +88,11 @@ test('article code decorates nearby blocks once, prepares matching blocks for se
   assert.deepEqual(decorated, ['near']);
   firstQuery.abort();
   whenCodeReady(far, () => painted.push('current query'), new AbortController().signal);
-  prepareSearch([far]);
-  prepareSearch([far]);
+  prepareSearch(far);
+  folded.add(far.id);
+  folded.add(near.id);
+  prepareSearch(far);
+  assert.deepEqual([...folded], [near.id], 'reveal a folded match even after decoration and leave other blocks folded');
   assert.deepEqual(painted, ['visible', 'current query']);
   assert.deepEqual(decorated, ['near', 'far']);
   const tab = Object.assign(new Event('keydown'), { key: 'Tab', shiftKey: true });

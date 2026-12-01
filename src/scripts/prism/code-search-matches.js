@@ -158,7 +158,7 @@ export function createSearchResults(prepareCodeSearch, whenCodeReady, updateCoun
     if (currentMatchIndex < 0 || currentMatchIndex >= currentMatches.length) return;
 
     const block = currentMatches[currentMatchIndex];
-    if (!block.marks.length) prepareCodeSearch([block.pre]);
+    prepareCodeSearch(block.pre);
     const pieces = matchPieces(currentMatchIndex);
     for (const mark of pieces) mark.classList.add('current');
     pieces[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });

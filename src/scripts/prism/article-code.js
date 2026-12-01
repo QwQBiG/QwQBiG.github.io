@@ -1,5 +1,5 @@
 import { watchArticleFragment } from '../article-fragment';
-import { prepareCodeBlock, prepareCodeLines } from './prism-code-blocks.js';
+import { prepareCodeBlock, prepareCodeLines, toggleCodeFold } from './prism-code-blocks.js';
 import { decorateBrackets } from './prism-rainbow-brackets.js';
 import { enhanceSyntaxHighlighting } from './prism-enhance.js';
 import { fixXMLHighlighting } from './prism-xml-fix.js';
@@ -165,8 +165,9 @@ export function whenCodeReady(pre, render, signal) {
   else render();
 }
 
-export function prepareCodeSearch(blocks) {
-  page?.decorateAll(blocks);
+export function prepareCodeSearch(pre) {
+  if (page?.pending.has(pre)) page.decorateAll([pre]);
+  if (pre.classList.contains('folded')) toggleCodeFold(pre);
 }
 
 initialize();
