@@ -63,12 +63,19 @@ function candidates(html, route) {
       add(href || sources.at(-1).url, 'image', variant);
     }
   }
-  function visit(node, insidePostNav = false) {
+  function visit(node, readingNav) {
     const attrs = Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
-    if (node.tagName === 'nav' && 'data-post-navigation' in attrs) insidePostNav = true;
-    if (insidePostNav && node.tagName === 'a' && /^(next|prev)$/.test(attrs.rel) && attrs.href) {
+    if (node.tagName === 'nav') {
+      if ('data-series-navigation' in attrs) readingNav = 'series';
+      else if ('data-post-navigation' in attrs) readingNav = 'adjacent';
+      else readingNav = undefined;
+    }
+    if (node.tagName === 'a' && attrs.href && (readingNav === 'series' ||
+        (readingNav === 'adjacent' && /^(next|prev)$/.test(attrs.rel)))) {
       const destination = URL.parse(attrs.href, new URL(route, origin));
-      if (destination?.origin === origin && !destination.username && !destination.password) neighbors.add(destination.pathname);
+      if (destination?.origin === origin && !destination.username && !destination.password && destination.pathname !== route) {
+        neighbors.add(destination.pathname);
+      }
     }
     const allScreens = !attrs.media || attrs.media === 'all' || attrs.media === 'screen';
     // Marked picture sources warm navigation without forcing a separate browser preload.
@@ -128,7 +135,7 @@ function candidates(html, route) {
         }
       }
     }
-    for (const child of node.childNodes ?? []) visit(child, insidePostNav);
+    for (const child of node.childNodes ?? []) visit(child, readingNav);
   }
   visit(parse(html));
   const order = { style: 0, image: 1, font: 2, script: 3, json: 4 };
@@ -162,7 +169,7 @@ export async function buildNavigationManifest(pages, assetSize) {
   return { version: 1, assets, routes };
 }
 
-// Adjacent articles share most of their styles and modules. Put only the
+// Articles in a series share most of their styles and modules. Put only the
 // missing entries in this page's hint so a quick tap needs no index download.
 function articleNeighborHint(manifest, neighbors, declared) {
   if (!neighbors.size) return '';

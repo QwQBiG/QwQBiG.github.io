@@ -252,7 +252,7 @@ const pageTitle = `${title} - QwQBiG's World`;
 
             {/* Series Navigation */}
             {seriesPosts.length > 0 && !isSeriesCollection && (
-              <nav class="toc series-navigation" aria-labelledby="series-navigation-title">
+              <nav class="toc series-navigation" data-series-navigation aria-labelledby="series-navigation-title">
                 <div class="toc-title" id="series-navigation-title">In this series</div>
                 <ul>
                   {seriesPosts.map((seriesPost) => (

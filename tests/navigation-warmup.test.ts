@@ -407,7 +407,7 @@ test('home discovers its compiled stylesheet before inline CSS without moving th
   }
 });
 
-test('only missing assets of the marked local article neighbors are embedded', async () => {
+test('only missing assets for adjacent articles and other marked series links are embedded', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'article-neighbor-assets-'));
   try {
     const head = '<html><head><link rel="stylesheet" href="/common.css">';
@@ -415,10 +415,20 @@ test('only missing assets of the marked local article neighbors are embedded', a
     await writeFile(path.join(dir, 'math.css'), 'math{}');
     await writeFile(path.join(dir, 'widget.js'), 'export {};');
     for (const [route, html] of [
-      ['one', head + '</head><body><astro-island client="idle" component-url="/widget.js"></astro-island><nav data-post-navigation><a href="../two/#heading" rel="next"></a><a href="../three/" rel="prev"></a></nav><a href="../four/" rel="next"></a></body></html>'],
+      ['one', head + `</head><body>
+        <astro-island client="idle" component-url="/widget.js"></astro-island>
+        <nav data-post-navigation><a href="../two/#heading" rel="next"></a><a href="../three/" rel="prev"></a></nav>
+        <nav data-series-navigation>
+          <a href="../one/" aria-current="page"></a><a href="../two/"></a>
+          <a href="../four/"></a><a href="../five/"></a><a href="https://external.example/six/"></a>
+        </nav>
+        <nav><a href="../six/" rel="next"></a></nav>
+        </body></html>`],
       ['two', head + '<link rel="stylesheet" href="/math.css"><script type="module" src="/widget.js"></script></head><body></body></html>'],
       ['three', head + '</head><body></body></html>'],
       ['four', head + '</head><body></body></html>'],
+      ['five', head + '<link rel="stylesheet" href="/math.css"></head><body></body></html>'],
+      ['six', head + '</head><body></body></html>'],
     ]) {
       await mkdir(path.join(dir, route));
       await writeFile(path.join(dir, route, 'index.html'), html);
@@ -426,7 +436,7 @@ test('only missing assets of the marked local article neighbors are embedded', a
     await generateNavigationManifest(dir);
     const html = await readFile(path.join(dir, 'one/index.html'), 'utf8');
     const hint = readNavigationManifest(JSON.parse(html.match(/data-article-neighbors='([^']+)'/)![1]))!;
-    assert.deepEqual(hint.routes, { '/two/': [0, 1], '/three/': [] });
+    assert.deepEqual(hint.routes, { '/two/': [0, 1], '/three/': [], '/four/': [], '/five/': [0] });
     assert.deepEqual(hint.assets.map(a => a.url), ['/math.css', '/widget.js']);
     assert(!(await readFile(path.join(dir, 'two/index.html'), 'utf8')).includes('data-article-neighbors'));
   } finally {
