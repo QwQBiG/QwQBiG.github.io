@@ -32,13 +32,7 @@ const pageDescription = "Browse posts by series.";
       {allSeries.length > 0 ? (
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {allSeries.map((series, index) => (
-            <SeriesCard
-              prefetch={readingListPrefetch(index)}
-              title={series.title}
-              description={series.description}
-              slug={series.slug}
-              postCount={series.postCount}
-            />
+            <SeriesCard series={series} prefetch={readingListPrefetch(index)} />
           ))}
         </div>
       ) : (
