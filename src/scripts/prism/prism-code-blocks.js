@@ -146,7 +146,8 @@ function createCodeHeader(pre, lineCount, readSource) {
       </svg>
     `;
     foldBtn.title = 'Collapse code';
-    foldBtn.addEventListener('click', () => toggleFold(pre, foldBtn));
+    foldBtn.setAttribute('aria-expanded', 'true');
+    foldBtn.addEventListener('click', () => toggleCodeFold(pre));
     buttonsContainer.appendChild(foldBtn);
   }
 
@@ -173,9 +174,10 @@ function toggleLineNumbers(pre) {
 /**
  * 切换折叠状态
  */
-function toggleFold(pre, btn) {
+export function toggleCodeFold(pre) {
+  const btn = pre.querySelector('.code-fold-toggle');
   const isFolded = pre.classList.toggle('folded');
-  btn.classList.toggle('folded', isFolded);
+  btn.setAttribute('aria-expanded', String(!isFolded));
   btn.title = isFolded ? 'Expand code' : 'Collapse code';
 
   // 显示/隐藏折叠提示
@@ -187,7 +189,6 @@ function toggleFold(pre, btn) {
     hint.textContent = 'Code collapsed';
     pre.appendChild(hint);
   }
-  hint.style.display = isFolded ? 'block' : 'none';
 }
 
 /**
