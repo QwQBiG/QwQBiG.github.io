@@ -136,6 +136,11 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   };
   class Link extends EventTarget {
     attributes = new Map<string, string>();
+    row = 0;
+    getBoundingClientRect() {
+      const top = 110 + this.row * 40 - sidebar.scrollTop;
+      return { top, bottom: top + 32, height: 32 };
+    }
     classList = { add: (name: string) => this.classes.add(name), remove: (name: string) => this.classes.delete(name) };
     classes = new Set<string>();
     chapter: ReturnType<typeof chapter> | null = null;
@@ -149,7 +154,7 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   let layoutReads = 0;
   const article = {};
   function fixture(ids: string[]) {
-    const links = ids.map(id => new Link(id));
+    const links = ids.map((id, row) => Object.assign(new Link(id), { row }));
     const headings = new Map(ids.map((id, index) => [id, {
       top: 250 + 500 * index,
       closest: () => article,
@@ -171,6 +176,10 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   });
   const sidebar = Object.assign(new EventTarget(), {
     hidden: false,
+    scrollTop: 0, scrollHeight: 2100, clientHeight: 250, clientTop: 1,
+    interacting: false,
+    matches() { return this.interacting; },
+    getBoundingClientRect: () => ({ top: 99 }),
     append(toc: typeof original.toc) { toc.parentElement = this; },
   });
   const desktop = Object.assign(new EventTarget(), { matches: false });
@@ -228,6 +237,9 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   flush();
   assert.deepEqual(active(), ['#1-网络']);
   assert.equal(midChapter.details.open, true, 'arrival inside a chapter reveals its section links');
+  assert.equal(page.links[25].getBoundingClientRect().bottom, 350, 'the reading position is visible at the bottom of the sidebar');
+  sidebar.scrollTop = 100;
+  sidebar.interacting = true;
   assert.equal(page.links[25].dispatchEvent(new Event('click', { cancelable: true })), true);
   midChapter.details.open = false;
 
@@ -237,10 +249,13 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   flush('resize');
   assert.deepEqual(active(), ['#section-24']);
   assert.equal(midChapter.details.open, false, 'a manually closed chapter stays closed within that chapter');
+  assert.equal(sidebar.scrollTop, 100, 'the outline keeps its position while the reader interacts with it');
+  sidebar.interacting = false;
   lastChapter.details.open = true;
   offset = 99999;
   flush();
   assert.deepEqual(active(), ['#section-49']);
+  assert.equal(page.links[49].getBoundingClientRect().bottom, 350);
   offset = 0;
   flush('pageshow');
   assert.deepEqual(active(), []);
@@ -248,6 +263,7 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
 
   offset = page.headings.get('section-24')!.top;
   flush();
+  assert.equal(page.links[24].getBoundingClientRect().top, 100, 'reading back reveals the active item at the nearest edge');
   offset = 99999;
   flush();
   assert.equal(midChapter.details.open, false, 'an automatically opened chapter closes when leaving');
@@ -268,8 +284,10 @@ test('the TOC follows the current section across scroll jumps, layout shifts and
   assert.equal(frames.size, 0, 'scrolling with a closed mobile TOC schedules no geometry work');
   mobile.open = true;
   mobile.dispatchEvent(new Event('toggle'));
+  const desktopOffset = sidebar.scrollTop;
   flush();
   assert.deepEqual(active(), ['#section-2']);
+  assert.equal(sidebar.scrollTop, desktopOffset, 'the mobile outline leaves its own scroll position alone');
   assert.equal(headingLookups, 50, 'opening the same article reuses its index');
   desktop.matches = true;
   desktop.dispatchEvent(new Event('change'));
