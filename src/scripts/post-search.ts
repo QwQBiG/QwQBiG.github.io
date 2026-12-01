@@ -12,7 +12,7 @@ interface SearchPost {
 }
 
 type SearchField = HTMLInputElement & {
-  earlySearch?: { controller: AbortController; draft?: 'edited' | 'composing' } | null;
+  earlySearch?: { controller: AbortController; draft?: 'edited' | 'composing'; interacted?: boolean } | null;
 };
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -69,17 +69,22 @@ function requestIndex() {
   return pendingIndex;
 }
 
-function rememberQuery(query: string) {
+function rememberQuery(query: string, result?: string) {
   try {
-    if (history.state?.postSearchQuery !== query) {
-      history.replaceState({ ...history.state, postSearchQuery: query }, '');
+    if (history.state?.postSearchQuery !== query || history.state?.postSearchResult !== result) {
+      const entry = { ...history.state, postSearchQuery: query };
+      if (result) entry.postSearchResult = result;
+      else delete entry.postSearchResult;
+      history.replaceState(entry, '');
     }
   } catch {
     // Browsers may rate-limit history updates while typing. Search still works.
   }
 }
 
-export function initializePostSearch(input: HTMLInputElement, results: HTMLElement, restoreY = 0, composing = false) {
+export function initializePostSearch(
+  input: HTMLInputElement, results: HTMLElement, restoreY = 0, composing = false, restoreResult?: string,
+) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let failed = false;
@@ -127,13 +132,22 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
       frame = undefined;
       if (composing) return;
       render();
-      // A reload or a traversal with a pending index can initially have no
-      // scroll range. Restore only if the reader has not interacted meanwhile.
-      if (restoreY && posts && input.ownerDocument === document && input.isConnected) {
-        window.scrollTo({ top: restoreY, behavior: 'instant' });
-        restoreY = 0;
-      }
+      restorePosition();
     });
+  }
+
+  function restorePosition() {
+    if (!posts || failed || input.ownerDocument !== document || !input.isConnected) return;
+    if (restoreY) {
+      window.scrollTo({ top: restoreY, behavior: 'instant' });
+      restoreY = 0;
+    }
+    if (restoreResult) {
+      const link = results.querySelector<HTMLAnchorElement>(`a[href="${CSS.escape(restoreResult)}"]`);
+      if (link && document.activeElement === document.body) link.focus({ preventScroll: true });
+      else rememberQuery(input.value);
+      restoreResult = undefined;
+    }
   }
 
   async function loadPosts() {
@@ -143,20 +157,36 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
     scheduleRender();
   }
 
-  function updateQuery() {
+  function cancelRestore() {
     restoreY = 0;
+    restoreResult = undefined;
+  }
+
+  function updateQuery() {
+    cancelRestore();
     rememberQuery(input.value);
     scheduleRender();
   }
 
-  if (restoreY && !posts) {
-    const cancelRestore = () => { restoreY = 0; };
+  // Cached results are laid out before Astro restores its scroll position.
+  if (posts) restoreY = 0;
+  if (restoreResult || restoreY) {
     for (const name of ['pointerdown', 'wheel', 'keydown']) {
-      window.addEventListener(name, cancelRestore, { passive: true, once: true, signal });
+      window.addEventListener(name, () => {
+        cancelRestore();
+        if (history.state?.postSearchResult) rememberQuery(input.value);
+      }, { passive: true, once: true, signal });
     }
-  } else {
-    restoreY = 0;
+    if (restoreResult) document.addEventListener('astro:after-swap', restorePosition, { once: true, signal });
   }
+
+  results.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a.search-result-item');
+    if (link && !link.target && !link.hasAttribute('download')) {
+      rememberQuery(input.value, event.detail === 0 && document.activeElement === link ? link.getAttribute('href')! : undefined);
+    }
+  }, { signal });
 
   input.addEventListener('compositionstart', () => { composing = true; }, { signal });
   input.addEventListener('compositionend', () => {
@@ -168,7 +198,10 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
   }, { signal });
 
   if (!posts) void loadPosts();
-  else if (!composing) render();
+  else if (!composing) {
+    render();
+    restorePosition();
+  }
 
   return () => {
     lifetime.abort();
@@ -180,7 +213,7 @@ export function startPostSearch() {
   let active: HTMLInputElement | null = null;
   let dispose: (() => void) | undefined;
 
-  function mount(doc: Document, saved: { postSearchQuery?: string; scrollY?: number } | null) {
+  function mount(doc: Document, saved: { postSearchQuery?: string; postSearchResult?: string; scrollY?: number } | null, traversal = false) {
     const input = doc.querySelector<SearchField>('#search-input');
     if (input === active) return;
     dispose?.();
@@ -192,23 +225,28 @@ export function startPostSearch() {
     if (posts || pendingIndex) doc.querySelector('link[rel="preload"][href="/posts.json"]')?.remove();
     // The native field accepts edits before the deferred search script runs.
     // An emptied field and an unfinished IME candidate are both reader input.
-    const draft = input.earlySearch?.draft;
-    input.earlySearch?.controller.abort();
+    const early = input.earlySearch;
+    const draft = early?.draft;
+    early?.controller.abort();
     input.earlySearch = null;
     const savedQuery = saved?.postSearchQuery;
     const restore = !draft && typeof savedQuery === 'string' && (!input.value || input.value === savedQuery);
+    const restorePosition = restore && savedQuery && !early?.interacted;
+    const result = restorePosition && traversal ? saved?.postSearchResult : undefined;
     if (restore) input.value = savedQuery;
-    else if ((draft || input.value) && draft !== 'composing') rememberQuery(input.value);
-    dispose = initializePostSearch(input, results, restore && savedQuery ? saved?.scrollY : 0, draft === 'composing');
+    if ((draft || input.value || saved?.postSearchResult) && draft !== 'composing') rememberQuery(input.value, result);
+    dispose = initializePostSearch(input, results, restorePosition ? saved?.scrollY : 0, draft === 'composing', result);
   }
 
   // On a history traversal Astro restores scrolling immediately after swapping
   // bodies. Rebuild cached results in the incoming document before that happens.
   document.addEventListener('astro:before-swap', event => {
     const swap = event as TransitionBeforeSwapEvent;
-    mount(swap.newDocument, swap.navigationType === 'traverse' ? history.state : null);
+    const traversal = swap.navigationType === 'traverse';
+    mount(swap.newDocument, traversal ? history.state : null, traversal);
   });
   const mountCurrent = () => mount(document, history.state);
-  mountCurrent();
+  const entry = window.performance?.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  mount(document, history.state, entry?.type === 'back_forward');
   document.addEventListener('astro:page-load', mountCurrent);
 }

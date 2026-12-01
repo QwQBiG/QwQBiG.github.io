@@ -9,23 +9,29 @@ const script = stripTypeScriptTypes(await readFile(new URL('../src/scripts/post-
   .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
 const posts = [{ title: 'C++ <示例>', description: '示例 & E', slug: 'posts/cpp', collection: 'cs', date: '2026-01-01', tags: ['基础', 'tag'] }];
 
-function setup(history = { state: {}, replaceState(value: object) { this.state = value; } }, restoreY = 0) {
-  const document = {};
+function setup(history = { state: {}, replaceState(value: object) { this.state = value; } }, restoreY = 0, restoreResult?: string) {
+  const body = {};
+  const document = Object.assign(new EventTarget(), { body, activeElement: body });
   const scrolls: number[] = [];
   const window = Object.assign(new EventTarget(), { scrollTo({ top }: { top: number }) { scrolls.push(top); } });
   const input = Object.assign(new EventTarget(), { value: restoreY ? 'c++' : '', ownerDocument: document, isConnected: true });
   const retry = new EventTarget();
   let html = '', renders = 0;
-  const results = {
-    get innerHTML() { return html; },
-    set innerHTML(value: string) { html = value; renders++; },
-    get renders() { return renders; },
-    querySelector: () => retry,
-  };
+  const focusCalls: unknown[] = [];
+  const results = new class extends EventTarget {
+    get innerHTML() { return html; }
+    set innerHTML(value: string) { html = value; renders++; }
+    get renders() { return renders; }
+    querySelector(selector: string) {
+      if (selector === 'button') return retry;
+      const href = selector.match(/^a\[href="(.+)"\]$/)?.[1];
+      return href && html.includes(`href="${href}"`) ? { focus: ({ preventScroll }: FocusOptions) => focusCalls.push(preventScroll) } : null;
+    }
+  }();
   const frames: Array<() => void> = [];
   const requests: Array<(value: Response) => void> = [];
-  runInNewContext(script + '\ninitializePostSearch(input, results, restoreY)', {
-    input, results, AbortController, document, window, restoreY, history, formatDisplayDate,
+  runInNewContext(script + '\ninitializePostSearch(input, results, restoreY, false, restoreResult)', {
+    input, results, AbortController, document, window, restoreY, restoreResult, history, formatDisplayDate, CSS: { escape: (s: string) => s },
     requestAnimationFrame: (callback: () => void) => frames.push(callback),
     fetch: () => new Promise(resolve => requests.push(resolve)),
   });
@@ -41,7 +47,7 @@ function setup(history = { state: {}, replaceState(value: object) { this.state =
     requests.shift()!(response);
     await new Promise(resolve => setImmediate(resolve));
   }
-  return { input, retry, results, frames, requests, type, paint, respond, window, scrolls };
+  return { input, retry, results, frames, requests, type, paint, respond, window, scrolls, focusCalls };
 }
 
 test('the next paint shows the latest query, including while the article index is loading', async () => {
@@ -173,7 +179,7 @@ test('a failed HTTP response offers a retry which uses the current input', async
 test('search visits share a pending index and restore results before history traversal scrolls', async () => {
   function searchPage() {
     const input = Object.assign(new EventTarget(), { value: '' });
-    const results = { innerHTML: '' };
+    const results = Object.assign(new EventTarget(), { innerHTML: '' });
     const preload = { removed: false, remove() { this.removed = true; } };
     const querySelector = (selector: string) => {
       if (selector === '#search-input') return input;
@@ -260,11 +266,11 @@ test('edits made before search starts take precedence over a saved query, includ
     const input = Object.assign(new EventTarget(), {
       value: value as string, isConnected: true, earlySearch: undefined as { controller: AbortController } | null | undefined,
     });
-    runInNewContext(capture, { document: { currentScript: { previousElementSibling: input } }, AbortController });
+    runInNewContext(capture, { document: { currentScript: { previousElementSibling: input } }, history: { state: {} }, AbortController });
     const early = input.earlySearch!;
     if (draft === 'composing') input.dispatchEvent(new Event('compositionstart'));
     if (draft) input.dispatchEvent(Object.assign(new Event('input'), { isComposing: draft === 'composing' }));
-    const results = { innerHTML: '' };
+    const results = Object.assign(new EventTarget(), { innerHTML: '' });
     const document = Object.assign(new EventTarget(), {
       querySelector(selector: string) { return selector === '#search-input' ? input : selector === '#search-results' ? results : null; },
     });
@@ -334,4 +340,20 @@ test('equivalent query edits keep the rendered cards and record the original inp
   page.type('C++ tag');
   page.paint();
   assert.equal(page.results.renders, renders + 2);
+});
+
+test('a delayed return focuses the surviving result once unless the reader takes over', async () => {
+  for (const action of ['restore', 'missing', 'pointerdown', 'wheel', 'keydown', 'edit']) {
+    const href = action === 'missing' ? '/cs/removed/' : '/cs/posts/cpp/';
+    const page = setup(undefined, 360, href);
+    page.paint();
+    if (action === 'edit') page.type('tag');
+    else if (['pointerdown', 'wheel', 'keydown'].includes(action)) page.window.dispatchEvent(new Event(action));
+    await page.respond(Response.json(posts));
+    page.paint();
+    assert.deepEqual(page.focusCalls, action === 'restore' ? [true] : [], action);
+    page.type('tag');
+    page.paint();
+    assert.ok(page.focusCalls.length <= 1, 'later edits never reclaim focus');
+  }
 });
