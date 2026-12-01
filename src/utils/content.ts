@@ -140,6 +140,8 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
   const seriesEntries = visibleCS.filter(isSeriesEntry);
   const csPosts = visibleCS.filter(post => !isSeriesEntry(post));
   const poetryPosts = publishedPoetry.filter(isVisible);
+  const genres = new Set(poetryPosts.map(post => post.data.genre));
+  const genreUrls = new Map(Array.from(genres, genre => [genre, `/poetry/genres/${encodeURIComponent(genre)}/`]));
   const posts: Post[] = [...csPosts, ...poetryPosts].sort(compareByDate);
 
   const series: Series[] = seriesEntries.map(entry => {
@@ -164,6 +166,7 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
     posts,
     csPosts,
     poetryPosts,
+    genreUrls,
     seriesEntries,
     series,
     pinnedSeries: series.filter(entry => entry.pin),

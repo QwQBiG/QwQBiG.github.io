@@ -3,8 +3,8 @@ import PoetryListing from '../../../layouts/PoetryListing.astro';
 import { loadContent } from '../../../utils/load-content';
 
 export async function getStaticPaths() {
-  const { poetryPosts } = await loadContent();
-  return [...new Set(poetryPosts.map(post => post.data.genre))].map(genre => ({ params: { genre } }));
+  const { genreUrls } = await loadContent();
+  return Array.from(genreUrls.keys(), genre => ({ params: { genre } }));
 }
 ---
 

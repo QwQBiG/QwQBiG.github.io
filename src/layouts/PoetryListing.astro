@@ -10,11 +10,9 @@ import { loadContent } from '../utils/load-content';
 
 interface Props { genre?: string }
 const { genre: selectedGenre } = Astro.props;
-const { poetryPosts } = await loadContent();
+const { poetryPosts, genreUrls } = await loadContent();
 const sortedPosts = selectedGenre ? poetryPosts.filter(post => post.data.genre === selectedGenre) : poetryPosts;
 
-// Get unique genres and moods for filtering
-const allGenres = [...new Set(poetryPosts.map(p => p.data.genre))];
 const allMoods = [...new Set(sortedPosts.flatMap(p => p.data.mood))];
 
 const pageTitle = selectedGenre ? `${selectedGenre} · Poetry - QwQBiG's World` : "Poetry - QwQBiG's World";
@@ -37,15 +35,15 @@ const pageDescription = "A collection of original poems.";
       </div>
 
       <!-- Filters -->
-      {(allGenres.length > 0 || allMoods.length > 0) && (
+      {(genreUrls.size > 0 || allMoods.length > 0) && (
         <div class="mb-8 flex flex-wrap gap-4 justify-center">
-          {allGenres.length > 0 && (
+          {genreUrls.size > 0 && (
             <div class="flex flex-wrap gap-2 items-center">
               <span class="text-sm text-text-secondary">Genres</span>
               {selectedGenre && <a href="/poetry/" class="px-3 py-1 text-sm bg-primary/10 text-primary rounded-full">All poems</a>}
-              {allGenres.map(genre => (
+              {Array.from(genreUrls, ([genre, href]) => (
                 <a
-                  href={`/poetry/genres/${encodeURIComponent(genre)}/`}
+                  href={href}
                   aria-current={genre === selectedGenre ? 'page' : undefined}
                   class:list={['px-3 py-1 text-sm bg-primary/10 text-primary rounded-full', { 'font-semibold underline': genre === selectedGenre }]}
                 >
