@@ -1,9 +1,8 @@
-import { whenGalleryFullReady } from './gallery-images';
+import { requestGalleryPreview } from './gallery-images';
 import { fitPhotoPosition, listenForPointerDrag, photoPositionFromCenter, photoPositionBounds, photoPreviewSize } from '../utils/photo-wall';
 
-function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeButton: HTMLButtonElement) {
+function setPhotoDetails(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeButton: HTMLButtonElement) {
   const thumbnail = card.querySelector<HTMLImageElement>('picture img')!;
-  const full = card.querySelector<HTMLImageElement>('[data-gallery-full]')!;
   dialog.setAttribute('aria-label', thumbnail.alt || 'Photo preview');
   const dimensions = {
     previewWidth: Number(card.dataset.previewWidth) || thumbnail.naturalWidth || thumbnail.width,
@@ -15,11 +14,13 @@ function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeB
   closeButton.style.setProperty('--preview-width', desktop);
   closeButton.style.setProperty('--preview-ratio', String(dimensions.previewWidth / dimensions.previewHeight));
   closeButton.style.aspectRatio = `${dimensions.previewWidth} / ${dimensions.previewHeight}`;
+}
 
+function displayPhoto(
+  thumbnail: HTMLImageElement, full: HTMLImageElement, ready: Promise<boolean>,
+  dialog: HTMLDialogElement, closeButton: HTMLButtonElement,
+) {
   const holder = full.parentElement!;
-  const previousPriority = full.fetchPriority;
-  full.fetchPriority = 'high';
-  const ready = whenGalleryFullReady(full, { retryFailedLoad: true });
   const alreadyDecoded = full.hasAttribute('data-decoded');
   let showing = true;
   let fade: Animation | undefined;
@@ -58,7 +59,6 @@ function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeB
     showing = false;
     thumbnail.removeEventListener('load', showThumbnail);
     fade?.cancel();
-    full.fetchPriority = previousPriority;
     holder.append(full);
     delete closeButton.dataset.sharp;
     closeButton.style.removeProperty('background-image');
@@ -68,28 +68,84 @@ function displayPhoto(card: HTMLAnchorElement, dialog: HTMLDialogElement, closeB
 function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   const wall = card.parentElement!;
   const photos = [...wall.querySelectorAll<HTMLAnchorElement>('a.photo-card[data-photo-id]')];
-  let index = photos.indexOf(card);
+  let shownIndex = photos.indexOf(card);
+  let requestedIndex = shownIndex;
   const template = wall.querySelector<HTMLTemplateElement>('[data-photo-preview]')!;
   const dialog = template.content.querySelector('dialog')!.cloneNode(true) as HTMLDialogElement;
   const closeButton = dialog.querySelector<HTMLButtonElement>('.gallery-preview-image')!;
   const pager = dialog.querySelector<HTMLElement>('.gallery-preview-pager');
   const number = pager?.querySelector<HTMLElement>('[data-photo-number]');
-  if (number) number.textContent = String(index + 1);
-  let releasePhoto = displayPhoto(card, dialog, closeButton);
+  const status = dialog.querySelector<HTMLElement>('[data-photo-status]')!;
+  let pending: ReturnType<typeof requestGalleryPreview> | undefined;
+  let releasePhoto: (() => void) | undefined;
+
+  function updateDetails(index: number) {
+    setPhotoDetails(photos[index], dialog, closeButton);
+    if (number) number.textContent = String(index + 1);
+  }
+
+  function selectPhoto(index: number) {
+    pending?.release();
+    pending = undefined;
+    requestedIndex = index;
+    status.textContent = '';
+    if (releasePhoto && index === shownIndex) return;
+
+    const thumbnail = photos[index].querySelector<HTMLImageElement>('picture img')!;
+    const full = photos[index].querySelector<HTMLImageElement>('[data-gallery-full]')!;
+    const request = requestGalleryPreview(thumbnail, full);
+    pending = request;
+    void request.available.then(available => {
+      if (pending !== request || dialog.hasAttribute('data-closing')) return;
+      pending = undefined;
+      if (!available) {
+        request.release();
+        status.textContent = `Photo ${index + 1} couldn’t load.`;
+        return;
+      }
+      releasePhoto?.();
+      if (shownIndex !== index) updateDetails(index);
+      shownIndex = index;
+      const remove = displayPhoto(thumbnail, full, request.fullReady, dialog, closeButton);
+      releasePhoto = () => {
+        remove();
+        request.release();
+      };
+    });
+  }
+
+  updateDetails(shownIndex);
+  selectPhoto(shownIndex);
 
   function changePhoto(step: number) {
     if (photos.length < 2 || dialog.hasAttribute('data-closing')) return;
-    releasePhoto();
-    index = (index + step + photos.length) % photos.length;
-    releasePhoto = displayPhoto(photos[index], dialog, closeButton);
-    if (number) number.textContent = String(index + 1);
+    selectPhoto((requestedIndex + step + photos.length) % photos.length);
   }
   function dispose() {
     if (!dialog.isConnected) return;
     if (dialog.open) dialog.close();
-    releasePhoto();
+    pending?.release();
+    pending = undefined;
+    releasePhoto?.();
     dialog.remove();
-    photos[index].focus({ preventScroll: true });
+    const target = photos[shownIndex];
+    target.focus({ preventScroll: true });
+    if (target !== card && document.activeElement === card) {
+      // A fast switch can reach a card before its wall entrance makes it focusable.
+      const entrance = target.getAnimations().find(animation =>
+        'animationName' in animation && animation.animationName === 'gallery-entrance');
+      if (entrance) {
+        let stayedOnOpener = true;
+        const onBlur = () => { stayedOnOpener = false; };
+        card.addEventListener('blur', onBlur, { once: true });
+        void entrance.finished.catch(() => {}).then(() => {
+          card.removeEventListener('blur', onBlur);
+          if (stayedOnOpener && target.isConnected && document.activeElement === card) {
+            target.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
     onClose();
   }
   function dismiss() {

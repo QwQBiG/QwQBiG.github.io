@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { whenGalleryFullReady, whenGalleryImageReady } from '../src/scripts/gallery-images.ts';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { requestGalleryPreview, whenGalleryFullReady, whenGalleryImageReady } from '../src/scripts/gallery-images.ts';
 
 class TestImage extends EventTarget {
   complete = false;
   naturalWidth = 0;
+  fetchPriority = 'low';
   src = '';
   srcset = '';
   currentSrc = '';
@@ -167,4 +169,41 @@ test('without decode, both cached and pending images need a successful load', as
       assert.equal(image.dataset.decoded, width ? '' : undefined);
     }
   }
+});
+
+test('preview can switch on either image, and waits for both failures before giving up', async () => {
+  for (const first of ['thumbnail', 'full'] as const) {
+    for (const [firstOK, secondOK] of [[true, false], [false, true], [false, false]]) {
+      const images = { thumbnail: new TestImage(), full: new TestImage() };
+      const { available, release } = requestGalleryPreview(
+        images.thumbnail as unknown as HTMLImageElement, images.full as unknown as HTMLImageElement,
+      );
+      let result: boolean | undefined;
+      void available.then(value => { result = value; });
+      const finish = (image: TestImage, ok: boolean) => {
+        image.complete = true;
+        image.naturalWidth = ok ? 320 : 0;
+        image.dispatchEvent(new Event(ok ? 'load' : 'error'));
+      };
+      assert.equal(images.full.fetchPriority, 'high');
+      finish(images[first], firstOK);
+      await nextTurn();
+      assert.equal(result, firstOK ? true : undefined);
+      finish(first === 'thumbnail' ? images.full : images.thumbnail, secondOK);
+      assert.equal(await available, firstOK || secondOK);
+      release();
+      assert.equal(images.full.fetchPriority, 'low');
+    }
+  }
+});
+
+test('a visible wall thumbnail can open without waiting for the preview to decode', async () => {
+  const wall = new TestImage();
+  wall.complete = true;
+  wall.naturalWidth = 360;
+  const full = new TestImage();
+  const request = requestGalleryPreview(wall as unknown as HTMLImageElement, full as unknown as HTMLImageElement);
+  assert.equal(await request.available, true);
+  assert.equal(full.complete, false);
+  request.release();
 });

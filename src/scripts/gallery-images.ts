@@ -64,3 +64,19 @@ export function whenGalleryFullReady(image: HTMLImageElement, { retryFailedLoad 
   }
   return whenGalleryImageReady(image);
 }
+
+export function requestGalleryPreview(thumbnail: HTMLImageElement, full: HTMLImageElement) {
+  const priority = full.fetchPriority;
+  full.fetchPriority = 'high';
+  const fullReady = whenGalleryFullReady(full, { retryFailedLoad: true });
+  let available = Promise.resolve(true);
+  if (full.dataset.decoded === undefined && !(thumbnail.complete && thumbnail.naturalWidth)) {
+    const thumbnailReady = whenGalleryImageReady(thumbnail);
+    // A failed candidate still leaves the other image a chance to display.
+    available = Promise.race([
+      thumbnailReady.then(ok => ok || fullReady),
+      fullReady.then(ok => ok || thumbnailReady),
+    ]);
+  }
+  return { available, fullReady, release: () => { full.fetchPriority = priority; } };
+}

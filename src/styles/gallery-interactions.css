@@ -64,10 +64,22 @@
 }
 .gallery-preview[data-closing] { animation: gallery-preview-out 150ms ease-in forwards; }
 .gallery-preview-stage {
+  position: relative;
   display: grid;
   place-items: center;
   place-self: stretch;
   container-type: size;
+}
+.gallery-preview-status {
+  position: absolute;
+  inset-block-end: 0;
+}
+.gallery-preview-status:not(:empty) {
+  padding: .3rem .75rem;
+  border-radius: 999px;
+  background: rgb(255 250 255 / .93);
+  color: #544461;
+  font-size: .875rem;
 }
 .gallery-preview-image {
   position: relative;
