@@ -741,7 +741,7 @@ const statistics = [
           <GlassCard padding="small" tilt={true} class="w-full max-w-[85vw] desktop:w-[130px] desktop:scale-95">
             <div class="grid grid-cols-2 gap-x-6 gap-y-3">
               {statistics.map(({ key, label, count, href, description }) => (
-                <a href={href} title={description} aria-label={`${count} ${label}`} data-stat={key} class="home-plain-action text-center flex flex-col items-center rounded-xl">
+                <a href={href} title={description} aria-label={`${count} ${label}`} data-stat={key} class="plain-action text-center flex flex-col items-center rounded-xl">
                   <span class="stat-number font-['Cormorant_Garamond'] font-semibold">{count}</span>
                   <span class="text-xs text-gray-500 mt-0.5 font-['Home_Sans']">{label}</span>
                 </a>
@@ -861,44 +861,44 @@ const statistics = [
 
                 {/* 右侧：导航链接 */}
                 <nav class="nav-links flex flex-col gap-2">
-                  <a href="/cs/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/cs/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
                     </svg>
                     <span>Posts</span>
                   </a>
-                  <a href="/series/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/series/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"></path>
                     </svg>
                     <span>Series</span>
                   </a>
-                  <a href="/tags/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/tags/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
                     </svg>
                     <span>Tags</span>
                   </a>
-                  <a href="/archives/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/archives/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                     </svg>
                     <span>Archives</span>
                   </a>
-                  <a href="/poetry/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/poetry/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h5a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4a2 2 0 0 0-2 2V6a2 2 0 0 1 2-2Z"></path>
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 4h-5a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h5a2 2 0 0 1 2 2V6a2 2 0 0 0-2-2Z"></path>
                     </svg>
                     <span>Poetry</span>
                   </a>
-                  <a href="/friends/" class="nav-link home-plain-action font-['Home_Sans']" aria-label="Friends">
+                  <a href="/friends/" class="nav-link plain-action font-['Home_Sans']" aria-label="Friends">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.72 1.71m2.72 6.36a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.71-1.71"></path>
                     </svg>
                     <span>Friends</span>
                   </a>
-                  <a href="/search/" class="nav-link home-plain-action font-['Home_Sans']">
+                  <a href="/search/" class="nav-link plain-action font-['Home_Sans']">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
@@ -1031,7 +1031,7 @@ const statistics = [
                   </svg>
                   Latest post
                 </h3>
-                <a href="/archives/" class="home-plain-action text-xs text-purple-600 font-['Home_Sans']"><span class="inline-block">Archives →</span></a>
+                <a href="/archives/" class="plain-action text-xs text-purple-600 font-['Home_Sans']"><span class="inline-block">Archives →</span></a>
               </div>
               {latestPosts.slice(0, 1).map((post) => (
                 <a href={getPostUrl(post)} class="post-item block group flex-1 min-w-0" data-latest-posts>

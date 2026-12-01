@@ -1141,18 +1141,7 @@ body {
     scrollbar-width: none;
   }
   #floatingNavCard .nav-link-item { flex-shrink: 0; }
-}
-
-.nav-link-item.is-active {
-  color: var(--color-primary);
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.nav-link-item.is-active:hover {
-  color: var(--color-primary-dark);
-  background: transparent !important;
-  box-shadow: none !important;
+  #floatingNavCard .nav-link-item:focus-visible { outline-offset: -2px; }
 }
 
 @media (max-width: 768px) {

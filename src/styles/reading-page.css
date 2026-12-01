@@ -1,2 +1,3 @@
 /* autoprefixer: off */
 @import '../../public/styles/global.css';
+@import './plain-actions.css';
