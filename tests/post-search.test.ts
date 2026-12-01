@@ -67,6 +67,28 @@ test('the next paint shows the latest query, including while the article index i
   assert.match(page.results.innerHTML, /Type to search/);
 });
 
+test('both widths of a code query find the same cards and highlight the original spelling', async () => {
+  const page = setup();
+  await page.respond(Response.json([
+    { ...posts[0], title: '《ＡＢＣ》 & <C++11>', tags: ['ｃ＋＋１１'] },
+    { ...posts[0], title: 'Ｃ＋＋１１', slug: 'exact', description: '原文：Ｃ＋＋１１' },
+    { ...posts[0], title: 'C', slug: 'other', tags: ['C#'] },
+  ]));
+  page.paint();
+  page.type('Ｃ＋＋１１');
+  page.paint();
+  const html = page.results.innerHTML;
+  assert.equal(page.input.value, 'Ｃ＋＋１１');
+  assert.match(html, /href="\/cs\/exact\/"[\s\S]*?href="\/cs\/posts\/cpp\/"/);
+  assert.match(html, /原文：<mark[^>]*>Ｃ＋＋１１<\/mark>/);
+  assert.match(html, /《ＡＢＣ》 &amp; &lt;<mark[^>]*>C\+\+11<\/mark>&gt;/);
+  assert.match(html, /<mark[^>]*>ｃ＋＋１１<\/mark>/);
+  assert.doesNotMatch(html, /href="\/cs\/other\//);
+  page.type('C++11');
+  page.paint();
+  assert.equal(page.results.innerHTML, html);
+});
+
 test('a frame queued before IME composition and an index arrival never paint partial input', async () => {
   const page = setup();
   page.type('c');

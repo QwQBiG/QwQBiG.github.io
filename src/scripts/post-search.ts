@@ -21,10 +21,20 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, char => entities[char]);
 }
 
+// Every replacement occupies one UTF-16 unit, so matches also index the original text.
+function foldAsciiWidth(text: string) {
+  return text.replace(/[！-～]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+}
+
 function highlight(text: string, pattern: RegExp) {
-  return text.split(pattern).map((part, index) =>
-    index % 2 ? `<mark class="bg-primary/20 text-primary px-1 rounded">${escapeHtml(part)}</mark>` : escapeHtml(part)
-  ).join('');
+  let html = '';
+  let end = 0;
+  for (const match of foldAsciiWidth(text).matchAll(pattern)) {
+    html += escapeHtml(text.slice(end, match.index));
+    end = match.index + match[0].length;
+    html += `<mark class="bg-primary/20 text-primary px-1 rounded">${escapeHtml(text.slice(match.index, end))}</mark>`;
+  }
+  return html + escapeHtml(text.slice(end));
 }
 
 function resultCard(post: SearchPost, pattern: RegExp, visibleTags: string[], preview?: string) {
@@ -43,14 +53,14 @@ function message(text: string) {
 }
 
 function normalizeSearchText(text: string) {
-  return text.trim().toLowerCase().replace(/\s+/g, ' ');
+  return foldAsciiWidth(text).trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function indexPost(post: SearchPost) {
   const title = normalizeSearchText(post.title);
-  const tags = (post.tags ?? []).map(tag => tag.toLowerCase());
-  const description = post.description?.toLowerCase() ?? '';
-  const excerpt = post.excerpt?.toLowerCase();
+  const tags = (post.tags ?? []).map(normalizeSearchText);
+  const description = normalizeSearchText(post.description ?? '');
+  const excerpt = post.excerpt && normalizeSearchText(post.excerpt);
   const fields = [title, description, ...tags];
   if (excerpt) fields.push(excerpt);
   return { post, title, fields, tags, description, excerpt };
