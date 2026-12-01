@@ -5,6 +5,7 @@
 
   // 检测是否为触摸设备
   const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let activePointer = null;
   let pendingMove = null;
@@ -20,7 +21,7 @@
   let lastTranslateZ = '0px';
 
   function scheduleRingUpdate() {
-    if (animationId === null && isRingVisible && !document.hidden) {
+    if (animationId === null && isRingVisible && !document.hidden && !reducedMotion.matches) {
       animationId = requestAnimationFrame(updateRingTransform);
     }
   }
@@ -38,7 +39,7 @@
   // 更新环形文字的3D旋转 - 优化版本
   function updateRingTransform(timestamp) {
     animationId = null;
-    if (!isRingVisible || document.hidden) return;
+    if (!isRingVisible || document.hidden || reducedMotion.matches) return;
     // 节流：触摸设备每 16ms (60fps) 更新一次，非触摸设备可以更快
     const minInterval = isTouchDevice ? 16 : 8;
     if (timestamp - lastUpdateTime < minInterval) {
@@ -61,6 +62,11 @@
       currentRotateX = targetRotateX;
       currentRotateY = targetRotateY;
     }
+    paintRingTransform();
+    if (!settled) scheduleRingUpdate();
+  }
+
+  function paintRingTransform() {
     const rotateX = `${currentRotateX.toFixed(2)}deg`;
     const rotateY = `${currentRotateY.toFixed(2)}deg`;
     const translateZ = activePointer !== null ? '30px' : '0px';
@@ -70,7 +76,6 @@
     lastRotateX = rotateX;
     lastRotateY = rotateY;
     lastTranslateZ = translateZ;
-    if (!settled) scheduleRingUpdate();
   }
 
   // Keep CSS rotation; run the pointer interpolation only while it changes.
@@ -105,14 +110,17 @@
   }
 
   // On touchscreens pointerenter also fires when the finger first makes contact.
-  ring.addEventListener('pointerenter', (event) => {
-    if (!event.isPrimary) return;
+  function beginRingInteraction(event) {
+    if (!event.isPrimary || reducedMotion.matches) return;
     activePointer = event.pointerId;
     ring.classList.add('interacting');
     scheduleRingUpdate();
-  });
+  }
+  ring.addEventListener('pointerenter', beginRingInteraction);
 
   ring.addEventListener('pointermove', (event) => {
+    // A mouse already over the ring won't enter again when motion is re-enabled.
+    if (activePointer === null && event.pointerType === 'mouse') beginRingInteraction(event);
     if (event.pointerId !== activePointer) return;
     // Several pointer samples can arrive before the same frame is painted.
     pendingMove = event;
@@ -136,16 +144,30 @@
   });
 
   // 设备方向支持 (移动端)
-  if (window.DeviceOrientationEvent) {
-    window.addEventListener('deviceorientation', function(e) {
-      if (activePointer === null && e.beta !== null && e.gamma !== null) {
-        // beta: 前后倾斜 (-180 到 180), gamma: 左右倾斜 (-90 到 90)
-        targetRotateX = Math.max(-15, Math.min(15, e.beta * 0.3));
-        targetRotateY = Math.max(-15, Math.min(15, e.gamma * 0.3));
-        scheduleRingUpdate();
-      }
-    });
+  function handleOrientation(event) {
+    if (activePointer !== null || event.beta === null || event.gamma === null) return;
+    targetRotateX = Math.max(-15, Math.min(15, event.beta * 0.3));
+    targetRotateY = Math.max(-15, Math.min(15, event.gamma * 0.3));
+    scheduleRingUpdate();
   }
+
+  function syncMotionPreference() {
+    if (reducedMotion.matches) {
+      window.removeEventListener('deviceorientation', handleOrientation);
+      stopRingUpdate();
+      pendingMove = null;
+      activePointer = null;
+      ring.classList.remove('interacting');
+      currentRotateX = targetRotateX = 0;
+      currentRotateY = targetRotateY = 0;
+      paintRingTransform();
+    } else if (window.DeviceOrientationEvent) {
+      window.addEventListener('deviceorientation', handleOrientation);
+    }
+  }
+
+  reducedMotion.addEventListener('change', syncMotionPreference);
+  syncMotionPreference();
 })();
 
 // 导航卡片优雅动效 - 点击任意链接时触发 - 优化版本

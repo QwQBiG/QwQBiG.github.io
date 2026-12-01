@@ -6,7 +6,12 @@ import { runInNewContext } from 'node:vm';
 const page = await readFile(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
 const script = await readFile(new URL('../src/scripts/home-interactions.js', import.meta.url), 'utf8');
 
-function ringInteraction() {
+function ringInteraction(initiallyReduced = false) {
+  const preference = Object.assign(new EventTarget(), { matches: initiallyReduced });
+  const window = Object.assign(new EventTarget(), {
+    DeviceOrientationEvent: class {},
+    matchMedia: (query: string) => query === '(prefers-reduced-motion: reduce)' ? preference : { matches: true },
+  });
   const values = new Map<string, string>();
   let reads = 0;
   const ring = Object.assign(new EventTarget(), {
@@ -17,15 +22,20 @@ function ringInteraction() {
       return { left: 0, top: 0, width: 270, height: 270 };
     },
   });
-  const frames: Array<(time: number) => void> = [];
+  const frames = new Map<number, (time: number) => void>();
+  let frameId = 0;
   let time = 0;
   runInNewContext(script, {
     document: Object.assign(new EventTarget(), {
       getElementById: (id: string) => id === 'interactiveRing' ? ring : null,
       querySelector: () => null,
     }),
-    window: { matchMedia: () => ({ matches: true }) },
-    requestAnimationFrame: (callback: (time: number) => void) => frames.push(callback),
+    window,
+    requestAnimationFrame: (callback: (time: number) => void) => {
+      frames.set(++frameId, callback);
+      return frameId;
+    },
+    cancelAnimationFrame: (id: number) => frames.delete(id),
     IntersectionObserver: class { observe() {} },
   });
   function send(type: string, pointerType = 'touch', pointerId = 1, clientX = 270) {
@@ -35,13 +45,24 @@ function ringInteraction() {
     assert.equal(ring.dispatchEvent(event), true, 'native gestures must remain available');
   }
   function flush() {
-    while (frames.length) frames.shift()!(time += 20);
+    while (frames.size) {
+      const [id, callback] = frames.entries().next().value!;
+      frames.delete(id);
+      callback(time += 20);
+    }
   }
   function pointer(type: string, pointerType = 'touch', pointerId = 1) {
     send(type, pointerType, pointerId);
     flush();
   }
-  return { pointer, values, send, flush, reads: () => reads };
+  function reduceMotion(matches: boolean) {
+    preference.matches = matches;
+    preference.dispatchEvent(new Event('change'));
+  }
+  function tilt(beta: number, gamma: number) {
+    window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta, gamma }));
+  }
+  return { pointer, values, send, flush, reads: () => reads, frames, reduceMotion, tilt };
 }
 
 test('pointer samples share a frame measurement and cancellation discards the last sample', () => {
@@ -86,4 +107,58 @@ test('mouse hover still tilts after a click and releases on leave', () => {
   assert.equal(values.get('--rotateY'), '15.00deg');
   pointer('pointerleave', 'mouse');
   assert.equal(values.get('--translateZ'), '0px');
+});
+
+test('reduced motion keeps the ring still and resumes device tilt only with fresh input', () => {
+  const ring = ringInteraction(true);
+  ring.send('pointerenter', 'mouse');
+  ring.send('pointermove', 'mouse');
+  ring.send('pointerleave', 'mouse');
+  ring.tilt(35, 50);
+  assert.equal(ring.frames.size, 0);
+  assert.equal(ring.reads(), 0);
+  assert.equal(ring.values.size, 0);
+
+  ring.reduceMotion(false);
+  assert.equal(ring.frames.size, 0);
+  ring.tilt(-20, 40);
+  ring.flush();
+  assert.equal(ring.values.get('--rotateX'), '-6.00deg');
+  assert.equal(ring.values.get('--rotateY'), '12.00deg');
+});
+
+test('enabling reduced motion during a touch resets the tilt and cancels the pending sample', () => {
+  const ring = ringInteraction();
+  ring.pointer('pointerenter');
+  ring.pointer('pointermove');
+  ring.send('pointermove', 'touch', 1, 0);
+  assert.equal(ring.frames.size, 1);
+
+  ring.reduceMotion(true);
+  assert.equal(ring.values.get('--translateZ'), '0px');
+  assert.equal(ring.values.get('--rotateY'), '0.00deg');
+  ring.send('pointermove');
+  ring.tilt(30, 40);
+  assert.equal(ring.frames.size, 0);
+  assert.equal(ring.reads(), 1);
+
+  ring.reduceMotion(false);
+  ring.pointer('pointerenter');
+  ring.pointer('pointermove');
+  assert.equal(ring.values.get('--translateZ'), '30px');
+  assert.equal(ring.values.get('--rotateY'), '15.00deg');
+});
+
+test('a mouse already over the ring can resume tilting without leaving and re-entering', () => {
+  const ring = ringInteraction();
+  ring.pointer('pointerenter', 'mouse');
+  ring.pointer('pointermove', 'mouse');
+  ring.reduceMotion(true);
+  ring.send('pointermove', 'mouse');
+  assert.equal(ring.frames.size, 0);
+  assert.equal(ring.values.get('--rotateY'), '0.00deg');
+  ring.reduceMotion(false);
+  ring.pointer('pointermove', 'mouse');
+  assert.equal(ring.values.get('--rotateY'), '15.00deg');
+  assert.equal(ring.values.get('--translateZ'), '30px');
 });
