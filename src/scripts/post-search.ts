@@ -11,6 +11,10 @@ interface SearchPost {
   tags?: string[];
 }
 
+type SearchField = HTMLInputElement & {
+  earlySearch?: { controller: AbortController; draft?: 'edited' | 'composing' } | null;
+};
+
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 function escapeHtml(text: string) {
@@ -60,11 +64,20 @@ function requestIndex() {
   return pendingIndex;
 }
 
-export function initializePostSearch(input: HTMLInputElement, results: HTMLElement, restoreY = 0) {
+function rememberQuery(query: string) {
+  try {
+    if (history.state?.postSearchQuery !== query) {
+      history.replaceState({ ...history.state, postSearchQuery: query }, '');
+    }
+  } catch {
+    // Browsers may rate-limit history updates while typing. Search still works.
+  }
+}
+
+export function initializePostSearch(input: HTMLInputElement, results: HTMLElement, restoreY = 0, composing = false) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let failed = false;
-  let composing = false;
   let frame: number | undefined;
   let renderedQuery: string | undefined;
 
@@ -125,13 +138,7 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
 
   function updateQuery() {
     restoreY = 0;
-    try {
-      if (history.state?.postSearchQuery !== input.value) {
-        history.replaceState({ ...history.state, postSearchQuery: input.value }, '');
-      }
-    } catch {
-      // Browsers may rate-limit history updates while typing. Search still works.
-    }
+    rememberQuery(input.value);
     scheduleRender();
   }
 
@@ -153,8 +160,8 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
     if (!composing && !(event as InputEvent).isComposing) updateQuery();
   }, { signal });
 
-  if (posts) render();
-  else void loadPosts();
+  if (!posts) void loadPosts();
+  else if (!composing) render();
 
   return () => {
     lifetime.abort();
@@ -167,7 +174,7 @@ export function startPostSearch() {
   let dispose: (() => void) | undefined;
 
   function mount(doc: Document, saved: { postSearchQuery?: string; scrollY?: number } | null) {
-    const input = doc.querySelector<HTMLInputElement>('#search-input');
+    const input = doc.querySelector<SearchField>('#search-input');
     if (input === active) return;
     dispose?.();
     dispose = undefined;
@@ -176,8 +183,16 @@ export function startPostSearch() {
     if (!input || !results) return;
 
     if (posts || pendingIndex) doc.querySelector('link[rel="preload"][href="/posts.json"]')?.remove();
-    input.value = typeof saved?.postSearchQuery === 'string' ? saved.postSearchQuery : '';
-    dispose = initializePostSearch(input, results, input.value ? saved?.scrollY : 0);
+    // The native field accepts edits before the deferred search script runs.
+    // An emptied field and an unfinished IME candidate are both reader input.
+    const draft = input.earlySearch?.draft;
+    input.earlySearch?.controller.abort();
+    input.earlySearch = null;
+    const savedQuery = saved?.postSearchQuery;
+    const restore = !draft && typeof savedQuery === 'string' && (!input.value || input.value === savedQuery);
+    if (restore) input.value = savedQuery;
+    else if ((draft || input.value) && draft !== 'composing') rememberQuery(input.value);
+    dispose = initializePostSearch(input, results, restore && savedQuery ? saved?.scrollY : 0, draft === 'composing');
   }
 
   // On a history traversal Astro restores scrolling immediately after swapping
