@@ -219,6 +219,38 @@
   color: white;
 }
 
+.code-copy-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid #efcdd9;
+  border-radius: 1rem;
+  background: #fff8fb;
+  color: #39353b;
+  font-family: var(--site-sans);
+}
+
+.code-copy-dialog::backdrop { background: rgb(42 30 50 / 32%); }
+.code-copy-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.code-copy-dialog label { font-weight: 600; }
+.code-copy-dialog button { padding: .35rem .65rem; border-radius: .5rem; background: #f8e8ef; }
+.code-copy-dialog p { margin: .5rem 0; font-size: .875rem; }
+.code-copy-dialog textarea {
+  display: block;
+  width: 100%;
+  max-height: 36vh;
+  padding: .65rem;
+  border: 1px solid #dfccd5;
+  border-radius: .5rem;
+  background: white;
+  font: 1rem/1.5 var(--site-mono);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.code-copy-dialog :focus-visible { outline: 2px solid #935577; outline-offset: 2px; }
+
 /* 搜索按钮 */
 .prose pre[class*="language-"] .code-search-btn {
   height: 24px;
