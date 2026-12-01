@@ -160,6 +160,26 @@ const useContentNavigation = isContentNavigationPath(Astro.url.pathname);
         font-size: 12px;
       }
 
+      @media (max-width: 639px) {
+        /* The wrapper clips the corners and provides the scrollport for the sticky cells. */
+        .prose .comparison-table > .article-table-scroll > table {
+          overflow: visible;
+        }
+
+        .prose .comparison-table > .article-table-scroll > table > :is(thead, tbody) > tr > :first-child {
+          position: sticky;
+          inset-inline-start: 0;
+          z-index: 1;
+          max-width: min(30vw, 7rem);
+          background: inherit;
+          box-shadow: inset -1px 0 rgb(228 159 186 / 75%);
+        }
+
+        .prose .comparison-table > .article-table-scroll > table > thead > tr > :first-child {
+          background: #ffdeeb;
+        }
+      }
+
       /* IP数据报格式图样式 */
       .ip-header-diagram {
         margin: 1.5em 0;
