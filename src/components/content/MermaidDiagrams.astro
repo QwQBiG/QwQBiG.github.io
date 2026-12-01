@@ -267,7 +267,7 @@
       // 创建内容层
       const content = document.createElement('div');
       content.className = 'mermaid-content';
-      content.style.cssText = 'position: relative; transform: scale(1); transform-origin: top left; transition: transform 0.2s ease; display: inline-block; min-width: 100%;';
+      content.style.cssText = 'position: relative; transform-origin: top left; display: inline-block;';
 
       contentWrapper.appendChild(container);
       container.appendChild(content);
@@ -360,44 +360,45 @@
       // Allow a one-finger diagram pan while retaining the browser's two-finger zoom.
       container.style.touchAction = touchPanEnabled() ? 'pinch-zoom' : 'auto';
     }
-    function updateZoom(next: number) {
-      scale = next;
+    function updateZoom(next: number, animate = true) {
+      // A wide diagram can fit at less than 30% on a phone.
+      const minimum = Math.min(restingScale * 0.3, scale);
+      scale = Math.max(minimum, Math.min(5, next));
+      content.style.transition = animate ? 'transform 0.2s ease' : 'none';
       updateTouchAction();
       updateTransform();
     }
 
-    // 初始适配与按钮、滚轮共用缩放状态。
     const svgElement = content.querySelector('svg');
-    if (svgElement) {
-      requestAnimationFrame(() => {
-        if (signal.aborted || !svgElement.isConnected) return;
-        const bbox = svgElement.getBBox();
-        const width = bbox.width + bbox.x;
-        const height = bbox.height + bbox.y;
-        if (width <= 0 || height <= 0) return;
-        container.style.minWidth = Math.ceil(width + 40) + 'px';
-        container.style.minHeight = Math.ceil(height + 40) + 'px';
+    // Layout dimensions include Mermaid's own padding and ignore the pan/zoom transform.
+    const graphWidth = svgElement?.clientWidth ?? 0;
+    const graphHeight = svgElement?.clientHeight ?? 0;
 
-        function fitToContainer() {
-          const availableWidth = container.clientWidth;
-          const availableHeight = container.clientHeight;
-          if (availableWidth <= 0 || availableHeight <= 0) return;
-          const next = Math.min(availableWidth / width, availableHeight / height, 1);
-          if (next === restingScale) return;
-          const atRest = scale === restingScale && offsetX === 0 && offsetY === 0;
-          restingScale = next;
-          if (atRest) updateZoom(next);
-          else updateTouchAction();
-        }
-        fitToContainer();
-        if (typeof ResizeObserver === 'function') {
-          const resize = new ResizeObserver(fitToContainer);
-          resize.observe(container);
-          signal.addEventListener('abort', () => resize.disconnect(), { once: true });
-        } else {
-          window.addEventListener('resize', fitToContainer, { signal });
-        }
-      });
+    function fitToContainer() {
+      if (!graphWidth || !graphHeight || !container.clientWidth) return;
+      const atRest = scale === restingScale && offsetX === 0 && offsetY === 0;
+      const availableWidth = container.clientWidth;
+      const availableHeight = container.clientHeight;
+      restingScale = Math.min(1, availableWidth / graphWidth,
+        isFullscreen ? availableHeight / graphHeight : 1);
+      const fittedHeight = Math.round(graphHeight * restingScale);
+      if (!isFullscreen) container.style.height = fittedHeight + 'px';
+      content.style.left = isFullscreen ? (availableWidth - graphWidth * restingScale) / 2 + 'px' : '';
+      content.style.top = isFullscreen ? (availableHeight - fittedHeight) / 2 + 'px' : '';
+      if (atRest) updateZoom(restingScale, false);
+      else updateTouchAction();
+    }
+
+    if (graphWidth && graphHeight) {
+      // Fit in the same task that replaces the source, before the first diagram paint.
+      fitToContainer();
+      if (typeof ResizeObserver === 'function') {
+        const resize = new ResizeObserver(fitToContainer);
+        resize.observe(container);
+        signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+      } else {
+        window.addEventListener('resize', fitToContainer, { signal });
+      }
     }
 
     // 按钮 hover 效果
@@ -415,12 +416,12 @@
 
     // 放大
     zoomInBtn.addEventListener('click', () => {
-      updateZoom(Math.min(scale * 1.2, 5));
+      updateZoom(scale * 1.2);
     });
 
     // 缩小
     zoomOutBtn.addEventListener('click', () => {
-      updateZoom(Math.max(scale / 1.2, 0.3));
+      updateZoom(scale / 1.2);
     });
 
     // 重置
@@ -430,6 +431,35 @@
       updateZoom(restingScale);
     });
 
+    let restoreInline: (() => void) | undefined;
+    function openFallback(inlineHeight: number) {
+      if (!isFullscreen || signal.aborted || restoreInline) return;
+      // Filtered article cards contain fixed descendants. Present the fallback outside the card.
+      const slot = doc.createElement('div');
+      slot.style.height = inlineHeight + 'px';
+      slot.style.margin = wrapper.style.margin;
+      const layer = doc.createElement('dialog');
+      layer.className = 'mermaid-dialog prose prose-lg';
+      layer.setAttribute('aria-label', 'Diagram');
+      layer.lang = 'en';
+      wrapper.replaceWith(slot);
+      layer.append(wrapper);
+      doc.body.append(layer);
+      if (typeof layer.showModal === 'function') layer.showModal();
+      else layer.setAttribute('open', '');
+      fullscreenBtn.focus({ preventScroll: true });
+      fitToContainer();
+      layer.addEventListener('cancel', event => { event.preventDefault(); setFullscreen(false); });
+      const restore = () => {
+        signal.removeEventListener('abort', restore);
+        restoreInline = undefined;
+        slot.replaceWith(wrapper);
+        layer.remove();
+        if (!signal.aborted) fullscreenBtn.focus({ preventScroll: true });
+      };
+      restoreInline = restore;
+      signal.addEventListener('abort', restore, { once: true });
+    }
     const fullscreenElement = () => doc.fullscreenElement || doc.webkitFullscreenElement;
     function syncFullscreen() {
       setFullscreen(fullscreenElement() === wrapper);
@@ -441,11 +471,13 @@
       if (!event.deltaY || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
       event.preventDefault();
       const delta = event.deltaY > 0 ? 0.9 : 1.1;
-      updateZoom(Math.max(0.3, Math.min(5, scale * delta)));
+      updateZoom(scale * delta);
     }
     function setFullscreen(open: boolean) {
       isFullscreen = open;
+      if (!open) restoreInline?.();
       wrapper.classList.toggle('mermaid-fullscreen', open);
+      fitToContainer();
       fullscreenBtn.title = open ? 'Exit full screen' : 'Enter full screen';
       updateTouchAction();
       if (open) {
@@ -469,14 +501,16 @@
           try { await exit?.call(doc); } catch { if (!signal.aborted) syncFullscreen(); }
         }
       } else {
+        const inlineHeight = wrapper.offsetHeight;
         setFullscreen(true);
         // Browsers that cannot fullscreen this element can still use the CSS view.
         const enter = wrapper.requestFullscreen || wrapper.webkitRequestFullscreen;
         try {
-          await enter?.call(wrapper);
+          if (!enter) return openFallback(inlineHeight);
+          await enter.call(wrapper);
           // A second tap may have closed the CSS view while the native request was pending.
           if (!isFullscreen && fullscreenElement() === wrapper) await exit?.call(doc);
-        } catch { /* The CSS view stays available if native fullscreen is denied. */ }
+        } catch { openFallback(inlineHeight); }
       }
     });
 
