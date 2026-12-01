@@ -148,14 +148,16 @@ const pageTitle = `${title} - QwQBiG's World`;
                   <a
                     href={`/cs/${collectionPost.slug}/`}
                     data-astro-prefetch={readingListPrefetch(index)}
-                    class="group flex items-center gap-4 p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
+                    class="group flex items-center gap-2 sm:gap-4 p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
                   >
                     <span class="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
                       {collectionPost.data.weight > 0 ? collectionPost.data.weight : index + 1}
                     </span>
                     <div class="flex-1 min-w-0">
-                      <h3 class="font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-1">
-                        {collectionPost.data.title}
+                      <h3 class="font-medium text-text-primary group-hover:text-primary transition-colors max-sm:text-balance max-sm:[overflow-wrap:anywhere] sm:line-clamp-1">
+                        {collectionPost.data.title.split(/(?<=\/)/).map((part, index) => (
+                          <>{index > 0 && <wbr class="sm:hidden" />}{part}</>
+                        ))}
                       </h3>
                       {collectionPost.data.description && (
                         <p class="text-sm text-text-secondary line-clamp-1 mt-1">
