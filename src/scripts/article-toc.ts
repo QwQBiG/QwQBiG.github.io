@@ -20,6 +20,17 @@ function initializeArticleTOC() {
   let openedByScroll: HTMLDetailsElement | undefined;
   let frame: number | undefined;
 
+  const revealInSidebar = (link: HTMLAnchorElement) => {
+    if (!desktop.matches || sidebar.matches(':hover, :focus-within') ||
+        sidebar.scrollHeight <= sidebar.clientHeight) return;
+    const item = link.getBoundingClientRect();
+    if (!item.height) return; // A manually collapsed chapter can hide the active link.
+    const top = sidebar.getBoundingClientRect().top + sidebar.clientTop;
+    const bottom = top + sidebar.clientHeight;
+    if (item.top < top) sidebar.scrollTop += item.top - top;
+    else if (item.bottom > bottom) sidebar.scrollTop += item.bottom - bottom;
+  };
+
   function highlight() {
     frame = undefined;
     if (!sections) return;
@@ -49,6 +60,7 @@ function initializeArticleTOC() {
       if (openedByScroll) openedByScroll.open = true;
       activeChapter = chapter;
     }
+    if (next) revealInSidebar(next);
   }
 
   function schedule() {
@@ -99,6 +111,7 @@ function initializeArticleTOC() {
     sidebar.hidden = !desktop.matches;
     if (desktop.matches) mobile.open = false;
     syncTracking();
+    if (active) revealInSidebar(active);
   };
 
   mobile.querySelector('[data-toc-fallback]')?.remove();
