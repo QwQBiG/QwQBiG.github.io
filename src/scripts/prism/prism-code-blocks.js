@@ -191,28 +191,49 @@ export function toggleCodeFold(pre) {
   }
 }
 
-/**
- * 复制代码
- */
+function showManualCopy(sourceText, opener) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'code-copy-dialog';
+  dialog.lang = 'en';
+  dialog.setAttribute('aria-labelledby', 'manual-copy-title');
+  dialog.innerHTML = `
+    <form method="dialog">
+      <label id="manual-copy-title" for="manual-copy-source">Copy code manually</label>
+      <button>Close</button>
+    </form>
+    <p id="manual-copy-hint">Use your device’s Copy command.</p>
+    <textarea id="manual-copy-source" readonly wrap="off" aria-describedby="manual-copy-hint"></textarea>
+  `;
+  const field = dialog.querySelector('textarea');
+  field.rows = Math.max(2, sourceText.split('\n', 8).length);
+  field.value = sourceText;
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (opener.isConnected) opener.focus({ preventScroll: true });
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  field.focus({ preventScroll: true });
+  field.select();
+}
+
+let latestCopy = 0;
 async function copyCode(sourceText, btn) {
+  const request = ++latestCopy;
   try {
     await navigator.clipboard.writeText(sourceText);
-
-    // 显示成功反馈
-    btn.textContent = 'Copied';
-    btn.classList.add('copied');
-
-    setTimeout(() => {
-      btn.textContent = 'Copy';
-      btn.classList.remove('copied');
-    }, 1500);
-  } catch (err) {
-    console.error('复制失败:', err);
-    btn.textContent = 'Copy failed';
-    setTimeout(() => {
-      btn.textContent = 'Copy';
-    }, 1500);
+  } catch {
+    // A delayed permission decision can arrive after another copy or a page change.
+    if (request === latestCopy && btn.isConnected) showManualCopy(sourceText, btn);
+    return;
   }
+
+  btn.textContent = 'Copied';
+  btn.classList.add('copied');
+  setTimeout(() => {
+    btn.textContent = 'Copy';
+    btn.classList.remove('copied');
+  }, 1500);
 }
 
 // Return one array of DOM nodes per source line. The common single-line
