@@ -17,6 +17,8 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
   let attempts = 0;
   let pendingSteps = 0;
   let returnFocus = null;
+  let composing = false;
+  let committedQuery = '';
 
   /**
    * 创建搜索界面
@@ -73,17 +75,19 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     const nextBtn = searchOverlay.querySelector('.code-search-next');
     const closeBtn = searchOverlay.querySelector('.code-search-close');
 
-    input.addEventListener('input', (e) => {
+    function commitInput() {
+      if (searchOverlay?.style.display !== 'flex' || input.value === committedQuery) return;
+      committedQuery = input.value;
       pendingSteps = 0;
-      performSearch(e.target.value);
+      performSearch();
+    }
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      commitInput();
     });
-
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        navigateSearch(1);
-      } else if (e.key === 'Escape') {
-        closeSearch();
-      }
+    input.addEventListener('input', (e) => {
+      if (!composing && !e.isComposing) commitInput();
     });
 
     prevBtn.addEventListener('click', () => navigateSearch(-1));
@@ -112,7 +116,7 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     void import(/* @vite-ignore */ url.href).then(({ createSearchResults }) => {
       results = createSearchResults(prepareCodeSearch, whenCodeReady, updateCount);
       if (searchOverlay?.style.display !== 'flex') return;
-      performSearch(searchOverlay.querySelector('.code-search-input').value);
+      performSearch();
       while (pendingSteps !== 0) {
         const step = Math.sign(pendingSteps);
         results.move(step);
@@ -123,8 +127,8 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     }).finally(() => { loading = false; });
   }
 
-  function performSearch(query) {
-    if (results) results.search(query, window.currentSearchCodeBlock);
+  function performSearch() {
+    if (results) results.search(committedQuery, window.currentSearchCodeBlock);
     else loadResults();
   }
 
@@ -151,7 +155,7 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     // Keep focus synchronous so the first tap opens the mobile keyboard.
     input.focus();
     pendingSteps = 0;
-    performSearch(input.value);
+    performSearch();
   }
 
   /**
@@ -166,6 +170,8 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     if (!searchOverlay || searchOverlay.style.display !== 'flex') return;
     searchOverlay.style.display = 'none';
     searchOverlay.querySelector('.code-search-input').value = '';
+    composing = false;
+    committedQuery = '';
     pendingSteps = 0;
     results?.clear();
     updateCount('0/0');
@@ -200,6 +206,13 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
   function initShortcuts() {
     document.addEventListener('keydown', (e) => {
       if (document.body.dataset.pageCode !== 'true') return;
+      // Some IMEs send their final keydown after compositionend with keyCode 229.
+      if (e.defaultPrevented || composing || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' && e.target === searchOverlay?.querySelector('.code-search-input')) {
+        e.preventDefault();
+        navigateSearch(e.shiftKey ? -1 : 1);
+        return;
+      }
       // Ctrl/Cmd + Shift + F 打开搜索（避免与浏览器默认搜索冲突）
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
         e.preventDefault();
