@@ -14,9 +14,15 @@ function openFind() {
   const input = Object.assign(new EventTarget(), {
     value: '', setAttribute() {}, focus() { document.activeElement = input; },
   });
+  const closeButton = new EventTarget();
   const overlay = {
     style: { display: '' },
-    querySelector(selector: string) { return selector === '.code-search-input' ? input : new EventTarget(); },
+    contains(element: object) { return element === input || element === closeButton; },
+    querySelector(selector: string) {
+      if (selector === '.code-search-input') return input;
+      if (selector === '.code-search-close') return closeButton;
+      return new EventTarget();
+    },
     addEventListener() {}, remove() {},
   };
   const document = Object.assign(new EventTarget(), {
@@ -52,8 +58,32 @@ function openFind() {
     ready(matcher);
     await new Promise(resolve => setImmediate(resolve));
   }
-  return { document, input, opener, overlay, moves, queries, key, type, load };
+  return { document, input, opener, overlay, closeButton, moves, queries, key, type, load, open: window.openCodeSearch };
 }
+
+test('closing code search returns to the latest opener without stealing outside focus', () => {
+  const { document, input, overlay, closeButton, key, open } = openFind();
+  const second = { isConnected: true, focus() { document.activeElement = second; } };
+  const copy = { isConnected: true, focus() { document.activeElement = copy; } };
+
+  open({}, second);
+  key('F', { metaKey: true, shiftKey: true });
+  key('Escape');
+  assert.equal(document.activeElement, second, 'changing scope inside search preserves the latest opener');
+
+  open({}, second);
+  copy.focus();
+  key('Escape');
+  assert.equal(overlay.style.display, 'none');
+  assert.equal(document.activeElement, copy);
+
+  open({}, second);
+  copy.focus();
+  key('F', { metaKey: true, shiftKey: true });
+  assert.equal(document.activeElement, input);
+  closeButton.dispatchEvent(new Event('click'));
+  assert.equal(document.activeElement, copy, 'a shortcut from the article sets a new return target');
+});
 
 test('Enter and Shift+Enter move in opposite directions, including before the matcher loads', async () => {
   const { key, type, load, moves, queries, document, opener, input, overlay } = openFind();
