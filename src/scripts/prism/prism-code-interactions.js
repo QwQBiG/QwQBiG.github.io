@@ -92,7 +92,7 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
 
     prevBtn.addEventListener('click', () => navigateSearch(-1));
     nextBtn.addEventListener('click', () => navigateSearch(1));
-    closeBtn.addEventListener('click', closeSearch);
+    closeBtn.addEventListener('click', () => closeSearch());
 
     // 点击遮罩关闭
     searchOverlay.addEventListener('click', (e) => {
@@ -145,7 +145,10 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
    */
   function openSearch(pre = null, opener = null) {
     createSearchUI();
-    if (searchOverlay.style.display !== 'flex') returnFocus = opener ?? document.activeElement;
+    // The nonmodal bar can be reopened from another block while it is visible.
+    if (opener || !searchOverlay.contains(document.activeElement)) {
+      returnFocus = opener ?? document.activeElement;
+    }
     window.currentSearchCodeBlock = pre;
     const label = pre ? 'Find in this block' : 'Find in code';
     searchOverlay.querySelector('.code-search-label').textContent = label;
@@ -220,8 +223,8 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
       }
 
       // Esc 关闭搜索
-      if (e.key === 'Escape') {
-        closeSearch();
+      if (e.key === 'Escape' && searchOverlay) {
+        closeSearch(searchOverlay.contains(document.activeElement));
       }
     });
   }
