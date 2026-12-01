@@ -90,9 +90,9 @@ export function createPortraitSwitcher<T>(options: {
 
   return {
     get state(): Readonly<PortraitState> { return { ...state }; },
-    next() {
+    next(steps = 1) {
       if (disposed) return;
-      const index = state.failed ? state.requested : (state.requested + 1) % options.count;
+      const index = state.failed ? state.requested : (state.requested + steps) % options.count;
       const token = ++revision;
       state.requested = index;
       state.failed = false;
