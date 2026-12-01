@@ -414,6 +414,21 @@ body {
   background: rgba(232, 74, 122, 0.1);
 }
 
+.series-navigation a[aria-current="page"] {
+  position: relative;
+  color: #942b51;
+  font-weight: 600;
+}
+
+.series-navigation a[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.15rem;
+  inset-block: 0.5rem;
+  border-inline-start: 2px solid currentColor;
+  border-radius: 1px;
+}
+
 .toc a.h2 {
   padding-left: 0.75rem;
 }
