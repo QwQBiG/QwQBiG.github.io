@@ -54,6 +54,26 @@ test('eight idle diagrams leave ordinary document movement and releases alone', 
   }
 });
 
+test('scrolling belongs to the article except for a plain vertical wheel in fullscreen', () => {
+  const { container, content, fullscreen, lifetime } = diagram();
+  const wheel = (init: Partial<WheelEvent> = {}) => Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 200 }, init);
+  assert.equal(getEventListeners(container, 'wheel').length, 0);
+  assert.ok(container.dispatchEvent(wheel()));
+  click(fullscreen);
+  for (const gesture of [{ deltaY: 0, deltaX: 30 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+    assert.ok(container.dispatchEvent(wheel(gesture)));
+  }
+  assert.equal(content.style.transform, '');
+  assert.equal(container.dispatchEvent(wheel()), false);
+  assert.match(content.style.transform, /scale\(0\.9\)/);
+  click(fullscreen);
+  assert.equal(getEventListeners(container, 'wheel').length, 0);
+  assert.ok(container.dispatchEvent(wheel()));
+  click(fullscreen);
+  lifetime.abort();
+  assert.equal(getEventListeners(container, 'wheel').length, 0);
+});
+
 test('a phone scrolls normally until zoomed; a captured pan moves in screen pixels', () => {
   const { container, content, larger, reset, lifetime } = diagram();
   assert.equal(container.dispatchEvent(pointer('pointerdown', 10, 20, 1, 'touch')), true);
