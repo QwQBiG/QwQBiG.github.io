@@ -40,6 +40,7 @@ const staggerMs = Math.min(160, 1600 / Math.max(1, photos.length - 1));
         <dialog class="gallery-preview" aria-label="Photo preview">
           <div class="gallery-preview-stage">
             <button type="button" class="gallery-preview-image" aria-label="Close photo preview"></button>
+            <span class="gallery-preview-status" data-photo-status role="status"></span>
           </div>
           {photos.length > 1 && (
             <div class="gallery-preview-pager" role="group" aria-label="Photo navigation">
