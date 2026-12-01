@@ -51,14 +51,14 @@ const pageDescription = "Browse posts by year.";
                 
                 return (
                   <a href={url} data-astro-prefetch={yearIndex === 0 ? readingListPrefetch(index) : undefined} class="archive-item group">
-                    <time class="archive-date font-mono min-w-[6ch]" datetime={post.data.date.toISOString()}>
-                      {monthDay.format(post.data.date)}
-                    </time>
                     <span class="archive-title group-hover:text-primary transition-colors">
                       {post.data.title}
                     </span>
+                    <time class="archive-date font-mono min-w-[6ch]" datetime={post.data.date.toISOString()}>
+                      {monthDay.format(post.data.date)}
+                    </time>
                     {series && series.length > 0 && (
-                      <span class="ml-auto text-xs text-primary bg-primary/10 px-2 py-1 rounded-full">
+                      <span class="archive-series text-xs bg-primary/10 px-2 py-1 rounded-full">
                         {series[0]}
                       </span>
                     )}
