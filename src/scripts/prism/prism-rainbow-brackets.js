@@ -1,5 +1,9 @@
 const openerFor = { ')': '(', ']': '[', '}': '{' };
 const decorated = new WeakSet();
+// Prism can nest executable substitutions inside quoted text (including shell commands).
+const expression = '.token.interpolation, .token.string > .token.variable, .token.string > .token.function';
+const context = '.line-number, .rainbow-bracket, .token.comment, .token.char, .token.string, .token.regex, ' +
+  '.token.string-property, .language-json .token.property, .language-json5 .token.property, ' + expression;
 
 export function decorateBrackets(code) {
   if (decorated.has(code)) return;
@@ -50,7 +54,9 @@ export function decorateBrackets(code) {
     const text = original.data;
     brackets.lastIndex = 0;
     let match = brackets.exec(text);
-    if (!match || original.parentElement.closest('.line-number, .rainbow-bracket')) continue;
+    if (!match) continue;
+    const boundary = original.parentElement.closest(context);
+    if (boundary && !boundary.matches(expression)) continue;
     if (text.length === 1) {
       const token = original.parentElement;
       // A standalone Prism punctuation span can hold the interaction itself.
