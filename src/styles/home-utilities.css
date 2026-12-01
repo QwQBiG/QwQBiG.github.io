@@ -1,40 +1,7 @@
+@import './plain-actions.css';
+
 /* The homepage uses the same reset and utilities as the reading pages.
    Typography components belong to the reading layouts. */
 @config "../../tailwind.home.config.mjs";
 @tailwind base;
 @tailwind utilities;
-
-.home-plain-action:focus-visible {
-  outline: 2px solid #8b5cf6;
-  outline-offset: 2px;
-}
-
-/* Keep the hit area still while its label or icon moves. */
-.home-plain-action > * {
-  pointer-events: none;
-  transition: color 140ms ease-out;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .home-plain-action:not(:disabled):hover > * {
-    color: #704cad;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  button.home-plain-action:enabled:active > svg {
-    scale: .95;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .home-plain-action:not(:disabled, .nav-card-layout-change *, [data-home-return-motion] *):hover > * {
-    animation: home-hover-bounce 360ms ease-in-out;
-  }
-}
-
-@keyframes home-hover-bounce {
-  0%, 100% { translate: 0 0; }
-  36% { translate: 0 -3px; }
-  70% { translate: 0 1px; }
-}
