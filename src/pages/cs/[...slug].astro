@@ -252,19 +252,14 @@ const pageTitle = `${title} - QwQBiG's World`;
 
             {/* Series Navigation */}
             {seriesPosts.length > 0 && !isSeriesCollection && (
-              <div class="toc">
-                <div class="toc-title">In this series</div>
+              <nav class="toc series-navigation" aria-labelledby="series-navigation-title">
+                <div class="toc-title" id="series-navigation-title">In this series</div>
                 <ul>
                   {seriesPosts.map((seriesPost) => (
                     <li>
                       <a
                         href={`/cs/${seriesPost.slug}/`}
-                        class:list={[
-                          'block py-1 text-sm transition-colors',
-                          seriesPost.slug === currentSlug
-                            ? 'text-primary font-medium'
-                            : 'text-text-secondary hover:text-primary'
-                        ]}
+                        aria-current={seriesPost.slug === currentSlug ? 'page' : undefined}
                       >
                         {seriesPost.data.weight > 0 && `${seriesPost.data.weight}. `}
                         {seriesPost.data.title}
@@ -272,7 +267,7 @@ const pageTitle = `${title} - QwQBiG's World`;
                     </li>
                   ))}
                 </ul>
-              </div>
+              </nav>
             )}
           </div>
         </aside>
