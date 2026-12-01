@@ -37,6 +37,20 @@ const pageDescription = "Search titles, descriptions, tags, and poetry excerpts.
           aria-label="Search posts"
           autocomplete="off"
         />
+        <script is:inline>
+          {
+            const field = document.currentScript.previousElementSibling;
+            if (field.earlySearch === undefined) {
+              const early = field.earlySearch = { controller: new AbortController() };
+              const record = event => {
+                early.draft = event.type === 'compositionstart' || event.isComposing ? 'composing' : 'edited';
+              };
+              for (const type of ['input', 'compositionstart', 'compositionend']) {
+                field.addEventListener(type, record, { signal: early.controller.signal });
+              }
+            }
+          }
+        </script>
       </div>
 
       <!-- Search Results -->

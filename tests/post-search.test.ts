@@ -237,6 +237,49 @@ test('search visits share a pending index and restore results before history tra
   assert.equal(requests, 1);
 });
 
+test('edits made before search starts take precedence over a saved query, including clearing and composing', async () => {
+  const page = await readFile(new URL('../src/pages/search.astro', import.meta.url), 'utf8');
+  const capture = page.match(/<script is:inline>([\s\S]+?)<\/script>/)![1];
+  for (const [value, draft] of [['c++', 'edited'], ['', 'edited'], ['shi', 'composing'], ['c++', undefined]] as const) {
+    const input = Object.assign(new EventTarget(), {
+      value: value as string, isConnected: true, earlySearch: undefined as { controller: AbortController } | null | undefined,
+    });
+    runInNewContext(capture, { document: { currentScript: { previousElementSibling: input } }, AbortController });
+    const early = input.earlySearch!;
+    if (draft === 'composing') input.dispatchEvent(new Event('compositionstart'));
+    if (draft) input.dispatchEvent(Object.assign(new Event('input'), { isComposing: draft === 'composing' }));
+    const results = { innerHTML: '' };
+    const document = Object.assign(new EventTarget(), {
+      querySelector(selector: string) { return selector === '#search-input' ? input : selector === '#search-results' ? results : null; },
+    });
+    Object.assign(input, { ownerDocument: document });
+    const saved = { index: 4, postSearchQuery: 'old', scrollY: 800 };
+    const history = { state: saved, replaceState(value: typeof saved) { this.state = value; } };
+    const frames: Array<() => void> = [];
+    const scrolls: number[] = [];
+    runInNewContext(script + '\nstartPostSearch()', {
+      input, document, history, AbortController, formatDisplayDate, fetch: async () => Response.json(posts),
+      window: Object.assign(new EventTarget(), { scrollTo({ top }: { top: number }) { scrolls.push(top); } }),
+      requestAnimationFrame: (callback: () => void) => frames.push(callback),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    frames.splice(0).forEach(paint => paint());
+    assert.equal(input.value, value);
+    if (draft === 'composing') {
+      assert.equal(history.state.postSearchQuery, 'old');
+      assert.equal(results.innerHTML, '');
+      input.value = '示例';
+      input.dispatchEvent(new Event('compositionend'));
+      frames.splice(0).forEach(paint => paint());
+    }
+    assert.equal(history.state.postSearchQuery, input.value);
+    assert.match(results.innerHTML, input.value ? /search-result-item/ : /Type to search/);
+    assert.deepEqual(scrolls, []);
+    assert.equal(input.earlySearch, null);
+    assert.equal(early.controller.signal.aborted, true);
+  }
+});
+
 test('typing still renders results when history writes are rate-limited', async () => {
   const page = setup({ state: {}, replaceState() { throw new Error('History unavailable'); } });
   await page.respond(Response.json(posts));
