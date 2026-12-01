@@ -1,7 +1,7 @@
 export const portraitWidths = [192, 352, 528, 640];
 
-// Match the four Tailwind sizes on the homepage's portrait container.
-export const portraitSizes = '(min-width: 924px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem';
+// At 924–1359px the layout scales the 20rem portrait to 80%, so it still displays at 16rem.
+export const portraitSizes = '(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem';
 
 /** @param {string} expression @param {number} width @param {'webp'|'avif'} format */
 export function portraitFile(expression, width = 640, format = 'webp') {
