@@ -21,6 +21,13 @@ export async function getStaticPaths() {
 }
 
 const { tag, posts: sortedPosts } = Astro.props;
+const poemTitles = new Set<string>();
+const repeatedPoemTitles = new Set<string>();
+for (const post of sortedPosts) {
+  if (post.collection !== 'poetry') continue;
+  if (poemTitles.has(post.data.title)) repeatedPoemTitles.add(post.data.title);
+  poemTitles.add(post.data.title);
+}
 
 const pageTitle = `Posts tagged “${tag}” - QwQBiG's World`;
 const pageDescription = `Posts tagged “${tag}”.`;
@@ -51,7 +58,8 @@ const pageDescription = `Posts tagged “${tag}”.`;
       {sortedPosts.length > 0 ? (
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {sortedPosts.map((post, index) => (
-            <PostCard post={post} collection={post.collection} prefetch={readingListPrefetch(index)} />
+            <PostCard post={post} collection={post.collection} prefetch={readingListPrefetch(index)}
+              distinguishTitle={post.collection === 'poetry' && repeatedPoemTitles.has(post.data.title)} />
           ))}
         </div>
       ) : (
