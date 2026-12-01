@@ -1,16 +1,23 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { formatDate, formatDisplayDate } from '../../utils/date';
-import { getPostTags } from '../../utils/content';
+import { getPostTags, getSearchPreview } from '../../utils/content';
 
 interface Props {
   post: CollectionEntry<'cs'> | CollectionEntry<'poetry'>;
   collection?: string;
   prefetch?: 'viewport';
+  distinguishTitle?: boolean;
 }
 
-const { post, collection = 'cs', prefetch } = Astro.props;
-const { title, date, description } = post.data;
+const { post, collection = 'cs', prefetch, distinguishTitle } = Astro.props;
+const { title, date } = post.data;
+const displayDate = formatDisplayDate(date);
+let description = post.data.description;
+if (post.collection === 'poetry') {
+  description = getSearchPreview(post).description?.trim();
+  if (description === title.trim()) description = undefined;
+}
 const tags = getPostTags(post);
 // series 只在 cs collection 中存在
 const series = collection === 'cs' ? (post.data as CollectionEntry<'cs'>['data']).series : undefined;
@@ -21,7 +28,7 @@ const postUrl = `/${collection}/${post.slug}/`;
 
 <a
   href={postUrl}
-  aria-label={title}
+  aria-label={distinguishTitle ? `${title} — ${description || displayDate}` : title}
   draggable="false"
   data-astro-prefetch={prefetch}
   class="block select-text rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -47,7 +54,7 @@ const postUrl = `/${collection}/${post.slug}/`;
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
         </svg>
-        <time datetime={formatDate(date)}>{formatDisplayDate(date)}</time>
+        <time datetime={formatDate(date)}>{displayDate}</time>
       </span>
 
       <!-- Series Badge -->
