@@ -119,6 +119,22 @@ test('all keywords must match the same post across its fields, with complete phr
   assert.doesNotMatch(page.results.innerHTML, /href="\/cs\/phrase\/"/);
 });
 
+test('full titles come before descriptions, tags and partial titles, preserving ties in index order', async () => {
+  const page = setup();
+  await page.respond(Response.json([
+    { ...posts[0], slug: 'tag', title: 'Notes', tags: ['C++ Primer'] },
+    { ...posts[0], slug: 'split', title: 'Primer notes', tags: ['C++'] },
+    { ...posts[0], slug: 'intro', title: 'Books', description: 'C++ Primer' },
+    { ...posts[0], slug: 'longer', title: 'C++ Primer notes' },
+    { ...posts[0], slug: 'newer', title: 'C++ Primer' },
+    { ...posts[0], slug: 'older', title: 'C++　 Primer' },
+  ]));
+  page.type('  c++   PRIMER ');
+  page.paint();
+  const slugs = [...page.results.innerHTML.matchAll(/href="\/cs\/(\w+)\/"/g)].map(match => match[1]);
+  assert.deepEqual(slugs, ['newer', 'older', 'tag', 'intro', 'longer', 'split']);
+});
+
 test('a poem with a distinct introduction displays whichever text matched the search', async () => {
   const page = setup();
   const description = 'Written in spring.';
