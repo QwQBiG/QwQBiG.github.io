@@ -45,6 +45,12 @@ const pageDescription = "Search titles, descriptions, tags, and poetry excerpts.
               const record = event => {
                 early.draft = event.type === 'compositionstart' || event.isComposing ? 'composing' : 'edited';
               };
+              if (history.state?.postSearchResult) {
+                const cancel = () => { early.interacted = true; };
+                for (const type of ['pointerdown', 'wheel', 'keydown']) {
+                  window.addEventListener(type, cancel, { passive: true, signal: early.controller.signal });
+                }
+              }
               for (const type of ['input', 'compositionstart', 'compositionend']) {
                 field.addEventListener(type, record, { signal: early.controller.signal });
               }
