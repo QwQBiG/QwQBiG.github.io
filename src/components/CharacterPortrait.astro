@@ -20,6 +20,19 @@ const avif = portraitSources('Smile', 'avif');
     <span class="portrait-expression-hint" aria-hidden="true">Tap to change</span>
   </button>
   <span class="portrait-status sr-only" aria-live="polite" aria-atomic="true">Current expression: Smile</span>
+  <script is:inline>
+    {
+      const portrait = document.currentScript.parentElement;
+      if (!customElements.get(portrait.localName)) {
+        const button = portrait.querySelector('button');
+        const remember = () => {
+          button.dataset.pendingSteps = String(Number(button.dataset.pendingSteps || 0) + 1);
+        };
+        button.addEventListener('click', remember);
+        customElements.whenDefined(portrait.localName).then(() => button.removeEventListener('click', remember));
+      }
+    }
+  </script>
 </character-portrait>
 
 <script>
@@ -187,6 +200,11 @@ const avif = portraitSources('Smile', 'avif');
       button.addEventListener('pointerenter', warmNext, { ...listenerOptions, passive: true });
       button.addEventListener('pointerdown', warmNext, { ...listenerOptions, passive: true });
       button.addEventListener('focus', warmNext, listenerOptions);
+
+      // A full turn ends on the visible image. Partial turns need just the final expression.
+      const pendingSteps = Number(button.dataset.pendingSteps || 0) % expressions.length;
+      delete button.dataset.pendingSteps;
+      if (pendingSteps) switcher.next(pendingSteps);
 
       // The shared queue waits for the page to load and gives navigation priority.
       const remaining = Array.from({ length: expressions.length - 1 }, (_, offset) => (

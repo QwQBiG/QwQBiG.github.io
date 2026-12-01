@@ -33,6 +33,25 @@ test('every expression offers matching AVIF and WebP sizes with transparent edge
   }
 });
 
+test('steps accumulated before setup load just the intended expression and keep the cycle in order', async () => {
+  const loads: number[] = [];
+  const switcher = createPortraitSwitcher({
+    count: 4,
+    load: async index => { loads.push(index); return index; },
+    prepare: async () => {},
+    fade: async () => {},
+    onChange: () => {},
+  });
+
+  switcher.next(3);
+  await setImmediate();
+  assert.equal(switcher.state.displayed, 3);
+  switcher.next();
+  await setImmediate();
+  assert.equal(switcher.state.displayed, 0);
+  assert.deepEqual(loads, [3, 0]);
+});
+
 test('a ready newer expression does not wait for a superseded slow image', async () => {
   const slow = deferred<string>();
   const prepared: string[] = [];
