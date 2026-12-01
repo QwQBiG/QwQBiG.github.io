@@ -6,8 +6,17 @@ import { stripTypeScriptTypes } from 'node:module';
 import { runInNewContext } from 'node:vm';
 
 class Control extends EventTarget {
-  style = { transform: '', cursor: 'grab', transition: 'transform 0.2s ease', touchAction: '' };
+  style = { transform: '', cursor: 'grab', transition: 'transform 0.2s ease', touchAction: '', height: '' };
   title = '';
+  child?: Control;
+  replacement?: Control;
+  removed = false;
+  focused = false;
+  append(node: Control) { this.child = node; }
+  replaceWith(node: Control) { this.replacement = node; }
+  remove() { this.removed = true; }
+  setAttribute() {}
+  focus() { this.focused = true; }
   captured?: number;
   ownerDocument: EventTarget;
   constructor(doc: EventTarget) { super(); this.ownerDocument = doc; }
@@ -25,7 +34,11 @@ const source = component.slice(component.indexOf('  type FullscreenWrapper'), co
 const initMermaidInteraction = runInNewContext(stripTypeScriptTypes(source) + '\ninitMermaidInteraction', {
   window: win, Element: Control, AbortController,
 });
-function diagram(doc = new EventTarget()) {
+function diagramDocument() {
+  const doc = new EventTarget();
+  return Object.assign(doc, { createElement: () => new Control(doc), body: new Control(doc) });
+}
+function diagram(doc = diagramDocument()) {
   const [wrapper, container, content, smaller, larger, reset, fullscreen] =
     Array.from({ length: 7 }, () => new Control(doc));
   const lifetime = new AbortController();
@@ -43,7 +56,7 @@ const globalListeners = (target: EventTarget) =>
     .reduce((total, name) => total + getEventListeners(target, name).length, 0);
 
 test('eight idle diagrams leave ordinary document movement and releases alone', () => {
-  const doc = new EventTarget();
+  const doc = diagramDocument();
   const diagrams = Array.from({ length: 8 }, () => diagram(doc));
   assert.equal(globalListeners(doc) + globalListeners(win), 0);
   for (let i = 0; i < 60; i++) doc.dispatchEvent(pointer('mousemove', i));
@@ -108,12 +121,12 @@ test('fit follows the container dimensions, preserves a manual zoom, and resets 
       observe() {} disconnect() { disconnected = true; }
     },
   });
-  const doc = new EventTarget();
+  const doc = diagramDocument();
   const [wrapper, container, content, out, plus, reset, full] =
     Array.from({ length: 7 }, () => new Control(doc));
   const sized = Object.assign(container, { clientWidth: 200, clientHeight: 240 });
   Object.assign(content, { querySelector: () => ({
-    isConnected: true, getBBox: () => ({ x: 0, y: 0, width: 400, height: 200 }),
+    clientWidth: 400, clientHeight: 200,
   }) });
   const life = new AbortController();
   init(wrapper, sized, content, out, plus, reset, full, life.signal);
@@ -129,9 +142,19 @@ test('fit follows the container dimensions, preserves a manual zoom, and resets 
   click(reset);
   assert.equal(content.style.transform, 'translate(0px, 0px) scale(0.55)');
   assert.equal(container.style.touchAction, 'auto');
+  assert.equal(container.style.height, '110px');
+  // In an inline card, height follows fitted width. A fullscreen graph must fit both axes.
   sized.clientHeight = 80;
-  resize();
+  click(full);
   assert.equal(content.style.transform, 'translate(0px, 0px) scale(0.4)');
+  click(full);
+  assert.equal(content.style.transform, 'translate(0px, 0px) scale(0.55)');
+  sized.clientWidth = 60;
+  resize();
+  assert.equal(container.style.height, '30px');
+  assert.equal(content.style.transform, 'translate(0px, 0px) scale(0.15)');
+  click(out);
+  assert.equal(content.style.transform, 'translate(0px, 0px) scale(0.125)');
   life.abort();
   assert.ok(disconnected);
 });
@@ -158,7 +181,7 @@ test('release, cancellation, window blur or a page change dispose an active pan'
 
 test('native, WebKit, unavailable and denied fullscreen allow an ordinary exit', async () => {
   for (const api of ['native', 'webkit', 'css', 'denied', 'css-escape']) {
-    const doc = new EventTarget();
+    const doc = diagramDocument();
     const { container, wrapper, fullscreen, lifetime } = diagram(doc);
     const property = api === 'webkit' ? 'webkitFullscreenElement' : 'fullscreenElement';
     const change = api === 'webkit' ? 'webkitfullscreenchange' : 'fullscreenchange';
@@ -183,4 +206,18 @@ test('native, WebKit, unavailable and denied fullscreen allow an ordinary exit',
     assert.equal(globalListeners(doc), 0);
     lifetime.abort();
   }
+});
+
+test('leaving a page restores the diagram from its fallback layer and removes the layer', () => {
+  const doc = diagramDocument();
+  const { wrapper, fullscreen, lifetime } = diagram(doc);
+  click(fullscreen);
+  const layer = doc.body.child;
+  assert.equal(layer?.child, wrapper);
+  assert.ok(fullscreen.focused);
+  fullscreen.focused = false;
+  lifetime.abort();
+  assert.equal(wrapper.replacement?.replacement, wrapper);
+  assert.ok(layer?.removed);
+  assert.equal(fullscreen.focused, false);
 });
