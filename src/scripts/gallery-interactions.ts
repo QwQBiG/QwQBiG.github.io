@@ -205,6 +205,7 @@ export function initializeGalleryInteractions(wall: HTMLElement) {
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
   let highestZ: number | undefined;
+  let restoreFocusLayer: (() => void) | undefined;
   let cancelDrag: (() => void) | undefined;
   let suppressClick: HTMLAnchorElement | undefined;
   let disposePreview: (() => void) | undefined;
@@ -212,12 +213,31 @@ export function initializeGalleryInteractions(wall: HTMLElement) {
   const findCard = (event: Event) => event.target instanceof Element
     ? event.target.closest<HTMLAnchorElement>('a.photo-card[data-photo-id]') : null;
 
+  function topLayer() {
+    return highestZ ??= Math.max(0, ...Array.from(wall.querySelectorAll('.photo-card'), el => Number(getComputedStyle(el).zIndex) || 0));
+  }
+
+  // A focused photo can be completely covered in a saved arrangement.
+  // Borrow the front layer until blur; only a drag changes the saved stack.
+  wall.addEventListener('focusin', event => {
+    const card = findCard(event);
+    if (!card || cancelDrag) return;
+    const previous = card.style.zIndex;
+    card.style.zIndex = String(topLayer() + 1);
+    restoreFocusLayer = () => {
+      card.style.zIndex = previous;
+      restoreFocusLayer = undefined;
+    };
+  }, options);
+  wall.addEventListener('focusout', () => restoreFocusLayer?.(), options);
+
   wall.dataset.interactive = '';
   wall.addEventListener('pointerdown', event => {
     const target = findCard(event);
     if (!target || cancelDrag || !event.isPrimary || event.button !== 0 || isModified(event)) return;
     const card: HTMLAnchorElement = target;
     suppressClick = undefined;
+    restoreFocusLayer?.();
     const animation = card.getAnimations?.().find(effect =>
       'animationName' in effect && effect.animationName === 'gallery-entrance',
     );
@@ -245,8 +265,7 @@ export function initializeGalleryInteractions(wall: HTMLElement) {
     let moved = false;
     const pointer = event.pointerId;
     const down = { x: event.clientX, y: event.clientY };
-    highestZ ??= Math.max(0, ...Array.from(wall.querySelectorAll('.photo-card'), el => Number(getComputedStyle(el).zIndex) || 0));
-    const zIndex = ++highestZ;
+    const zIndex = highestZ = topLayer() + 1;
     card.style.zIndex = String(zIndex);
     card.setPointerCapture(pointer);
 
@@ -325,6 +344,7 @@ export function initializeGalleryInteractions(wall: HTMLElement) {
   return () => {
     cancelDrag?.();
     disposePreview?.();
+    restoreFocusLayer?.();
     lifetime.abort();
     delete wall.dataset.interactive;
   };
