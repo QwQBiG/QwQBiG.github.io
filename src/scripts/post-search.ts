@@ -42,13 +42,18 @@ function message(text: string) {
   return `<div class="text-center text-text-muted py-12">${text}</div>`;
 }
 
+function normalizeSearchText(text: string) {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 function indexPost(post: SearchPost) {
+  const title = normalizeSearchText(post.title);
   const tags = (post.tags ?? []).map(tag => tag.toLowerCase());
   const description = post.description?.toLowerCase() ?? '';
   const excerpt = post.excerpt?.toLowerCase();
-  const fields = [post.title.toLowerCase(), description, ...tags];
+  const fields = [title, description, ...tags];
   if (excerpt) fields.push(excerpt);
-  return { post, fields, tags, description, excerpt };
+  return { post, title, fields, tags, description, excerpt };
 }
 
 let posts: ReturnType<typeof indexPost>[] | undefined;
@@ -82,7 +87,7 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
   let renderedQuery: string | undefined;
 
   function render() {
-    const query = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+    const query = normalizeSearchText(input.value);
     if (renderedQuery !== undefined && renderedQuery === query) return;
     renderedQuery = posts && !failed ? query : undefined;
     if (!query) {
@@ -97,20 +102,22 @@ export function initializePostSearch(input: HTMLInputElement, results: HTMLEleme
       const phrases = terms.length > 1 ? [query, ...terms] : terms;
       const alternatives = phrases.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       const pattern = new RegExp(`(${alternatives.join('|')})`, 'gi');
+      const titleMatches: string[] = [];
       const phraseMatches: string[] = [];
       const otherMatches: string[] = [];
-      for (const { post, fields, tags, description, excerpt } of posts) {
+      for (const { post, title, fields, tags, description, excerpt } of posts) {
         if (!terms.every(term => fields.some(field => field.includes(term)))) continue;
 
         const originalTags = post.tags ?? [];
         const matchedTags = originalTags.filter((_, i) => terms.some(term => tags[i].includes(term)));
         const visibleTags = [...new Set([...matchedTags, ...originalTags])].slice(0, 3);
-        const exactPhrase = terms.length === 1 || fields.some(field => field.includes(query));
-        const cards = exactPhrase ? phraseMatches : otherMatches;
         const showExcerpt = excerpt && phrases.some(phrase => excerpt.includes(phrase) && !description.includes(phrase));
-        cards.push(resultCard(post, pattern, visibleTags, showExcerpt ? post.excerpt : post.description));
+        const card = resultCard(post, pattern, visibleTags, showExcerpt ? post.excerpt : post.description);
+        if (title === query) titleMatches.push(card);
+        else if (terms.length === 1 || fields.some(field => field.includes(query))) phraseMatches.push(card);
+        else otherMatches.push(card);
       }
-      results.innerHTML = phraseMatches.join('') + otherMatches.join('') || message('No matching posts.');
+      results.innerHTML = titleMatches.join('') + phraseMatches.join('') + otherMatches.join('') || message('No matching posts.');
     }
   }
 
