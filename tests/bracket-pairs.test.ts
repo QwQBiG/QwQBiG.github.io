@@ -20,15 +20,24 @@ test('bracket decoration pairs across tokens, preserving mismatches and limiting
     brackets.push(element);
     return element;
   }
-  function text(data: string, isNumber = false) {
+  function text(data: string, ...contexts: string[]) {
+    const ancestors = contexts.map(context => ({
+      matches: (selector: string) => selector.split(', ').includes(context),
+    }));
     return {
       data,
-      parentElement: { closest: () => isNumber },
-      replaceWith(replacement: any) { assert.equal(isNumber, false); this.data = replacement.textContent; },
+      parentElement: { closest: (selector: string) => ancestors.find(el => el.matches(selector)) },
+      replaceWith(replacement: any) { this.data = replacement.textContent; },
     };
   }
   // The mismatched sequence ([)] keeps pairing independently per delimiter type.
-  const nodes = [text('123()', true), text('fn ('), text('['), text(')x] }{')];
+  // Quotes inside an interpolation are literal again, even with a real expression outside them.
+  const nodes = [
+    text('123()', '.line-number'), text('fn ('), text("')'", '.token.char'),
+    text('// }', '.token.comment'), text('[', '.token.interpolation', '.token.string'),
+    text('"]"', '.token.string', '.token.interpolation'), text('/[)]/', '.token.regex'), text(')x] }{'),
+  ];
+  const source = nodes.map(n => n.data);
   Object.defineProperty(globalThis, 'NodeFilter', { configurable: true, value: { SHOW_TEXT: 4 } });
   t.after(() => Reflect.deleteProperty(globalThis, 'NodeFilter'));
   const code = {
@@ -50,7 +59,7 @@ test('bracket decoration pairs across tokens, preserving mismatches and limiting
   decorateBrackets(code);
   assert.equal(walks, 1);
   assert.equal(handlers.length, 1);
-  assert.deepEqual(nodes.map(n => n.data), ['123()', 'fn (', '[', ')x] }{']);
+  assert.deepEqual(nodes.map(n => n.data), source);
   assert.deepEqual(brackets.map(b => b.dataset.bracket), ['(', '[', ')', ']', '}', '{']);
   assert.deepEqual(brackets.map(b => [...b.classes]), [
     ['rainbow-bracket-level-1'], ['rainbow-bracket-level-2'],
