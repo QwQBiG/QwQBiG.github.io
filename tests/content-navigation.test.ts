@@ -326,6 +326,84 @@ test('a late diagram import cannot initialize a departed article and the next pa
   assert.equal(initialized, 1);
 });
 
+test('offline diagram readers resume once, cancel on navigation and reuse a loaded library', async () => {
+  const script = (await mermaidScript()).replace("import('mermaid')", 'loadMermaid()');
+  const window = new EventTarget();
+  const navigator = { onLine: false };
+  const notices = new Set<object>();
+  const rendered: string[] = [];
+  let imports = 0;
+  const document = Object.assign(new EventTarget(), {
+    readyState: 'complete', body: {}, querySelectorAll: () => [],
+    createElement: () => ({ setAttribute() {}, remove() { notices.delete(this); } }),
+  });
+  const observe = runInNewContext(script + '\nobserveDiagrams', {
+    document, window, navigator, AbortController, console,
+    loadMermaid() { imports++; return Promise.resolve({ default: { initialize() {} } }); },
+  });
+  const openArticle = (name: string) => {
+    const controller = new AbortController();
+    const block = {
+      closest: () => null, before: (message: object) => notices.add(message),
+      hasAttribute() { rendered.push(name); return true; },
+    };
+    observe([block], controller.signal);
+    return controller;
+  };
+
+  const departed = openArticle('departed');
+  assert.equal(notices.size, 1);
+  departed.abort();
+  assert.equal(notices.size, 0);
+  const current = openArticle('current');
+  assert.equal(imports, 0);
+  navigator.onLine = true;
+  window.dispatchEvent(new Event('online'));
+  window.dispatchEvent(new Event('online'));
+  await setImmediate();
+  assert.equal(imports, 1);
+  assert.equal(notices.size, 0);
+  assert.deepEqual(rendered, ['current']);
+  current.abort();
+
+  navigator.onLine = false;
+  const cached = openArticle('cached');
+  await setImmediate();
+  assert.deepEqual(rendered, ['current', 'cached']);
+  assert.equal(imports, 1);
+  assert.equal(notices.size, 0);
+  cached.abort();
+});
+
+test('diagram reloads restore only the selected graph and yield to input or navigation', async () => {
+  const script = await mermaidScript();
+  const document = Object.assign(new EventTarget(), { readyState: 'complete', body: {}, querySelectorAll: () => [] });
+  const window = new EventTarget();
+  const history = { state: {} as Record<string, number>, replaceState(state: Record<string, number>) { this.state = state; } };
+  let frame!: () => void;
+  const { restore, align } = runInNewContext(script + '\n({ restore: restoreRetriedDiagram, align: (a,b) => alignRetriedDiagram?.(a,b) })', {
+    document, window, history, AbortController, requestAnimationFrame(callback: () => void) { frame = callback; },
+  });
+  const visits: string[] = [];
+  const graph = (name: string) => ({ scrollIntoView() { visits.push(name); } });
+  const blocks = [graph('other'), graph('selected')];
+  const output = graph('rendered');
+  for (const mode of ['render', 'scroll', 'leave']) {
+    const page = new AbortController();
+    history.state = { index: 3, mermaidRetry: 1 };
+    restore(blocks, page.signal);
+    assert.deepEqual({ ...history.state }, { index: 3 });
+    align(blocks[0], output);
+    align(blocks[1], output);
+    if (mode === 'scroll') window.dispatchEvent(new Event('wheel'));
+    if (mode === 'leave') page.abort();
+    frame();
+    assert.deepEqual(visits.splice(0), mode === 'render' ? ['selected', 'rendered'] : ['selected']);
+    page.abort();
+    assert.equal(getEventListeners(window, 'wheel').length, 0);
+  }
+});
+
 test('diagrams render near the reader, recheck priority after async work, and stop on swap', async () => {
   const script = await mermaidScript();
   const document = Object.assign(new EventTarget(), { readyState: 'complete', body: {}, querySelectorAll: () => [] });
