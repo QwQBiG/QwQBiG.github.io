@@ -365,7 +365,7 @@ const musicSources = [
         interacted = true;
         stopWarmup();
         audio.preload = 'auto';
-        if (audio.error) {
+        if (audio.error || audio.networkState === audio.NETWORK_NO_SOURCE) {
           if (objectURL) {
             URL.revokeObjectURL(objectURL);
             objectURL = undefined;

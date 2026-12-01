@@ -14,6 +14,8 @@ class FakeAudio extends EventTarget {
   paused = true;
   ended = false;
   error: MediaError | null = null;
+  NETWORK_NO_SOURCE = 3;
+  networkState = 0;
   playCalls = 0;
   pauseCalls = 0;
   playResult: () => Promise<void> | undefined = () => undefined;
@@ -135,6 +137,33 @@ test('synchronous play errors are handled and optional warming errors cannot blo
   playback.toggle();
   assert.equal(audio.playCalls, 2);
   assert.equal(playback.state.pending, true);
+});
+
+test('a failed source permits fallback, an exhausted list releases play and a cancelled request stays idle', async () => {
+  const { audio, playback } = setup();
+  const first = deferred();
+  audio.playResult = () => first.promise;
+  playback.toggle();
+  audio.networkState = 2;
+  audio.emit('error');
+  assert.equal(playback.state.pending, true);
+  assert.equal(audio.pauseCalls, 0);
+  audio.networkState = audio.NETWORK_NO_SOURCE;
+  audio.emit('error');
+  assert.equal(playback.state.error, true);
+  assert.equal(playback.state.pending, false);
+  assert.equal(audio.paused, true);
+  first.resolve();
+  await setImmediate();
+  assert.equal(playback.state.error, true);
+
+  audio.networkState = 2;
+  audio.playResult = () => undefined;
+  playback.toggle();
+  playback.toggle();
+  audio.networkState = audio.NETWORK_NO_SOURCE;
+  audio.emit('error');
+  assert.deepEqual(playback.state, { playing: false, pending: false, requested: false, error: false });
 });
 
 test('buffering, pause, ended and error events keep state aligned with the media', () => {

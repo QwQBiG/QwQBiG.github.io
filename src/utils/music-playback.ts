@@ -63,16 +63,21 @@ export function createMusicPlayback(audio: HTMLAudioElement, options: {
     update({ playing: false, pending: false, requested: false, error: false });
   };
   const errored = () => {
-    if (!disposed && audio.error) fail(revision);
+    // A failed <source> still allows the browser to try the next format.
+    // Exhausting them all can leave play() pending with audio.error still null.
+    if (state.requested && (audio.error || audio.networkState === audio.NETWORK_NO_SOURCE)) {
+      fail(revision);
+    }
   };
 
+  // Source errors do not bubble to the audio element.
+  audio.addEventListener('error', errored, true);
   const listeners = {
     play: waiting,
     playing,
     waiting,
     pause: paused,
     ended,
-    error: errored,
   };
   for (const [event, listener] of Object.entries(listeners)) {
     audio.addEventListener(event, listener);
@@ -111,6 +116,7 @@ export function createMusicPlayback(audio: HTMLAudioElement, options: {
       if (disposed) return;
       disposed = true;
       revision += 1;
+      audio.removeEventListener('error', errored, true);
       for (const [event, listener] of Object.entries(listeners)) {
         audio.removeEventListener(event, listener);
       }
