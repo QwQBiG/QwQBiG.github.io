@@ -10,18 +10,20 @@ import { getPostTags, getTagKey } from '../../utils/content';
 import WalineComments from '../../components/WalineComments.astro';
 
 export async function getStaticPaths() {
-  const { publishedPoetry: poetryPosts, tagUrls } = await loadContent();
+  const { publishedPoetry: poetryPosts, tagUrls, genreUrls } = await loadContent();
 
   return poetryPosts.map(post => ({
     params: { slug: post.slug },
     props: {
       post,
+      genreHref: genreUrls.get(post.data.genre),
       tags: getPostTags(post).map(label => ({ label, href: tagUrls.get(getTagKey(label)) })),
     },
   }));
 }
 
-const { post, tags } = Astro.props;
+const { post, tags, genreHref } = Astro.props;
+const Genre = genreHref ? 'a' : 'span';
 const { Content } = await render(post);
 const poemLanguage = post.data.genre === '英文诗' ? 'en' : 'zh-CN';
 
@@ -49,9 +51,9 @@ const pageTitle = `${post.data.title} - Poetry - QwQBiG's World`;
             {post.data.genre && (
               <>
                 <span>·</span>
-                <span class="px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+                <Genre href={genreHref} lang="zh-CN" class="px-2 py-0.5 bg-primary/10 text-primary rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   {post.data.genre}
-                </span>
+                </Genre>
               </>
             )}
           </div>

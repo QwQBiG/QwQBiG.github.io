@@ -208,3 +208,13 @@ test('only tags with a public article archive have a link on series or hidden ar
   assert.deepEqual(getPostTags(hidden).map(label => tagUrls.get(getTagKey(label))),
     [undefined, '/tags/unix/']);
 });
+
+test('poem headers can link only to genres with a public directory', () => {
+  const visible = poetryPost('one.md', { genre: '古诗' });
+  const sameGenre = poetryPost('two.md', { hidden: true, genre: '古诗' });
+  const hidden = poetryPost('hidden.md', { hidden: true, genre: '词' });
+  const draft = poetryPost('draft.md', { draft: true, genre: '赋' });
+  const { genreUrls } = createContentIndex({ poetry: [hidden, draft, visible, sameGenre] });
+
+  assert.deepEqual([...genreUrls], [['古诗', '/poetry/genres/%E5%8F%A4%E8%AF%97/']]);
+});
