@@ -174,38 +174,34 @@ const pageTitle = `${title} - QwQBiG's World`;
 
           {/* Post Navigation */}
           {(prevPost || nextPost) && !isSeriesCollection && (
-            <nav data-post-navigation class="mt-12 pt-8 border-t border-border-color">
+            <nav data-post-navigation aria-label="Adjacent posts in this series" class="mt-12 pt-8 border-t border-border-color">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {prevPost ? (
+                {prevPost && (
                   <a
                     href={`/cs/${prevPost.slug}/`}
                     rel="prev"
                     data-astro-prefetch="hover"
-                    class="group p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
+                    class="group bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
                   >
-                    <span class="text-xs text-text-muted uppercase tracking-wide">Previous post</span>
-                    <div class="font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2 mt-1">
+                    <span class="post-direction"><span aria-hidden="true">←</span> Previous post</span>
+                    <div class="font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2">
                       {prevPost.data.title}
                     </div>
                   </a>
-                ) : (
-                  <div></div>
                 )}
 
-                {nextPost ? (
+                {nextPost && (
                   <a
                     href={`/cs/${nextPost.slug}/`}
                     rel="next"
                     data-astro-prefetch="viewport"
-                    class="group p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all text-right md:text-left md:ml-auto"
+                    class="group bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
                   >
-                    <span class="text-xs text-text-muted uppercase tracking-wide">Next post</span>
-                    <div class="font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2 mt-1">
+                    <span class="post-direction">Next post <span aria-hidden="true">→</span></span>
+                    <div class="font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2">
                       {nextPost.data.title}
                     </div>
                   </a>
-                ) : (
-                  <div></div>
                 )}
               </div>
             </nav>
@@ -297,6 +293,38 @@ const pageTitle = `${title} - QwQBiG's World`;
 </script>
 
 <style>
+  [data-post-navigation] a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-post-navigation] a:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .post-direction {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #77596d;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .post-direction [aria-hidden] {
+    color: #aa4f78;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
   [data-toc-sidebar] {
     scroll-margin-top: 6rem;
   }

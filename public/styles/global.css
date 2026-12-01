@@ -590,6 +590,7 @@ body {
 }
 
 .archive-date {
+  order: -1;
   flex-shrink: 0;
   font-size: 0.875rem;
   color: var(--text-muted);
@@ -602,6 +603,11 @@ body {
 }
 
 .archive-title:hover {
+  color: var(--color-primary);
+}
+
+.archive-series {
+  margin-inline-start: auto;
   color: var(--color-primary);
 }
 
@@ -657,8 +663,33 @@ body {
   }
   
   .archive-item {
-    flex-direction: column;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "title title" "date series";
+    gap: 0.375rem 0.65rem;
+    align-items: center;
+    justify-items: start;
+  }
+
+  .archive-title {
+    grid-area: title;
+    overflow-wrap: anywhere;
+  }
+
+  .archive-date {
+    grid-area: date;
+  }
+
+  .archive-date,
+  .archive-year-title > span {
+    color: #76596c;
+  }
+
+  .archive-series {
+    grid-area: series;
+    margin-inline-start: 0;
+    color: #903857;
+    overflow-wrap: anywhere;
   }
 }
 
