@@ -8,7 +8,7 @@ import YearList from '../components/about/YearList.astro';
 import portrait from '../assets/site/character.png';
 import '../assets/home-fonts/faces.css';
 import { loadContent } from '../utils/load-content';
-import { getAboutYears } from '../utils/about-years';
+import { getAboutDiscs, getAboutYears } from '../utils/about-years';
 import { getPostUrl } from '../utils/content';
 
 const { posts, poetryPosts } = await loadContent();
@@ -19,6 +19,15 @@ const years = getAboutYears(posts).map(edition => ({
 }));
 const newest = years[0]?.year;
 const oldest = years.at(-1)?.year;
+const discs = getAboutDiscs(years).map(group => {
+  const newestYear = group[0].year;
+  const oldestYear = group[group.length - 1].year;
+  return {
+    years: group, newest: newestYear, oldest: oldestYear,
+    workCount: group.reduce((count, year) => count + year.entries.length, 0),
+    range: oldestYear === newestYear ? String(oldestYear) : `${oldestYear}–${newestYear}`,
+  };
+});
 const preface = poetryPosts.find(post => post.slug === 'posts/folder-01/st000_前言');
 // The fragment also lights up its engraving when JavaScript is unavailable.
 const targetTracks = years.map(({year}) =>
@@ -27,6 +36,8 @@ const targetLinks = years.map(({year}) =>
   `.folio:has(#year-${year}:target) .year-link[href="#year-${year}"]`).join(', ');
 const targetCaptions = years.map(({year}) =>
   `.folio:has(#year-${year}:target) [data-caption-year="${year}"]`).join(', ');
+const targetVolumes = discs.map(disc =>
+  `.folio:not([data-ready]):has(:is(${disc.years.map(({year}) => '#year-' + year).join(',')}):target) [data-disc-volume="${disc.oldest}"]`).join(', ');
 ---
 
 <Layout title="About iqwqi · Collected works" description="Meet iqwqi and explore the computer science notes and poems on the blog, year by year." image="/generated/site/character.webp">
@@ -53,21 +64,36 @@ const targetCaptions = years.map(({year}) =>
           </nav>
         </div>
       </header>
-      {newest && <section class="tray" aria-labelledby="disc-title">
-        <div class="disc-title"><h2 id="disc-title">Collected works</h2><span>{posts.length} works</span></div>
-        <div class="platter"><PublicationDisc years={years} selectedYear={newest} /></div>
-        <p class="guide">Choose a ring to explore a year. Each mark is a work.</p>
-        <nav class="year-picker" aria-label="Choose a publication year">
-          {years.map(({year}) => <a href={`#year-${year}`} class:list={['year-link', { 'initial-year': year === newest }]} aria-controls={`year-${year}`}>{year}</a>)}
-        </nav>
-        {years.map(({year, notes, poems}) => <div class="year-caption" data-caption-year={year} data-current={year === newest || undefined}>
-          <div class="track-key">
-            <span class="notes">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>
-            <span class="poems">{poems.length} {poems.length === 1 ? 'poem' : 'poems'}</span>
-          </div>
-          <a class="view-works plain-action" data-view-works href={`#year-${year}`} aria-label={`View works from ${year}`}><span>View works <i aria-hidden="true">↓</i></span></a>
-        </div>)}
-      </section>}
+      {discs.map((disc, index) => {
+        const older = discs[index + 1];
+        const newer = discs[index - 1];
+        return (
+          <section class="tray disc-volume" data-disc-volume={disc.oldest} data-latest-disc={index === 0 || undefined} aria-labelledby={`disc-title-${disc.oldest}`}>
+            <div class="disc-title"><h2 id={`disc-title-${disc.oldest}`}>Collected works</h2><span>{disc.workCount} {disc.workCount === 1 ? 'work' : 'works'}{discs.length > 1 && ' on this disc'}</span></div>
+            <div class="platter"><PublicationDisc years={disc.years} selectedYear={disc.newest} /></div>
+            <p class="guide">Choose a ring to explore a year. Each mark is a work.</p>
+            <nav class="year-picker" aria-label="Choose a publication year">
+              {disc.years.map(({year}, slot) => <a href={`#year-${year}`} data-slot={slot} class:list={['year-link', { 'initial-year': year === newest }]} aria-controls={`year-${year}`}>{year}</a>)}
+            </nav>
+            {disc.years.map(({year, notes, poems}) => <div class="year-caption" data-caption-year={year} data-current={year === newest || undefined}>
+              <div class="track-key">
+                <span class="notes">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>
+                <span class="poems">{poems.length} {poems.length === 1 ? 'poem' : 'poems'}</span>
+              </div>
+              <a class="view-works plain-action" data-view-works href={`#year-${year}`} aria-label={`View works from ${year}`}><span>View works <i aria-hidden="true">↓</i></span></a>
+            </div>)}
+            {discs.length > 1 && <nav class="volume-picker" aria-label="Browse discs">
+              {older && <a class="volume-link older plain-action" href={`#year-${older.newest}`} aria-label={`Older disc, ${older.range}`}>
+                <span><i aria-hidden="true">←</i> {older.range}</span>
+              </a>}
+              <span class="volume-number">Disc {discs.length - index} of {discs.length}</span>
+              {newer && <a class="volume-link newer plain-action" href={`#year-${newer.newest}`} aria-label={`Newer disc, ${newer.range}`}>
+                <span>{newer.range} <i aria-hidden="true">→</i></span>
+              </a>}
+            </nav>}
+          </section>
+        );
+      })}
     </div>
     {newest && <section class="catalogue" aria-label="Works by year">
       {years.map(({year, notes, poems}) => <section class="year-panel" data-year-panel={year} id={`year-${year}`} tabindex="-1" aria-label={`Works from ${year}`}>
@@ -84,6 +110,13 @@ const targetCaptions = years.map(({year}) =>
       .folio:has(.year-panel:target) .year-caption { display: none }
       ${targetCaptions} { display: flex }
     `} /></noscript>}
+    {discs.length > 1 && <style is:inline set:html={`
+      @supports selector(:has(*)) {
+        .folio:not([data-ready]) .disc-volume:not([data-latest-disc]),
+        .folio:not([data-ready]):has(.year-panel:target) .disc-volume { display: none }
+        ${targetVolumes} { display: var(--tray-display, flex) }
+      }
+    `} />}
   </main>
   <Footer />
 </Layout>
@@ -95,12 +128,15 @@ const targetCaptions = years.map(({year}) =>
     const panels = [...page.querySelectorAll<HTMLElement>('[data-year-panel]')];
     const tracks = [...page.querySelectorAll<SVGGElement>('[data-disc-year]')];
     const captions = [...page.querySelectorAll<HTMLElement>('[data-caption-year]')];
-    const platter = page.querySelector<HTMLElement>('.platter');
+    const volumes = [...page.querySelectorAll<HTMLElement>('[data-disc-volume]')];
     const status = page.querySelector('[data-year-status]');
     function selectYear(announce = false) {
       const choice = choices.find(link => link.hash === location.hash) ?? choices[0];
       if (!choice) return;
       const year = choice.hash.slice('#year-'.length);
+      const volume = choice.closest<HTMLElement>('[data-disc-volume]');
+      const focusedVolume = document.activeElement?.closest('[data-disc-volume]');
+      for (const item of volumes) item.hidden = item !== volume;
       for (const link of choices) {
         if (link === choice) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
@@ -108,12 +144,13 @@ const targetCaptions = years.map(({year}) =>
       for (const panel of panels) panel.hidden = panel.dataset.yearPanel !== year;
       for (const track of tracks) track.classList.toggle('is-selected', track.dataset.discYear === year);
       for (const caption of captions) caption.toggleAttribute('data-current', caption.dataset.captionYear === year);
-      platter?.style.setProperty('--reflection-angle', choices.indexOf(choice) * 16 + 'deg');
+      volume?.style.setProperty('--reflection-angle', Number(choice.dataset.slot) * 16 + 'deg');
+      if (focusedVolume && focusedVolume !== volume) choice.focus({ preventScroll: true });
       if (announce && status) status.textContent = 'Showing works from ' + choice.textContent?.trim() + '.';
     }
     page.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element && event.target.closest('a.year-link, a[data-disc-choice]');
+      const link = event.target instanceof Element && event.target.closest('a.year-link, a.volume-link, a[data-disc-choice]');
       if (!link) return;
       const hash = link.getAttribute('href');
       if (!hash || !choices.some(choice => choice.hash === hash)) return;
@@ -160,6 +197,7 @@ const targetCaptions = years.map(({year}) =>
   .liner nav { display: flex; gap: 1.25rem; margin-top: .35rem; }
   .liner nav a { display: inline-flex; min-height: 44px; align-items: center; color: #604a74; font-weight: 650; font-size: .83rem; }
   .tray { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .44rem; min-width: 0; padding: .95rem 4% .8rem; }
+  .tray[hidden] { display: none; }
   .disc-title { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; width: 100%; color: #594964; }
   .disc-title h2 { font: italic 600 clamp(1.2rem,2.2vw,1.65rem)/1.2 var(--display); }
   .disc-title > span { font-size: .72rem; font-weight: 650; }
@@ -178,6 +216,14 @@ const targetCaptions = years.map(({year}) =>
   .year-picker { display: flex; flex-wrap: wrap; justify-content: center; width: min(100%,22rem); gap: .12rem; margin-top: .35rem; padding: .18rem; border-radius: 1.2rem; background: #e5d8ee77; box-shadow: inset 0 1px 3px #6d577420; }
   .year-link { flex: 1 1 auto; display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0 clamp(.32rem,.78vw,.7rem); border-radius: .95rem; color: #594963; font-weight: 650; font-size: .84rem; }
   .year-link[aria-current] { background: #fffe; box-shadow: 0 2px 5px #79678b29; color: #553260; }
+  .volume-picker { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .35rem; width: min(100%,22rem); border-top: 1px solid var(--rule); font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .volume-number { grid-column: 2; grid-row: 1; color: #61536b; }
+  .volume-link { grid-row: 1; display: inline-flex; align-items: center; min-height: 44px; color: #67466d; font-weight: 650; }
+  .volume-link i { font-style: normal; }
+  .volume-link.older { grid-column: 1; justify-self: start; }
+  .volume-link.newer { grid-column: 3; justify-self: end; }
+  .disc-volume:has(.volume-picker) .year-picker { width: fit-content; max-width: 100%; }
+  .year-picker .year-link:only-child { min-width: 44px; }
   .year-panel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 3rem; row-gap: 1.2rem; scroll-margin-top: 5.75rem; }
   .year-panel h2 { grid-column: 1 / -1; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); font: italic 600 clamp(2rem,4.4vw,3.3rem)/1.08 var(--display); letter-spacing: -.035em; }
   .year-panel[hidden] { display: none; }
@@ -198,8 +244,8 @@ const targetCaptions = years.map(({year}) =>
     .inscription { writing-mode: horizontal-tb; max-inline-size: 5.7em; }
   }
   @media (min-width: 701px) and (max-width: 1024px) and (max-height: 520px) {
-    .tray { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; justify-items: center; column-gap: .8rem; }
-    .disc-title, .guide, .year-caption { grid-column: 1 / -1; }
+    .tray { --tray-display: grid; display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; justify-items: center; column-gap: .8rem; }
+    .disc-title, .guide, .year-caption, .volume-picker { grid-column: 1 / -1; }
     .platter { width: 100%; }
     .year-picker { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(2,1fr); width: auto; margin: 0; }
   }

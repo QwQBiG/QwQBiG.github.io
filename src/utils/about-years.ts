@@ -16,6 +16,16 @@ export interface AboutYear {
   entries: AboutEntry[];
 }
 
+/** Fill discs from the oldest end of the newest-first publication list. */
+export function getAboutDiscs<T extends { year: number }>(years: readonly T[]): T[][] {
+  const yearsPerDisc = 6;
+  const discs: T[][] = [];
+  for (let end = years.length; end > 0; end -= yearsPerDisc) {
+    discs.push(years.slice(Math.max(0, end - yearsPerDisc), end));
+  }
+  return discs.reverse();
+}
+
 export function getAboutYears(posts: readonly Post[]): AboutYear[] {
   const visible = posts.filter(post => isVisible(post) && !(post.collection === 'cs' && isSeriesEntry(post)));
   const years = new Map<number, AboutYear>();
