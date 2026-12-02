@@ -123,6 +123,9 @@ const grooves = tracks.map(({ year, entries }, index) => {
   .track { --disc-active: 0; --disc-hover: 0; }
   .track.is-selected { --disc-active: 1; }
   .track-bed, .track-edge, .track-line, .track-hit, .marks { fill: none; }
+  /* Pointer selection lights the groove. Keyboard users navigate the year links below. */
+  .engraving [data-disc-choice] { -webkit-tap-highlight-color: transparent; }
+  .engraving [data-disc-choice]:focus { outline: none; }
   .track-hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
   .track-edge { stroke: #664977; stroke-width: 1.2; opacity: calc(.6 * var(--disc-active)); }
   .track-line {
