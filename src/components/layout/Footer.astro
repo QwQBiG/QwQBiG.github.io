@@ -80,14 +80,14 @@ const currentYear = new Date().getFullYear();
   }
 
   function scrollToTop(event: MouseEvent) {
-    const main = document.querySelector<HTMLElement>('main:not([data-about-film])');
+    const main = document.querySelector<HTMLElement>('main');
     // Keyboard and assistive clicks have no pointer click count.
     if (main && event.detail === 0) {
       const start = main.querySelector<HTMLElement>('h1') ?? main;
       if (!start.hasAttribute('tabindex')) start.tabIndex = -1;
       start.focus({ preventScroll: true });
     }
-    const reduceMotion = main && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' });
   }
 
