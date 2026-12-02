@@ -1,0 +1,144 @@
+---
+interface Props {
+  years: {
+    year: number;
+    entries: { type: 'poetry' | 'cs'; day: number }[];
+  }[];
+  selectedYear: number;
+}
+
+const { years, selectedYear } = Astro.props;
+const center = 250;
+const tracks = [...years].sort((a, b) => a.year - b.year);
+const trackWidth = 115 / Math.max(tracks.length, 1);
+
+// Days share an angle around the disc. Multiple works on one day stack across
+// that year's groove, so even a batch of posts leaves individual marks.
+const grooves = tracks.map(({ year, entries }, index) => {
+  const radius = 100 + (index + .5) * trackWidth;
+  const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
+  const days = new Map<number, (typeof entries)[number]['type'][]>();
+  for (const { day, type } of entries) {
+    const batch = days.get(day);
+    if (batch) batch.push(type);
+    else days.set(day, [type]);
+  }
+
+  const marks: Record<'poetry' | 'cs', string[]> = { poetry: [], cs: [] };
+  for (const [day, batch] of days) {
+    const angle = 2 * Math.PI * day / daysInYear;
+    const step = Math.min(5, .88 * trackWidth / batch.length);
+    const size = Math.min(.68 * step, 3.6);
+    const point = (r: number) => [
+      (center + r * Math.sin(angle)).toFixed(1),
+      (center - r * Math.cos(angle)).toFixed(1),
+    ].join(' ');
+    batch.forEach((type, i) => {
+      const r = radius + (i - (batch.length - 1) / 2) * step;
+      marks[type].push(`M${point(r - size / 2)}L${point(r + size / 2)}`);
+    });
+  }
+  return { year, radius, marks };
+});
+---
+
+<div class="publication-disc" aria-hidden="true">
+  <div class="silver"></div>
+  <div class="diffraction"></div>
+  <div class="lathe"></div>
+  <div class="hub"></div>
+  <svg class="engraving" viewBox="0 0 500 500" focusable="false" aria-hidden="true">
+    <g class="months" text-anchor="middle" dominant-baseline="central">
+      <text x="250" y="26">JAN</text>
+      <text x="474" y="250" transform="rotate(90 474 250)">APR</text>
+      <text x="250" y="475">JUL</text>
+      <text x="26" y="250" transform="rotate(-90 26 250)">OCT</text>
+      {Array.from({ length: 12 }, (_, i) => (
+        <path d="M250 14v4" transform={`rotate(${i * 30} 250 250)`} />
+      ))}
+    </g>
+    {grooves.map(({ year, radius, marks }) => (
+      <g data-disc-year={year} class:list={['track', { 'is-selected': year === selectedYear }]}>
+        <circle class="track-bed" cx={center} cy={center} r={radius} stroke-width={Math.min(trackWidth * .7, 13)} />
+        <circle class="track-line" cx={center} cy={center} r={radius} />
+        {marks.poetry.length > 0 && <path class="marks poems" data-marks={marks.poetry.length} d={marks.poetry.join('')} />}
+        {marks.cs.length > 0 && <path class="marks notes" data-marks={marks.cs.length} d={marks.cs.join('')} />}
+        <text class="matrix-year" x="250" y="331" text-anchor="middle">{year}</text>
+      </g>
+    ))}
+    <text class="signature" x="250" y="184" text-anchor="middle">iqwqi</text>
+  </svg>
+</div>
+
+<style>
+  .publication-disc {
+    --aperture: radial-gradient(circle closest-side, transparent 13%, #000 13.5%);
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    filter: drop-shadow(0 1px 1px #513c8059) drop-shadow(0 .85rem .65rem #58528c26);
+  }
+  .publication-disc > div, .engraving { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+  .silver {
+    mask-image: var(--aperture);
+    background:
+      radial-gradient(circle closest-side, transparent 0 94%, #eeedffba 94.3%, #736ea465 94.7%, #d8daed80 95.3%, transparent 96.1%, #fff9 98.4%, #726da1a8 99.2%, #fcfbff 99.6%),
+      conic-gradient(from 217deg, #8896c5 0deg, #c2bbe4 23deg, #f5ddf4 43deg, #fff0dd 55deg, #dce3ef 76deg, #8798c2 109deg, #8b80b5 119deg, #d1bddb 147deg, #f6e7ed 164deg, #f8f8ff 174deg, #a3c4df 192deg, #97acd2 211deg, #c9beec 241deg, #efc8e2 271deg, #fde7d6 288deg, #d4ecec 312deg, #9eaccf 337deg, #8896c5);
+    box-shadow: inset 0 0 0 1px #fff9;
+  }
+  .diffraction {
+    transform: rotate(var(--reflection-angle, 0deg));
+    mask-image: radial-gradient(circle closest-side, transparent 29%, #000 51% 93%, transparent 97%);
+    background:
+      conic-gradient(from 14deg, transparent 0deg 40deg, #e7f8ff8f 49deg, transparent 56deg 171deg, #ffedf6c2 182deg, transparent 193deg 322deg, #fff3f29c 332deg, transparent 338deg),
+      conic-gradient(from 218deg, transparent 0deg 49deg, #f59ba65e 53deg, #ffdaaa96 56deg, #c9f3bf7a 59deg, #92d5ef99 62deg, #d09bed88 65deg, transparent 72deg 227deg, #a4a5ea 232deg, #b0e1f0 236deg, #e2efcb 240deg, #f6c5c08f 244deg, transparent 251deg);
+    opacity: .91;
+  }
+  .lathe {
+    mask-image: radial-gradient(circle closest-side, transparent 32%, #000 40% 94%, transparent 95%);
+    background: repeating-radial-gradient(circle closest-side, transparent 0 .9%, #74759926 1.06% 1.15%, #fbf6ff65 1.32% 1.43%, transparent 1.61% 1.75%);
+  }
+  .publication-disc .hub {
+    inset: 37%;
+    border-radius: 50%;
+    mask-image: radial-gradient(circle closest-side, transparent 49.5%, #000 51%);
+    background:
+      radial-gradient(circle closest-side, transparent 0 48%, #625e8380 51%, #fffaff 53%, #80799a7d 56%, transparent 60% 88%, #e3e5f8a8 90%, #71688f77 93%, #fcfaff 96%, #7d7593a3 100%),
+      conic-gradient(from 44deg, #c4c6df, #e2e5ed, #aaaac3, #c6c3d9, #f4eef8, #c4c6df);
+  }
+  .engraving { width: 100%; height: 100%; overflow: visible; }
+  .months, .matrix-year {
+    font: 600 7px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    letter-spacing: 1.6px;
+    fill: #3c385a;
+  }
+  .months path { fill: none; stroke: #5b5579; stroke-width: 1.15; }
+  .track { --disc-active: 0; }
+  .track.is-selected { --disc-active: 1; }
+  .track-bed, .track-line, .marks { fill: none; }
+  .track-line {
+    stroke: #5d457e;
+    opacity: calc(.24 + .42 * var(--disc-active));
+    stroke-width: calc(.85 + .15 * var(--disc-active));
+  }
+  .track-bed { stroke: #fbf6ff; opacity: calc(.65 * var(--disc-active)); }
+  .marks {
+    stroke-width: calc(1.75 + .6 * var(--disc-active));
+    opacity: calc(.76 + .24 * var(--disc-active));
+  }
+  .poems { stroke: #833964; }
+  .notes { stroke: #3b4896; }
+  .matrix-year {
+    opacity: var(--disc-active);
+    font-size: 12px; letter-spacing: 1.5px; fill: #35334f;
+    paint-order: stroke fill; stroke: #f8f4ffab; stroke-width: 1px;
+  }
+  @media (max-width: 640px) { .matrix-year { font-size: 15px; } }
+  .signature { font: italic 23px Georgia, 'Times New Roman', serif; letter-spacing: -1.8px; fill: #46425f; }
+  @media (prefers-reduced-motion: no-preference) {
+    .diffraction { transition: transform 380ms cubic-bezier(.2,.7,.25,1); }
+    .track-bed, .track-line, .matrix-year, .marks { transition: opacity 210ms ease-out; }
+  }
+</style>
