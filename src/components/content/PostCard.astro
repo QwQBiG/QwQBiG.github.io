@@ -48,7 +48,7 @@ const postUrl = `/${collection}/${post.slug}/`;
       </div>
     )}
 
-    <div class="post-card-meta flex flex-wrap items-center gap-3 text-xs">
+    <div class="post-card-meta flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <!-- Date -->
       <span class="flex items-center gap-1.5 text-text-muted">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -69,7 +69,7 @@ const postUrl = `/${collection}/${post.slug}/`;
 
       <!-- Tags -->
       {tags && tags.length > 0 && (
-        <div class="flex flex-wrap gap-1.5 ml-auto">
+        <div class="flex min-w-0 flex-wrap gap-1.5">
           {tags.slice(0, 3).map((tag) => (
             <span class="post-card-tag px-2 py-0.5 bg-primary/10 text-primary rounded-full text-xs font-medium">
               {tag}
@@ -85,3 +85,9 @@ const postUrl = `/${collection}/${post.slug}/`;
     </div>
   </article>
 </a>
+
+<style>
+  /* On a shared line the date or series pushes tags to the far edge.
+     A tag group on its own line starts flush with the title. */
+  .post-card-meta > span:last-of-type { margin-inline-end: auto; }
+</style>

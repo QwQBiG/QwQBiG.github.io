@@ -626,6 +626,16 @@ body {
   transform: translateX(4px);
 }
 
+.archive-year,
+.post-card-meta {
+  --text-muted: #76596c;
+}
+
+.archive-series,
+.post-card-meta {
+  --color-primary: #903857;
+}
+
 .archive-date {
   order: -1;
   flex-shrink: 0;
@@ -717,15 +727,9 @@ body {
     grid-area: date;
   }
 
-  .archive-date,
-  .archive-year-title > span {
-    color: #76596c;
-  }
-
   .archive-series {
     grid-area: series;
     margin-inline-start: 0;
-    color: #903857;
     overflow-wrap: anywhere;
   }
 }
