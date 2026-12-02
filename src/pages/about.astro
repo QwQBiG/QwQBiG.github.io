@@ -1,181 +1,193 @@
 ---
-import { getEntry } from 'astro:content';
+import { Picture } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
 import FloatingNavCard from '../components/layout/FloatingNavCard.astro';
 import Footer from '../components/layout/Footer.astro';
-import { getPostUrl, isVisible } from '../utils/content';
-import { getYear } from '../utils/date';
+import PublicationDisc from '../components/about/PublicationDisc.astro';
+import YearList from '../components/about/YearList.astro';
+import portrait from '../assets/site/character.png';
+import '../assets/home-fonts/faces.css';
+import { loadContent } from '../utils/load-content';
+import { getAboutYears } from '../utils/about-years';
+import { getPostUrl } from '../utils/content';
 
-const [app, notebook, poem] = await Promise.all([
-  getEntry('cs', 'posts/xiangece'),
-  getEntry('cs', 'posts/embeddedseries/q26han01'),
-  getEntry('poetry', 'posts/folder-02/st021_儿时的纸船'),
-]);
-const selections = [
-  { entry: app, kind: 'Android app', title: '弦歌册', detail: 'A campus planner for timetables, to-dos, and lecture recordings.' },
-  { entry: notebook, kind: 'Hardware notebook', title: '给 ESP32 点灯', detail: 'Blinking an LED with C++ and PlatformIO.' },
-].flatMap(({ entry, ...item }) => entry && isVisible(entry) ? [{ ...item, url: getPostUrl(entry) }] : []);
-const featuredPoem = poem && isVisible(poem) ? poem : undefined;
-const galleryPhoto = '/generated/gallery/2025-08';
+const { posts, csPosts, poetryPosts } = await loadContent();
+const years = getAboutYears(posts);
+const newest = years[0]?.year;
+const oldest = years.at(-1)?.year;
+const preface = poetryPosts.find(post => post.slug === 'posts/folder-01/st000_前言');
+const labels = { notes: csPosts.length === 1 ? 'note' : 'notes', poems: poetryPosts.length === 1 ? 'poem' : 'poems' };
+// The fragment also lights up its engraving when JavaScript is unavailable.
+const targetTracks = years.map(({year}) =>
+  `.folio:has(#year-${year}:target) [data-disc-year="${year}"]`).join(', ');
+const targetLinks = years.map(({year}) =>
+  `.folio:has(#year-${year}:target) .year-link[href="#year-${year}"]`).join(', ');
 ---
 
-<Layout title="About iqwqi · QwQBiG's World" description="Meet iqwqi through a campus app, an ESP32 notebook, and a poem from 随吐集." image={galleryPhoto + '-preview-1200.webp'} gradientBg={false}>
+<Layout title="About iqwqi · Collected works" description="Meet iqwqi and explore the computer science notes and poems on the blog, year by year." image="/generated/site/character.webp">
   <link slot="head" rel="preload" href="/fonts/cormorant-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
   <FloatingNavCard />
-  <main class="profile">
-    <header class="spread">
-      <div class="intro">
-        <p class="eyebrow">About me</p>
-        <h1>iqwqi<span aria-hidden="true">.</span></h1>
-        <p lang="zh-CN" class="bio">这个博客收着我的<a href="/cs/">计算机学习笔记</a>和自己做的小项目。写代码之外，我也写诗，陆陆续续攒成了一本<a href="/poetry/">《随吐集》</a>。</p>
-        <a class="byline" href="https://github.com/QwQBiG"><span>QwQBiG on GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
-      </div>
-
-      <a class="print" href="/gallery/">
-        <img
-          src={galleryPhoto + '-720.webp'}
-          srcset={`${galleryPhoto}-preview-480.webp 480w, ${galleryPhoto}-720.webp 720w, ${galleryPhoto}-preview-1200.webp 1200w`}
-          sizes="(max-width: 700px) min(81vw, 28rem), (max-width: 1200px) 42vw, 31rem"
-          width="720" height="450" fetchpriority="high"
-          alt="Two Minecraft players on a garden path outside a wooden house."
-        />
-        <span class="caption"><i>Minecraft</i><span>Open gallery <span class="arrow" aria-hidden="true">→</span></span></span>
-      </a>
-    </header>
-
-    <div class="workbench">
-      {selections.length > 0 && <section class="work" aria-labelledby="work-heading">
-        <h2 id="work-heading">Selected work</h2>
-        <ul>
-          {selections.map(item => <li><a href={item.url} class="work-link">
-            <span class="work-text">
-              <small>{item.kind}</small>
-              <strong lang="zh-CN">{item.title}</strong>
-              <span>{item.detail}</span>
-            </span>
-            <span class="arrow" aria-hidden="true">→</span>
-          </a></li>)}
-        </ul>
-      </section>}
-
-      {featuredPoem && <section class="poem" aria-labelledby="poem-heading">
-        <h2 id="poem-heading">From <i lang="zh-CN">《随吐集》</i></h2>
-        <span class="paper-boat" aria-hidden="true"><i></i></span>
-        <blockquote lang="zh-CN" cite={getPostUrl(featuredPoem)}>{featuredPoem.data.excerpt}</blockquote>
-        <a href={getPostUrl(featuredPoem)} class="poem-link">
-          <span><cite lang="zh-CN">{featuredPoem.data.title}</cite><small>{getYear(featuredPoem.data.date)}</small></span>
-          <span class="read-poem">Read poem <span class="arrow" aria-hidden="true">→</span></span>
-        </a>
+  <main class="folio">
+    <div class="jewel">
+      <header class="booklet">
+        <div class="cover">
+          <div class="cover-art">
+            <Picture src={portrait} formats={['avif', 'webp']} fallbackFormat="webp" widths={[240, 400, 600]}
+              sizes="(max-width: 700px) 52vw, (max-width: 1220px) 26vw, 310px" quality={78}
+              alt="" loading="eager" fetchpriority="high" />
+          </div>
+          <div class="imprint"><span>About the author</span>{oldest && <span>{oldest}{oldest !== newest && ` — ${newest}`}</span>}</div>
+          {preface?.data.excerpt && <a class="inscription" lang="zh-CN" href={getPostUrl(preface)}>{preface.data.excerpt}</a>}
+          <h1>iqwqi</h1>
+        </div>
+        <div class="liner">
+          <p lang="zh-CN">这个博客收着我的<a href="/cs/">计算机学习笔记</a>和自己做的小项目。写代码之外，我也写诗，陆陆续续攒成了一本<a href="/poetry/">《随吐集》</a>。</p>
+          <nav aria-label="More from iqwqi">
+            <a class="plain-action" href="https://github.com/QwQBiG"><span>GitHub ↗</span></a>
+            <a class="plain-action" href="/gallery/"><span>Gallery →</span></a>
+          </nav>
+        </div>
+      </header>
+      {newest && <section class="tray" aria-labelledby="disc-title">
+        <div class="disc-title"><h2 id="disc-title">Collected works</h2><span>{posts.length} works</span></div>
+        <div class="platter"><PublicationDisc years={years} selectedYear={newest} /></div>
+        <div class="track-key"><span class="notes">{csPosts.length} {labels.notes}</span><span class="poems">{poetryPosts.length} {labels.poems}</span></div>
+        <p class="guide">One ring per year. One mark per piece.</p>
+        <nav class="year-picker" aria-label="Choose a publication year">
+          {years.map(({year}) => <a href={`#year-${year}`} class:list={['year-link', { 'initial-year': year === newest }]} aria-controls={`year-${year}`}>{year}</a>)}
+        </nav>
       </section>}
     </div>
+    {newest && <section class="catalogue" aria-label="Works by year">
+      {years.map(({year, entries}) => <section class="year-panel" data-year-panel={year} id={`year-${year}`} tabindex="-1" aria-label={`Works from ${year}`}>
+        <h2>Works from {year}</h2>
+        <YearList label="Notes" entries={entries.filter(entry => entry.type === 'cs')} />
+        <YearList label="Poems" entries={entries.filter(entry => entry.type === 'poetry')} />
+      </section>)}
+      <span class="sr-only" data-year-status aria-live="polite"></span>
+    </section>}
+    {years.length > 0 && <noscript><style is:inline set:html={`
+      .folio:has(.year-panel:target) [data-disc-year] { --disc-active: 0 }
+      ${targetTracks} { --disc-active: 1 }
+      ${targetLinks}, .folio:not(:has(.year-panel:target)) .initial-year { background: #fffc; color: #553260 }
+    `} /></noscript>}
   </main>
   <Footer />
 </Layout>
 
+<script>
+  const page = document.querySelector<HTMLElement>('.folio');
+  if (page) {
+    const choices = [...page.querySelectorAll<HTMLAnchorElement>('.year-link')];
+    const panels = [...page.querySelectorAll<HTMLElement>('[data-year-panel]')];
+    const tracks = [...page.querySelectorAll<SVGGElement>('[data-disc-year]')];
+    const platter = page.querySelector<HTMLElement>('.platter');
+    const status = page.querySelector('[data-year-status]');
+    function selectYear(announce = false) {
+      const choice = choices.find(link => link.hash === location.hash) ?? choices[0];
+      if (!choice) return;
+      const id = choice.hash.slice(1);
+      for (const link of choices) {
+        if (link === choice) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+      for (const panel of panels) panel.hidden = panel.id !== id;
+      for (const track of tracks) track.classList.toggle('is-selected', 'year-' + track.dataset.discYear === id);
+      platter?.style.setProperty('--reflection-angle', choices.indexOf(choice) * 16 + 'deg');
+      if (announce && status) status.textContent = 'Showing works from ' + choice.textContent?.trim() + '.';
+    }
+    for (const link of choices) link.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+      selectYear(true);
+    });
+    selectYear();
+    page.dataset.ready = '';
+    window.addEventListener('hashchange', () => selectYear());
+    window.addEventListener('popstate', () => selectYear());
+    window.addEventListener('pageshow', () => selectYear());
+  }
+</script>
 <style>
-  @font-face {
-    font-family: 'Profile serif';
-    src: url('/fonts/cormorant-garamond-italic-latin.woff2') format('woff2');
-    font-style: italic;
-    font-weight: 400 500;
-    font-display: optional;
+  @font-face { font-family: 'Folio Cormorant'; src: url('/fonts/cormorant-garamond-italic-latin.woff2') format('woff2'); font-style: italic; font-weight: 400 700; font-display: optional; }
+  .folio { --ink: #372f4a; --rule: #75578238; --display: 'Folio Cormorant',Georgia,serif; width: min(90%, 73rem); margin: 0 auto; padding: clamp(6.4rem, 9vw, 8.4rem) 0 clamp(3.5rem, 7vw, 6rem); color: var(--ink); font-family: 'Home Sans', var(--site-sans); -webkit-user-select: text; user-select: text; }
+  .jewel {
+    display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1rem, 2.1vw, 1.8rem); position: relative; isolation: isolate;
+    padding: clamp(.6rem, 1.2vw, 1rem); border: 1.5px solid #ffffffdb; border-radius: 1.8rem;
+    background: linear-gradient(140deg,#fff8,#f9eefa69 43%,#d9e6fd85);
+    box-shadow: inset 0 2px 1px #fffd, inset 0 -2px 4px #a89aba58, 0 24px 55px -25px #745d8c70;
   }
-
-  .profile {
-    --ink: #203c36;
-    --accent: #9e4e45;
-    --rule: #cdc9bc;
-    --serif: 'Profile serif', Georgia, serif;
-    background: radial-gradient(ellipse at 86% 18%, #f1e3db 0, transparent 41%), #f8f5ed;
-    color: var(--ink);
-    padding: clamp(7rem, 12vw, 10rem) max(6vw, (100% - 68rem) / 2) clamp(3rem, 7vw, 6rem);
-    font-family: system-ui, -apple-system, sans-serif;
-    -webkit-user-select: text;
-    user-select: text;
+  .jewel::before { content: ''; position: absolute; top: 4%; bottom: 4%; left: calc(50% - .34rem); width: .68rem; border-radius: 1rem; background: repeating-linear-gradient(90deg,#fff8 0 1px,#a498bc46 1.6px 3px); box-shadow: 0 0 0 1px #fff6; }
+  .booklet { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; border-radius: 1.05rem .3rem .3rem 1.05rem; border: 1px solid #fff9; background: #f7f2fb; box-shadow: 2px 1px 1px #cfbed6, 4px 2px 0 #fff8; }
+  .cover { flex: 1; display: grid; grid-template-rows: auto 1fr auto; min-height: clamp(15rem, 25vw, 20.5rem); overflow: hidden; isolation: isolate; position: relative; background: radial-gradient(ellipse at 85% 24%,#fff8ef 0%,transparent 56%), linear-gradient(120deg,#e2d6f6,#f4dbea 51%,#dce8f3); }
+  .cover::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1; background: linear-gradient(90deg,#a996be33,transparent 2.5%, transparent 97%,#9c8aa523); }
+  .cover-art { position: absolute; z-index: -1; inset: 2.95rem 0 0 35%; overflow: hidden; mix-blend-mode: multiply; mask-image: linear-gradient(0deg,transparent,#000 9%); }
+  .cover-art :global(img) { position: absolute; top: 0; right: -3%; width: 100%; height: auto; }
+  .imprint { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 6%; padding: .9rem 0; border-bottom: 1px solid var(--rule); color: #5c4d66; font-size: .74rem; font-weight: 650; }
+  .imprint span + span { font: .63rem ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .06em; }
+  .inscription { justify-self: start; align-self: start; margin: 1rem 0 .45rem 6%; color: #655572; writing-mode: vertical-rl; font: 500 clamp(.76rem, 1vw, .91rem)/1.55 'Songti SC','Noto Serif CJK SC',serif; letter-spacing: .12em; }
+  h1 { grid-row: 3; margin: 0 0 .18em 5%; color: #514468; font: italic 500 clamp(4.9rem, 10vw, 8rem)/.98 var(--display); letter-spacing: -.065em; }
+  .liner { position: relative; padding: 1.25rem 6% .8rem; border-top: 1px solid #fff9; background: linear-gradient(120deg,#faf6f9,#f3edfa); }
+  .liner p { font: 400 clamp(.93rem,1.2vw,1.06rem)/1.8 var(--site-sans); }
+  .liner p a { text-decoration: underline; text-decoration-color: #9478a5; text-underline-offset: .22em; }
+  .liner nav { display: flex; gap: 1.25rem; margin-top: .35rem; }
+  .liner nav a { display: inline-flex; min-height: 44px; align-items: center; color: #604a74; font-weight: 650; font-size: .83rem; }
+  .tray { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .44rem; min-width: 0; padding: .95rem 4% .8rem; }
+  .disc-title { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; width: 100%; color: #594964; }
+  .disc-title h2 { font: italic 600 clamp(1.2rem,2.2vw,1.65rem)/1.2 var(--display); }
+  .disc-title > span { font-size: .72rem; font-weight: 650; }
+  .platter { width: min(88%, 23.6rem); margin: .45rem 0 .55rem; border-radius: 50%; box-shadow: 0 12px 18px -12px #775d9a96, 0 0 0 .28rem #fff4, 0 0 0 .36rem #a188b22f; }
+  .track-key { display: flex; align-items: center; justify-content: center; gap: 1.15rem; font-size: .82rem; font-weight: 650; color: #51475f; }
+  .track-key span { display: inline-flex; align-items: center; gap: .37rem; }
+  .track-key span::before { content: ''; width: .47rem; height: .47rem; border-radius: 50%; background: #494f9c; }
+  .track-key .poems::before { background: #994b78; }
+  .guide { font-size: .76rem; color: #61536b; text-align: center; }
+  .catalogue { margin-top: clamp(1.5rem,3.8vw,3rem); border: 1px solid #fff9; background: #fff6; border-radius: 1.5rem; padding: clamp(1.2rem,3vw,2.35rem); box-shadow: inset 0 1px 1px #fffd,0 10px 24px -22px #6e4481; }
+  .year-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: .12rem; margin-top: .35rem; padding: .18rem; border-radius: 1.2rem; background: #e5d8ee77; box-shadow: inset 0 1px 3px #6d577420; }
+  .year-link { display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0 clamp(.32rem,.78vw,.7rem); border-radius: .95rem; color: #594963; font-weight: 650; font-size: .84rem; }
+  .year-link[aria-current] { background: #fffe; box-shadow: 0 2px 5px #79678b29; color: #553260; }
+  .year-panel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 3rem; row-gap: 1.2rem; scroll-margin-top: 5.75rem; }
+  .year-panel h2 { grid-column: 1 / -1; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); font: italic 600 clamp(2rem,4.4vw,3.3rem)/1.08 var(--display); letter-spacing: -.035em; }
+  .year-panel[hidden] { display: none; }
+  @supports selector(:has(*)) {
+    .folio:not([data-ready]) .year-panel { display: none; }
+    .folio:not([data-ready]) .year-panel:target, .folio:not([data-ready]):not(:has(.year-panel:target)) .year-panel:first-of-type { display: grid; }
   }
-  .spread, .workbench { display: grid; align-items: center; gap: clamp(2.75rem, 7vw, 6rem); }
-  .spread { grid-template-columns: 1fr 1.05fr; padding-bottom: clamp(3.5rem, 7vw, 6rem); }
-  .intro, .work, .poem { min-width: 0; }
-  .eyebrow, .work-text small, .poem h2 {
-    font-size: .73rem; font-weight: 650; letter-spacing: .11em; text-transform: uppercase;
-  }
-  .eyebrow { display: flex; align-items: center; gap: .75rem; color: var(--accent); }
-  .eyebrow::before { content: ''; width: 2rem; border-top: 1px solid; }
-  h1 {
-    font: italic 500 clamp(6.8rem, 12.5vw, 11.5rem)/.91 var(--serif);
-    letter-spacing: -.063em; margin: .02em 0 .19em -.045em;
-  }
-  h1 span { color: var(--accent); }
-  .bio { max-width: 26em; color: #3c4841; font-size: clamp(1.02rem, 1.55vw, 1.2rem); line-height: 1.95; }
-  .bio a { text-decoration: underline; text-decoration-color: #979c8d; text-underline-offset: .22em; }
-  .byline, .caption, .poem-link, .work-link { display: flex; align-items: center; }
-  .byline { width: fit-content; gap: .55rem; min-height: 44px; margin-top: 1rem; font-size: .85rem; font-weight: 600; }
-  .arrow { display: inline-block; font: 400 1.22em/1 system-ui, sans-serif; }
-  .print {
-    position: relative; display: block; width: 100%; max-width: 33rem; justify-self: center;
-    margin: 1rem 0; padding: clamp(.55rem, 1vw, .8rem);
-    color: var(--ink); background: #fffcf4;
-    box-shadow: 0 1px 2px #49372926, 0 12px 27px -12px #49372950;
-    transform: rotate(2deg);
-  }
-  .print::before {
-    content: ''; position: absolute; z-index: 1; left: 39%; top: -.65rem;
-    width: 23%; height: 1.65rem; transform: rotate(-5deg);
-    background: repeating-linear-gradient(96deg, #c8ab8055 0 1px, transparent 1px 3px), #e1cda6db;
-    clip-path: polygon(1% 0, 99% 3%, 98% 24%, 100% 40%, 98% 60%, 100% 83%, 98% 98%, 0 100%, 2% 70%, 0 47%, 2% 23%);
-  }
-  .print img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
-  .caption { justify-content: space-between; gap: .7rem; padding: .7rem .45rem .15rem; }
-  .caption i { font: italic 500 1.55rem/1.2 var(--serif); }
-  .caption > span { font-size: .78rem; }
-  .workbench { grid-template-columns: 1.05fr 1fr; align-items: start; border-top: 1px solid var(--rule); padding-top: clamp(2rem, 4vw, 3.5rem); }
-  .work h2 { font: italic 500 clamp(2.5rem, 5vw, 4rem)/1.05 var(--serif); letter-spacing: -.04em; }
-  .work ul { list-style: none; margin: .85rem 0 0; padding: 0; }
-  .work li + li { border-top: 1px solid var(--rule); }
-  .work-link { justify-content: space-between; gap: 1rem; padding: 1rem 0; }
-  .work-text { display: grid; gap: .15rem; }
-  .work-text small { color: var(--accent); font-size: .65rem; }
-  .work-text strong { font-size: 1.24rem; font-weight: 600; }
-  .work-text > span { color: #526158; font-size: .88rem; line-height: 1.65; }
-  .poem {
-    position: relative; padding: clamp(1.45rem, 3.4vw, 2.7rem); color: #fcf7e9;
-    background: linear-gradient(125deg, #233f39, #35594b);
-    box-shadow: .4rem .45rem 0 #c9cfc0;
-  }
-  .poem h2 { color: #e0e5d6; }
-  .poem h2 i { font-style: normal; letter-spacing: .02em; }
-  .poem blockquote { position: relative; white-space: pre-line; margin: 2.4rem 0 1.9rem; font: 500 clamp(1.08rem, 2vw, 1.64rem)/1.8 'Songti SC', 'Noto Serif CJK SC', SimSun, serif; }
-  .poem-link { justify-content: space-between; min-height: 44px; border-top: 1px solid #ffffff45; padding-top: .8rem; }
-  .poem-link cite { font-style: normal; }
-  .read-poem { font-size: .78rem; }
-  .poem-link small { margin-left: .8rem; font-size: .73rem; color: #cedace; }
-  .paper-boat {
-    position: absolute; right: 8%; top: 11%; width: clamp(2.6rem, 5vw, 4.4rem); aspect-ratio: 2;
-    background: #cbd1b9; transform: rotate(8deg);
-    clip-path: polygon(0 40%, 35% 49%, 49% 0, 68% 45%, 100% 25%, 74% 90%, 23% 100%);
-  }
-  .paper-boat::before, .paper-boat i { position: absolute; inset: 0; }
-  .paper-boat::before { content: ''; background: #f2eedb; clip-path: polygon(0 40%, 55% 62%, 100% 25%, 74% 90%, 23% 100%); }
-  .paper-boat i { background: #9ba994; clip-path: polygon(0 40%, 55% 62%, 23% 100%); }
-  .profile a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  .folio a:focus-visible { outline: 2px solid #874aab; outline-offset: 2px; }
   @media (hover: hover) {
-    .bio a:hover, .byline:hover, .work-link:hover { color: var(--accent); }
-    .print:hover .caption > span, .poem-link:hover cite { text-decoration: underline; text-underline-offset: .22em; }
+    .year-link:not([aria-current]):hover { background: #fff7; }
+    .inscription:hover, .liner p a:hover { color: #883978; }
   }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .print, .arrow { transition: transform .24s ease-out; }
-    .print:hover { transform: translateY(-3px) rotate(.5deg); }
-    .profile a:hover .arrow { transform: translateX(3px); }
-    .byline:hover .arrow { transform: translate(2px, -2px); }
+  @media (prefers-reduced-motion: reduce) {
+    :global(body:has(.folio)) { animation: none; background-position: 55% 50%; }
+    :global(html:has(.folio)) { scroll-behavior: auto; }
+  }
+  @media (max-width: 1000px) {
+    .inscription { writing-mode: horizontal-tb; max-inline-size: 5.7em; }
+  }
+  @media (min-width: 701px) and (max-width: 1024px) and (max-height: 520px) {
+    .tray { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; justify-items: center; column-gap: .8rem; }
+    .disc-title, .track-key, .guide { grid-column: 1 / -1; }
+    .platter { width: 100%; }
+    .year-picker { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(2,1fr); margin: 0; }
   }
   @media (max-width: 700px) {
-    .profile { padding: 6.75rem max(1.5rem, 7vw) 3.5rem; }
-    .spread, .workbench { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-    .spread { padding-bottom: 2.6rem; }
-    .intro { max-width: 29rem; }
-    h1 { font-size: clamp(6.2rem, 22vw, 8rem); }
-    .print { width: 94%; max-width: 29.5rem; margin: .2rem 0 .5rem; }
-    .workbench { padding-top: 2rem; }
-    .poem { padding: 1.65rem; }
+    .folio { width: min(92%,32rem); padding-top: 5.7rem; }
+    .jewel { grid-template-columns: minmax(0,1fr); gap: .7rem; padding: .55rem; border-radius: 1.5rem; }
+    .jewel::before { display:none; }
+    .booklet { border-radius: .95rem .95rem .35rem .35rem; }
+    .cover { min-height: clamp(11rem,45vw,15rem); }
+    .cover-art { top: 2.45rem; }
+    h1 { font-size: clamp(4.8rem,19vw,7rem); }
+    .imprint { padding: .62rem 0; }
+    .inscription { margin-top: .55rem; }
+    .liner { padding: .85rem 5% .35rem; }
+    .tray { padding: .3rem 5% .9rem; }
+    .platter { width: clamp(11.5rem,72%,14rem); }
+    .catalogue { margin-top: 1.1rem; }
+    .year-picker { width: 100%; max-width: 22rem; }
+    .year-link { flex: 1 1 2.1rem; min-width: 0; }
+    .year-panel { grid-template-columns: minmax(0,1fr); }
   }
 </style>

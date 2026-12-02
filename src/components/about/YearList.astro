@@ -1,0 +1,63 @@
+---
+import type { AboutEntry } from '../../utils/about-years';
+
+interface Props {
+  label: 'Notes' | 'Poems';
+  entries: AboutEntry[];
+}
+const { label, entries } = Astro.props;
+const show = 3;
+const first = entries[0];
+const excerpt = label === 'Poems' && first?.excerpt && first.excerpt !== first.title.trim()
+  ? first.excerpt.split(/\r?\n/).slice(0, 2).join('\n')
+  : undefined;
+const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Shanghai' });
+---
+{entries.length > 0 && <section class="about-year-list" aria-label={label}>
+  <h3><i class:list={['key', { verse: label === 'Poems' }]}></i>{label} <small>{entries.length}</small></h3>
+  <ul>{entries.slice(0, show).map((entry, i) => <li>
+    <a href={entry.url}><time datetime={entry.date.toISOString()}>{date.format(entry.date)}</time><span lang="zh-CN">{entry.title}</span></a>
+    {i === 0 && excerpt && <p lang="zh-CN">{excerpt}</p>}
+  </li>)}</ul>
+  {entries.length > show && <details>
+    <summary><span class="more">Show {entries.length - show} more</span><span class="less">Show fewer</span></summary>
+    <ul>{entries.slice(show).map(entry => <li>
+      <a href={entry.url}><time datetime={entry.date.toISOString()}>{date.format(entry.date)}</time><span lang="zh-CN">{entry.title}</span></a>
+    </li>)}</ul>
+  </details>}
+</section>}
+<style is:global>
+  .about-year-list { --date-width: 3.6rem; --column-gap: .6rem; min-width: 0; }
+  .about-year-list h3 { display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; font-weight: 650; }
+  .about-year-list h3 small { color: #655370; font-weight: 500; }
+  .about-year-list .key { width: .52rem; height: .52rem; border-radius: 50%; background: #494f9c; }
+  .about-year-list .key.verse { background: #994b78; }
+  .about-year-list ul { list-style: none; margin: .65rem 0 0; padding: 0; }
+  .about-year-list li { border-top: 1px solid #6d577a35; }
+  .about-year-list li a {
+    display: grid; grid-template-columns: var(--date-width) minmax(0, 1fr) auto;
+    gap: var(--column-gap); align-items: baseline; min-height: 44px; padding: .64rem .2rem .64rem 0;
+  }
+  .about-year-list time { color: #63546d; font-size: .79rem; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .about-year-list li span { font-size: .91rem; line-height: 1.6; overflow-wrap: anywhere; }
+  .about-year-list li p {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    margin: -.2rem .95rem .7rem calc(var(--date-width) + var(--column-gap)); color: #694e68;
+    font: .87rem/1.6 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+    white-space: pre-line; overflow-wrap: anywhere;
+  }
+  .about-year-list summary { display: flex; gap: .7rem; align-items: center; width: fit-content; min-height: 44px; color: #604770; font-size: .82rem; font-weight: 650; cursor: pointer; list-style: none; }
+  .about-year-list summary::-webkit-details-marker { display: none; }
+  .about-year-list summary::after, .about-year-list li a::after {
+    content: ''; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  }
+  .about-year-list li a::after { align-self: center; color: #776283; transform: rotate(-45deg); }
+  .about-year-list summary::after { transform: translateY(-2px) rotate(45deg); }
+  .about-year-list .less, .about-year-list details[open] .more { display: none; }
+  .about-year-list details[open] .less { display: inline; }
+  .about-year-list details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  .about-year-list :is(a, summary):focus-visible { outline: 2px solid #874aab; outline-offset: 2px; }
+  @media (hover: hover) {
+    .about-year-list li a:hover span, .about-year-list summary:hover { color: #83397b; text-decoration: underline; text-underline-offset: .2em; }
+  }
+</style>
