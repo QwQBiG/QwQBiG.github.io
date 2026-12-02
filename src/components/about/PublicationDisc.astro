@@ -60,10 +60,15 @@ const grooves = tracks.map(({ year, entries }, index) => {
     {grooves.map(({ year, radius, marks }) => (
       <g data-disc-year={year} class:list={['track', { 'is-selected': year === selectedYear }]}>
         <circle class="track-bed" cx={center} cy={center} r={radius} stroke-width={Math.min(trackWidth * .7, 13)} />
+        <circle class="track-edge" cx={center} cy={center} r={radius + Math.min(trackWidth * .35, 6.5)} />
         <circle class="track-line" cx={center} cy={center} r={radius} />
         {marks.poetry.length > 0 && <path class="marks poems" data-marks={marks.poetry.length} d={marks.poetry.join('')} />}
         {marks.cs.length > 0 && <path class="marks notes" data-marks={marks.cs.length} d={marks.cs.join('')} />}
-        <text class="matrix-year" x="250" y="331" text-anchor="middle">{year}</text>
+        <text class="matrix-year" x="250" y="336" text-anchor="middle">{year}</text>
+        <a href={`#year-${year}`} data-disc-choice={year} tabindex="-1" focusable="false">
+          <title>View works from {year}</title>
+          <circle class="track-hit" cx={center} cy={center} r={radius} stroke-width={trackWidth} />
+        </a>
       </g>
     ))}
     <text class="signature" x="250" y="184" text-anchor="middle">iqwqi</text>
@@ -115,30 +120,35 @@ const grooves = tracks.map(({ year, entries }, index) => {
     fill: #3c385a;
   }
   .months path { fill: none; stroke: #5b5579; stroke-width: 1.15; }
-  .track { --disc-active: 0; }
+  .track { --disc-active: 0; --disc-hover: 0; }
   .track.is-selected { --disc-active: 1; }
-  .track-bed, .track-line, .marks { fill: none; }
+  .track-bed, .track-edge, .track-line, .track-hit, .marks { fill: none; }
+  .track-hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
+  .track-edge { stroke: #664977; stroke-width: 1.2; opacity: calc(.6 * var(--disc-active)); }
   .track-line {
     stroke: #5d457e;
     opacity: calc(.24 + .42 * var(--disc-active));
     stroke-width: calc(.85 + .15 * var(--disc-active));
   }
-  .track-bed { stroke: #fbf6ff; opacity: calc(.65 * var(--disc-active)); }
+  .track-bed { stroke: #fffaff; opacity: calc(.78 * var(--disc-active) + .23 * var(--disc-hover)); }
   .marks {
-    stroke-width: calc(1.75 + .6 * var(--disc-active));
+    stroke-width: calc(1.75 + 1.15 * var(--disc-active));
     opacity: calc(.76 + .24 * var(--disc-active));
   }
   .poems { stroke: #833964; }
   .notes { stroke: #3b4896; }
   .matrix-year {
     opacity: var(--disc-active);
-    font-size: 12px; letter-spacing: 1.5px; fill: #35334f;
-    paint-order: stroke fill; stroke: #f8f4ffab; stroke-width: 1px;
+    font-size: 19px; letter-spacing: 1.8px; fill: #35334f;
+    paint-order: stroke fill; stroke: #f8f4ffba; stroke-width: 1.5px;
   }
-  @media (max-width: 640px) { .matrix-year { font-size: 15px; } }
+  @media (max-width: 700px) { .matrix-year { font-size: 26px; } }
+  @media (hover: hover) and (pointer: fine) {
+    .track:hover { --disc-hover: 1; }
+  }
   .signature { font: italic 23px Georgia, 'Times New Roman', serif; letter-spacing: -1.8px; fill: #46425f; }
   @media (prefers-reduced-motion: no-preference) {
     .diffraction { transition: transform 380ms cubic-bezier(.2,.7,.25,1); }
-    .track-bed, .track-line, .matrix-year, .marks { transition: opacity 210ms ease-out; }
+    .track-bed, .track-edge, .track-line, .marks { transition: opacity 210ms ease-out; }
   }
 </style>
