@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getAboutYears } from '../src/utils/about-years.ts';
+import { getAboutDiscs, getAboutYears } from '../src/utils/about-years.ts';
 import type { Post } from '../src/utils/content.ts';
 
 function entry(collection: Post['collection'], slug: string, at: string, data = {}): Post {
@@ -9,6 +9,26 @@ function entry(collection: Post['collection'], slug: string, at: string, data = 
     data: { title: slug, date: new Date(at), categories: [], ...data },
   } as Post;
 }
+
+test('only the newest disc can be partially filled, at every six-year boundary', () => {
+  const cases: [number, number[]][] = [
+    [0, []], [1, [1]], [6, [6]], [7, [1, 6]], [12, [6, 6]], [13, [1, 6, 6]],
+  ];
+  for (const [count, lengths] of cases) {
+    const years = Object.freeze(Array.from({ length: count }, (_, i) => ({ year: 2040 - i })));
+    const discs = getAboutDiscs(years);
+    assert.deepEqual(discs.map(disc => disc.length), lengths);
+    assert.deepEqual(discs.flat(), years);
+  }
+});
+
+test('quiet years take no space and later publications leave full discs intact', () => {
+  const firstDisc = [2026, 2024, 2022, 2021, 2018, 2010].map(year => ({ year }));
+  const nextDisc = [2040, 2037, 2035, 2034, 2032, 2028].map(year => ({ year }));
+  const latest = { year: 2044 };
+  assert.deepEqual(getAboutDiscs([nextDisc[5], ...firstDisc]), [[nextDisc[5]], firstDisc]);
+  assert.deepEqual(getAboutDiscs([latest, ...nextDisc, ...firstDisc]), [[latest], nextDisc, firstDisc]);
+});
 
 test('marks use Shanghai calendar dates, including leap day and New Year', () => {
   const years = getAboutYears([
