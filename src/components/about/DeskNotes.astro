@@ -1,0 +1,267 @@
+---
+import androidToday from '../../assets/about/android-today.webp';
+import type { AboutDesk } from '../../data/about-desk';
+import { getPostUrl } from '../../utils/content';
+import { formatDisplayDate } from '../../utils/date';
+
+type Props = AboutDesk;
+const { poem, circuit, app, works } = Astro.props;
+const excerptLines = poem?.data.excerpt?.trim().split(/\r?\n/).map(line => line.trim()) ?? [];
+const verse = poem?.body.split(/^---\s*$/m, 1)[0].trim() ?? '';
+const lines = verse.split(/\r?\n/).map(line => line.trim());
+// A line repeated later in a poem is still part of the poem.
+const openingLength = excerptLines.every((line, i) => line === lines[i]) ? excerptLines.length : 0;
+const unfoldedVerse = lines.slice(openingLength).join('\n').trim();
+---
+
+{works.length > 0 && (
+  <section id="desk" class="desk-notes" aria-labelledby="desk-heading">
+    <header class="desk-bar">
+      <h2 id="desk-heading">On my desk</h2>
+      <nav aria-label="Desk objects">
+        {works.map(work => <a href={`#${work.id}`}>{work.label}</a>)}
+      </nav>
+    </header>
+
+    <div class="desk-leaves">
+      {poem && (
+        <article id="poetry" class="leaf poetry" aria-labelledby="poetry-title" tabindex="-1">
+          <div class="leaf-copy">
+            <p class="medium"><span lang="zh-CN">随吐集</span> <span aria-hidden="true">/</span> <time datetime={poem.data.date.toISOString()}>{formatDisplayDate(poem.data.date)}</time></p>
+            <h3 id="poetry-title" lang="zh-CN">{poem.data.title}</h3>
+            <blockquote lang="zh-CN" cite={getPostUrl(poem)}>{poem.data.excerpt}</blockquote>
+            <a class="read-link" href={getPostUrl(poem)}>Read the poem <span aria-hidden="true">↗</span></a>
+          </div>
+          {unfoldedVerse && <details class="manuscript">
+            <summary>
+              <span class="boat-print" aria-hidden="true">
+                <span class="reflection"></span>
+                <span class="boat"><i></i><i></i><i></i><i></i></span>
+              </span>
+              <span class="fold-label unfold">Unfold the boat</span>
+              <span class="fold-label refold">Refold the boat</span>
+            </summary>
+            <p class="unfolded-verse" lang="zh-CN">{unfoldedVerse}</p>
+          </details>}
+        </article>
+      )}
+
+      {circuit && (
+        <article id="circuit" class="leaf circuit" aria-labelledby="circuit-title" tabindex="-1">
+          <div class="leaf-copy">
+            <p class="medium">ESP32-WROOM-32 <span aria-hidden="true">/</span> GPIO 2</p>
+            <h3 id="circuit-title" lang="zh-CN">给 ESP32 点灯</h3>
+            <p class="leaf-detail">One second on, one second off. My first hardware notebook starts with an LED.</p>
+            <a class="read-link" href={getPostUrl(circuit)}>Open the notebook <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="bench" data-blink data-level="low">
+            <div class="bench-top"><samp>loop()</samp><span class="pin"><i></i><output aria-live="off">LOW</output></span></div>
+            <samp class="sketch"><span class="high-line">digitalWrite(LED_PIN, HIGH);</span><br/>delay(1000);<br/><span class="low-line">digitalWrite(LED_PIN, LOW);</span><br/>delay(1000);</samp>
+            <button type="button" class="run-loop" hidden>Run loop</button>
+          </div>
+        </article>
+      )}
+
+      {app && (
+        <article id="app" class="leaf app" aria-labelledby="app-title" tabindex="-1">
+          <div class="leaf-copy">
+            <p class="medium">Android <span aria-hidden="true">/</span> Kotlin</p>
+            <h3 id="app-title" lang="zh-CN">弦歌册</h3>
+            <p class="leaf-detail">I built this Android planner to keep class timetables, to-dos, and lecture recordings together. Everything stays on the device by default.</p>
+            <a class="read-link" href={getPostUrl(app)}>Explore the app <span aria-hidden="true">↗</span></a>
+          </div>
+          <a class="app-preview" href={androidToday.src}>
+            <span class="phone-screen"><img src={androidToday.src} width={androidToday.width} height={androidToday.height} loading="lazy" decoding="async" alt="The Today screen in 弦歌册, showing a timetable and upcoming tasks." /></span>
+            <span>View full screenshot <span aria-hidden="true">↗</span></span>
+          </a>
+        </article>
+      )}
+    </div>
+  </section>
+)}
+
+<style>
+  .desk-notes {
+    --desk-ink: #f4e5d7;
+    --desk-muted: #b6b4bd;
+    --desk-gold: #ffd09b;
+    --desk-rule: #53535e;
+    width: min(88%, 75rem);
+    margin-inline: auto;
+    padding-block: clamp(3rem, 7vw, 6rem);
+    color: var(--desk-ink);
+    scroll-margin-top: 5rem;
+    font: 400 1rem/1.5 system-ui, sans-serif;
+  }
+  .desk-bar { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  .desk-bar h2 { margin: 0; color: var(--desk-ink); font: normal 500 clamp(2.2rem, 4.4vw, 4.1rem)/1.12 Georgia, 'Times New Roman', serif; letter-spacing: -.055em; }
+  .desk-bar nav { display: flex; gap: clamp(.4rem, 1.8vw, 1.4rem); }
+  .desk-bar nav a, .read-link, .run-loop { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-size: .87rem; font-weight: 550; }
+  .desk-bar nav a { padding-inline: .28rem; position: relative; color: var(--desk-muted); text-decoration: none; }
+  .desk-bar nav a::after { position: absolute; content: ''; bottom: .15rem; left: .28rem; right: .28rem; height: 2px; background: var(--desk-gold); opacity: 0; }
+  .desk-leaves { border-block: 1px solid var(--desk-rule); }
+  .leaf {
+    --leaf-shadow: #252934;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.6rem, 5vw, 6rem);
+    min-height: 21rem;
+    padding: clamp(1.5rem, 4vw, 3.75rem);
+    scroll-margin-top: 10rem;
+    background: radial-gradient(ellipse at 76% 75%, var(--leaf-shadow), transparent 67%), #171c27;
+  }
+  .leaf + .leaf { border-top: 1px solid var(--desk-rule); }
+  .leaf-copy { position: relative; z-index: 1; }
+  .medium { margin: 0 0 .75rem; color: var(--desk-gold); font: 500 .72rem/1.7 ui-monospace, monospace; letter-spacing: .07em; }
+  .medium span[aria-hidden] { color: #b49a85; padding-inline: .25rem; }
+  .leaf h3 { margin: 0; color: var(--desk-ink); font: 550 clamp(1.65rem, 3.2vw, 2.9rem)/1.25 'Songti SC', 'Noto Serif CJK SC', 'STSong', serif; }
+  .leaf-detail, .leaf blockquote { margin: 1.15rem 0 0; max-width: 31rem; color: #d7d5da; }
+  .leaf-detail { font-size: .97rem; line-height: 1.65; }
+  .leaf blockquote { white-space: pre-line; font: 400 clamp(1.08rem, 1.85vw, 1.45rem)/1.9 'Songti SC', 'Noto Serif CJK SC', 'STSong', serif; }
+  .read-link { gap: .6rem; margin-top: 1.15rem; color: var(--desk-gold); text-decoration: underline; text-decoration-color: #8c795f; text-underline-offset: .35em; }
+  .desk-notes :is(a, button):focus-visible { outline: 2px solid var(--desk-gold); outline-offset: 3px; }
+  .leaf:focus-visible { outline: 1px solid var(--desk-gold); outline-offset: 3px; }
+  .poetry { --leaf-shadow: #29464d; }
+  .boat-print { position: relative; display: grid; place-items: center; min-height: 12rem; overflow: hidden; }
+  .boat { position: relative; width: min(83%, 18rem); aspect-ratio: 2.15; transform: rotate(-7deg); filter: drop-shadow(0 .7rem .6rem #09292d88); }
+  .boat i { position: absolute; inset: 0; background: linear-gradient(110deg, #fff3ca, #cba186); }
+  .boat i:nth-child(1) { clip-path: polygon(20% 59%, 49% 0, 72% 56%, 44% 91%); }
+  .boat i:nth-child(2) { background: linear-gradient(125deg, #f0ddad, #89796a); clip-path: polygon(49% 0, 43% 60%, 75% 55%); }
+  .boat i:nth-child(3) { background: linear-gradient(165deg, #ffd8ac, #b68264); clip-path: polygon(0 43%, 48% 60%, 85% 87%, 26% 99%); }
+  .boat i:nth-child(4) { background: linear-gradient(145deg, #f7eecc 35%, #c79b7e 90%); clip-path: polygon(26% 99%, 48% 60%, 100% 26%, 85% 87%); }
+  .reflection, .reflection::before, .reflection::after { position: absolute; border: 1px solid #94b3ac66; border-radius: 50%; }
+  .reflection { width: 86%; height: 20%; bottom: 11%; transform: rotate(-4deg); }
+  .reflection::before, .reflection::after { content: ''; inset: 15% 12%; }
+  .reflection::after { inset: -36% -9%; border-color: #75999138; }
+  .manuscript { min-width: 0; align-self: center; }
+  .manuscript summary { display: block; cursor: pointer; list-style: none; text-align: center; }
+  .manuscript summary::-webkit-details-marker { display: none; }
+  .manuscript summary:focus-visible { outline: 2px solid var(--desk-gold); outline-offset: 3px; }
+  .fold-label { display: inline-flex; min-height: 44px; align-items: center; gap: .65rem; font-size: .82rem; color: var(--desk-gold); }
+  .fold-label::before { content: '+'; font: 1rem/1 ui-monospace, monospace; }
+  .refold::before { content: '−'; }
+  .refold, .manuscript[open] :is(.boat-print, .unfold) { display: none; }
+  .manuscript[open] { background: linear-gradient(91deg, transparent 46%, #beaa8b33 49.5%, #fff9e840 51%, transparent 56%), #e9dab6; color: #41392f; box-shadow: .3rem .4rem 0 #887c64, 0 .8rem 1.8rem #0d1c28aa; padding: .5rem 1.35rem 1.4rem; }
+  .manuscript[open] summary { text-align: right; border-bottom: 1px solid #897a6555; }
+  .manuscript[open] summary:focus-visible { outline-color: #695443; }
+  .manuscript[open] .refold { display: inline-flex; color: #594736; }
+  .unfolded-verse { margin: .9rem 0 0; color: #41392f; white-space: pre-line; font: 400 clamp(.94rem, 1.4vw, 1.06rem)/1.85 'Songti SC', 'Noto Serif CJK SC', serif; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .boat { transition: transform .24s ease-out; }
+    summary:hover .boat { transform: translateY(-.3rem) rotate(-3deg); }
+  }
+  .circuit { --leaf-shadow: #184448; }
+  .bench { justify-self: center; width: min(100%, 25rem); background: linear-gradient(110deg, #173336, #1f3a38); border: 1px solid #668177; border-radius: .4rem; padding: 1.1rem 1.35rem .9rem; box-shadow: 0 .3rem 0 #111f25; }
+  .bench-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: .5rem; border-bottom: 1px solid #627c6b; }
+  .bench samp, .pin, .run-loop { font-family: ui-monospace, monospace; }
+  .bench-top samp { font-size: .82rem; color: #d2e8cc; }
+  .pin { display: flex; gap: .55rem; align-items: center; font-size: .65rem; color: #eaf4e4; }
+  .pin i { width: .63rem; height: .63rem; border: 1px solid #b4d5b8; border-radius: 50%; background: #3e584f; }
+  .bench[data-level=high] .pin i { background: #ffe6a0; box-shadow: 0 0 .9rem #ffd17a9c; }
+  .sketch { display: block; padding-block: .85rem .25rem; font-size: clamp(.65rem, 1.8vw, .9rem); line-height: 1.65; color: #b4c6bb; }
+  .bench[data-level=high] .high-line, .bench[data-level=low] .low-line { color: #ffe2b2; }
+  .run-loop { border: 1px solid #647b6b; padding: .2rem .9rem; margin-top: .6rem; min-height: 40px; background: #182c2d; border-radius: .25rem; color: #f3ebcd; cursor: pointer; }
+  .run-loop[hidden] { display: none; }
+  .app { --leaf-shadow: #453744; }
+  .app-preview { justify-self: center; width: min(100%, 17.5rem); display: grid; gap: .75rem; justify-items: center; color: var(--desk-gold); font-size: .82rem; text-decoration: none; }
+  .phone-screen { display: block; width: 100%; aspect-ratio: 1.17; overflow: hidden; position: relative; border: 5px solid #21232d; border-bottom: 0; border-radius: 1.5rem 1.5rem .15rem .15rem; box-shadow: 0 -1px 0 1px #978998, 0 .5rem 2rem #11132077; }
+  .phone-screen::after { position: absolute; content: ''; inset: auto 0 0; height: 6%; background: linear-gradient(transparent, #151a2333); }
+  .phone-screen img { display: block; width: 100%; height: auto; }
+  @media (hover: hover) {
+    .app-preview:hover > span:last-child, summary:hover .fold-label { text-decoration: underline; text-underline-offset: .25em; }
+  }
+  @supports selector(:has(:target)) {
+    .leaf { display: none; }
+    .leaf + .leaf { border-top: 0; }
+    .desk-notes:not(:has(.leaf:target)) .leaf:first-child, .desk-notes .leaf:target { display: grid; }
+    .desk-notes:not(:has(.leaf:target)) nav a:first-child,
+    .desk-notes:has(#poetry:target) a[href="#poetry"],
+    .desk-notes:has(#circuit:target) a[href="#circuit"],
+    .desk-notes:has(#app:target) a[href="#app"] { color: var(--desk-ink); }
+    .desk-notes:not(:has(.leaf:target)) nav a:first-child::after,
+    .desk-notes:has(#poetry:target) a[href="#poetry"]::after,
+    .desk-notes:has(#circuit:target) a[href="#circuit"]::after,
+    .desk-notes:has(#app:target) a[href="#app"]::after { opacity: 1; }
+  }
+  @media (hover: hover) {
+    .desk-bar nav a:hover, .read-link:hover { color: #fff; }
+    .run-loop:hover { background: #30483d; }
+  }
+  @media (max-width: 640px) {
+    .desk-notes { width: min(90%, 34rem); }
+    .desk-bar { align-items: start; flex-direction: column; gap: .25rem; margin-bottom: .7rem; }
+    .desk-bar nav { gap: 1.15rem; }
+    .leaf { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; padding: 1.4rem; scroll-margin-top: 10.5rem; }
+    .boat-print { min-height: 7rem; }
+    .boat { width: min(58%, 12rem); }
+    .reflection { width: 70%; }
+    .read-link { margin-top: .6rem; }
+    .sketch { font-size: clamp(.7rem, 2.7vw, .86rem); }
+    .manuscript[open] { padding-inline: 1rem; }
+  }
+</style>
+
+<script>
+  const desk = document.querySelector<HTMLElement>('.desk-notes');
+  if (desk) {
+    const links = [...desk.querySelectorAll<HTMLAnchorElement>('nav a')];
+    const blink = desk.querySelector<HTMLElement>('[data-blink]');
+    const button = blink?.querySelector('button');
+    const output = blink?.querySelector('output');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let interval: number | undefined;
+
+    function stopLoop() {
+      window.clearInterval(interval);
+      interval = undefined;
+      if (button) button.textContent = reduced.matches ? 'Step LED' : 'Run loop';
+    }
+
+    function toggleLevel() {
+      if (!blink || !output) return;
+      const high = blink.dataset.level === 'low';
+      blink.dataset.level = high ? 'high' : 'low';
+      output.textContent = high ? 'HIGH' : 'LOW';
+    }
+
+    function syncSelection(hash: string) {
+      const selected = links.find(link => link.hash === hash) ?? links[0];
+      for (const link of links) {
+        if (link === selected) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+      if (selected?.hash !== '#circuit') stopLoop();
+    }
+
+    if (blink && button) {
+      button.hidden = false;
+      stopLoop();
+      button.addEventListener('click', () => {
+        if (interval !== undefined) {
+          stopLoop();
+          return;
+        }
+        toggleLevel();
+        if (reduced.matches) return;
+        interval = window.setInterval(toggleLevel, 1000);
+        button.textContent = 'Pause loop';
+      });
+      reduced.addEventListener('change', stopLoop);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopLoop();
+      });
+      window.addEventListener('pagehide', stopLoop);
+      const visibility = new IntersectionObserver(entries => {
+        if (!entries[0].isIntersecting) stopLoop();
+      });
+      visibility.observe(blink);
+    }
+    syncSelection(location.hash);
+    // Multiple queued fragment changes can share the same final location.hash.
+    window.addEventListener('hashchange', event => syncSelection(new URL(event.newURL).hash));
+    window.addEventListener('pageshow', () => syncSelection(location.hash));
+  }
+</script>

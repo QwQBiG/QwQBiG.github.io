@@ -1,181 +1,206 @@
 ---
-import { getEntry } from 'astro:content';
-import Layout from '../layouts/Layout.astro';
+import { getImage } from 'astro:assets';
+import nightDesk from '../assets/about/night-desk.webp';
+import DeskNotes from '../components/about/DeskNotes.astro';
 import FloatingNavCard from '../components/layout/FloatingNavCard.astro';
-import Footer from '../components/layout/Footer.astro';
-import { getPostUrl, isVisible } from '../utils/content';
-import { getYear } from '../utils/date';
+import { loadDesk } from '../data/about-desk';
+import Layout from '../layouts/Layout.astro';
 
-const [app, notebook, poem] = await Promise.all([
-  getEntry('cs', 'posts/xiangece'),
-  getEntry('cs', 'posts/embeddedseries/q26han01'),
-  getEntry('poetry', 'posts/folder-02/st021_儿时的纸船'),
+const desk = await loadDesk();
+
+// The right-hand crop keeps all three objects in view on a phone.
+// Each pair of source sets has the same framing so the object labels stay anchored.
+async function sceneSource(widths: number[], format: 'avif' | 'webp', cropped = false) {
+  const images = await Promise.all(widths.map(width => getImage({
+    src: nightDesk, width, format, quality: format === 'avif' ? 55 : 78,
+    ...(cropped && { height: Math.round(width * .7), fit: 'cover' as const, position: 'right' as const }),
+  })));
+  return {
+    src: images[0].src,
+    srcset: images.map((image, i) => `${image.src} ${widths[i]}w`).join(', '),
+  };
+}
+const [mobileAvif, mobileWebp, wideAvif, wideWebp] = await Promise.all([
+  sceneSource([480, 800, 1100], 'avif', true), sceneSource([480, 800, 1100], 'webp', true),
+  sceneSource([1100, 1500, 1859], 'avif'), sceneSource([1100, 1500, 1859], 'webp'),
 ]);
-const selections = [
-  { entry: app, kind: 'Android app', title: '弦歌册', detail: 'A campus planner for timetables, to-dos, and lecture recordings.' },
-  { entry: notebook, kind: 'Hardware notebook', title: '给 ESP32 点灯', detail: 'Blinking an LED with C++ and PlatformIO.' },
-].flatMap(({ entry, ...item }) => entry && isVisible(entry) ? [{ ...item, url: getPostUrl(entry) }] : []);
-const featuredPoem = poem && isVisible(poem) ? poem : undefined;
-const galleryPhoto = '/generated/gallery/2025-08';
 ---
 
-<Layout title="About iqwqi · QwQBiG's World" description="Meet iqwqi through a campus app, an ESP32 notebook, and a poem from 随吐集." image={galleryPhoto + '-preview-1200.webp'} gradientBg={false}>
-  <link slot="head" rel="preload" href="/fonts/cormorant-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
+<Layout title="After hours with iqwqi · QwQBiG's World" description="Step inside iqwqi’s illustrated workspace to read a poem, run an ESP32 sketch, and explore a campus app." image={wideWebp.src} gradientBg={false}>
   <FloatingNavCard />
-  <main class="profile">
-    <header class="spread">
-      <div class="intro">
-        <p class="eyebrow">About me</p>
-        <h1>iqwqi<span aria-hidden="true">.</span></h1>
-        <p lang="zh-CN" class="bio">这个博客收着我的<a href="/cs/">计算机学习笔记</a>和自己做的小项目。写代码之外，我也写诗，陆陆续续攒成了一本<a href="/poetry/">《随吐集》</a>。</p>
-        <a class="byline" href="https://github.com/QwQBiG"><span>QwQBiG on GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+  <main class="night-desk">
+    <header id="top" class="opening" tabindex="-1">
+      <div class="scene">
+        <picture>
+          <source media="(max-width: 820px)" type="image/avif" srcset={mobileAvif.srcset} sizes="100vw" width="800" height="560" />
+          <source media="(max-width: 820px)" type="image/webp" srcset={mobileWebp.srcset} sizes="100vw" width="800" height="560" />
+          <source type="image/avif" srcset={wideAvif.srcset} sizes="(min-width: 1920px) 1920px, 100vw" />
+          <img src={wideWebp.src} srcset={wideWebp.srcset} sizes="(min-width: 1920px) 1920px, 100vw"
+            width="1859" height="846" fetchpriority="high"
+            alt="The lavender-haired character from the homepage writes by lamplight. A paper boat, a lit circuit board, and a phone sit on the desk." />
+        </picture>
+        <div class="window-rain" aria-hidden="true"><i></i><i></i><i></i></div>
+        {desk.works.length > 0 && <nav class="objects" aria-label="Explore the illustration">
+          {desk.works.map(({ id, object }) => <a class={`object object-${id}`} href={`#${id}`}>
+            <span class="pin-label" lang={id === 'app' ? 'zh-CN' : undefined}>{object}</span>
+          </a>)}
+        </nav>}
       </div>
-
-      <a class="print" href="/gallery/">
-        <img
-          src={galleryPhoto + '-720.webp'}
-          srcset={`${galleryPhoto}-preview-480.webp 480w, ${galleryPhoto}-720.webp 720w, ${galleryPhoto}-preview-1200.webp 1200w`}
-          sizes="(max-width: 700px) min(81vw, 28rem), (max-width: 1200px) 42vw, 31rem"
-          width="720" height="450" fetchpriority="high"
-          alt="Two Minecraft players on a garden path outside a wooden house."
-        />
-        <span class="caption"><i>Minecraft</i><span>Open gallery <span class="arrow" aria-hidden="true">→</span></span></span>
-      </a>
+      <div class="intro">
+        <p class="byline"><span aria-hidden="true"></span> About iqwqi</p>
+        <h1>After <em>hours<span>.</span></em><span class="sr-only"> with iqwqi</span></h1>
+        <p class="bio" lang="zh-CN">这个博客收着我的<a href="/cs/">计算机学习笔记</a>和自己做的小项目。写代码之外，我也写诗，陆陆续续攒成了一本<a href="/poetry/">《随吐集》</a>。</p>
+        {desk.works.length > 0 && <a href="#desk" class="desk-link">Explore the desk <span aria-hidden="true">↓</span></a>}
+      </div>
     </header>
-
-    <div class="workbench">
-      {selections.length > 0 && <section class="work" aria-labelledby="work-heading">
-        <h2 id="work-heading">Selected work</h2>
-        <ul>
-          {selections.map(item => <li><a href={item.url} class="work-link">
-            <span class="work-text">
-              <small>{item.kind}</small>
-              <strong lang="zh-CN">{item.title}</strong>
-              <span>{item.detail}</span>
-            </span>
-            <span class="arrow" aria-hidden="true">→</span>
-          </a></li>)}
-        </ul>
-      </section>}
-
-      {featuredPoem && <section class="poem" aria-labelledby="poem-heading">
-        <h2 id="poem-heading">From <i lang="zh-CN">《随吐集》</i></h2>
-        <span class="paper-boat" aria-hidden="true"><i></i></span>
-        <blockquote lang="zh-CN" cite={getPostUrl(featuredPoem)}>{featuredPoem.data.excerpt}</blockquote>
-        <a href={getPostUrl(featuredPoem)} class="poem-link">
-          <span><cite lang="zh-CN">{featuredPoem.data.title}</cite><small>{getYear(featuredPoem.data.date)}</small></span>
-          <span class="read-poem">Read poem <span class="arrow" aria-hidden="true">→</span></span>
-        </a>
-      </section>}
-    </div>
+    <DeskNotes {...desk} />
   </main>
-  <Footer />
+  <footer class="desk-footer">
+    <div>
+      <span class="signature">iqwqi</span>
+      <nav aria-label="More from iqwqi">
+        <a href="/gallery/">Gallery</a>
+        <a href="https://github.com/QwQBiG">GitHub</a>
+        <a href="https://space.bilibili.com/3546921071282890">Bilibili</a>
+        <a href="https://leetcode.cn/u/iqwqi/">LeetCode</a>
+      </nav>
+      <a class="back" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
 </Layout>
 
 <style>
-  @font-face {
-    font-family: 'Profile serif';
-    src: url('/fonts/cormorant-garamond-italic-latin.woff2') format('woff2');
-    font-style: italic;
-    font-weight: 400 500;
-    font-display: optional;
-  }
-
-  .profile {
-    --ink: #203c36;
-    --accent: #9e4e45;
-    --rule: #cdc9bc;
-    --serif: 'Profile serif', Georgia, serif;
-    background: radial-gradient(ellipse at 86% 18%, #f1e3db 0, transparent 41%), #f8f5ed;
-    color: var(--ink);
-    padding: clamp(7rem, 12vw, 10rem) max(6vw, (100% - 68rem) / 2) clamp(3rem, 7vw, 6rem);
+  .night-desk, .desk-footer {
+    background-color: #101922;
+    color: #fbefe2;
     font-family: system-ui, -apple-system, sans-serif;
-    -webkit-user-select: text;
-    user-select: text;
   }
-  .spread, .workbench { display: grid; align-items: center; gap: clamp(2.75rem, 7vw, 6rem); }
-  .spread { grid-template-columns: 1fr 1.05fr; padding-bottom: clamp(3.5rem, 7vw, 6rem); }
-  .intro, .work, .poem { min-width: 0; }
-  .eyebrow, .work-text small, .poem h2 {
-    font-size: .73rem; font-weight: 650; letter-spacing: .11em; text-transform: uppercase;
+  .night-desk { -webkit-user-select: text; user-select: text; }
+  .opening { position: relative; max-width: 120rem; margin-inline: auto; background: #0b1b22; isolation: isolate; }
+  .opening:focus { outline: none; }
+  .scene { position: relative; }
+  .scene img { display: block; width: 100%; height: auto; aspect-ratio: 1859 / 846; }
+  .scene::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, #08171dd6, #09191e8a 26%, transparent 57%),
+      linear-gradient(0deg, #101922, transparent 13%);
   }
-  .eyebrow { display: flex; align-items: center; gap: .75rem; color: var(--accent); }
-  .eyebrow::before { content: ''; width: 2rem; border-top: 1px solid; }
-  h1 {
-    font: italic 500 clamp(6.8rem, 12.5vw, 11.5rem)/.91 var(--serif);
-    letter-spacing: -.063em; margin: .02em 0 .19em -.045em;
+  .window-rain { position: absolute; inset: 0; pointer-events: none; }
+  .window-rain i { position: absolute; opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .window-rain i {
+      width: 1px; height: 1.35rem; top: 16%; left: 48%; transform: rotate(8deg);
+      background: linear-gradient(transparent, #d6f0efb0);
+      animation: rain-trail 1.4s .3s ease-in both;
+    }
+    .window-rain i:nth-child(2) { left: 54%; top: 7%; animation-delay: 1.4s; }
+    .window-rain i:nth-child(3) { left: 43%; top: 23%; animation-delay: 2.4s; }
+    @keyframes rain-trail {
+      0% { opacity: 0; }
+      24% { opacity: .8; }
+      100% { opacity: 0; transform: translate(-3px, 2rem) rotate(8deg); }
+    }
   }
-  h1 span { color: var(--accent); }
-  .bio { max-width: 26em; color: #3c4841; font-size: clamp(1.02rem, 1.55vw, 1.2rem); line-height: 1.95; }
-  .bio a { text-decoration: underline; text-decoration-color: #979c8d; text-underline-offset: .22em; }
-  .byline, .caption, .poem-link, .work-link { display: flex; align-items: center; }
-  .byline { width: fit-content; gap: .55rem; min-height: 44px; margin-top: 1rem; font-size: .85rem; font-weight: 600; }
-  .arrow { display: inline-block; font: 400 1.22em/1 system-ui, sans-serif; }
-  .print {
-    position: relative; display: block; width: 100%; max-width: 33rem; justify-self: center;
-    margin: 1rem 0; padding: clamp(.55rem, 1vw, .8rem);
-    color: var(--ink); background: #fffcf4;
-    box-shadow: 0 1px 2px #49372926, 0 12px 27px -12px #49372950;
-    transform: rotate(2deg);
+  .intro {
+    position: absolute; z-index: 1; left: 6%; top: 53%; transform: translateY(-50%);
+    width: 32%; max-width: 31rem;
   }
-  .print::before {
-    content: ''; position: absolute; z-index: 1; left: 39%; top: -.65rem;
-    width: 23%; height: 1.65rem; transform: rotate(-5deg);
-    background: repeating-linear-gradient(96deg, #c8ab8055 0 1px, transparent 1px 3px), #e1cda6db;
-    clip-path: polygon(1% 0, 99% 3%, 98% 24%, 100% 40%, 98% 60%, 100% 83%, 98% 98%, 0 100%, 2% 70%, 0 47%, 2% 23%);
+  .byline {
+    display: flex; align-items: center; gap: .8rem; color: #ffddbd;
+    font: 600 .76rem/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .1em;
   }
-  .print img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
-  .caption { justify-content: space-between; gap: .7rem; padding: .7rem .45rem .15rem; }
-  .caption i { font: italic 500 1.55rem/1.2 var(--serif); }
-  .caption > span { font-size: .78rem; }
-  .workbench { grid-template-columns: 1.05fr 1fr; align-items: start; border-top: 1px solid var(--rule); padding-top: clamp(2rem, 4vw, 3.5rem); }
-  .work h2 { font: italic 500 clamp(2.5rem, 5vw, 4rem)/1.05 var(--serif); letter-spacing: -.04em; }
-  .work ul { list-style: none; margin: .85rem 0 0; padding: 0; }
-  .work li + li { border-top: 1px solid var(--rule); }
-  .work-link { justify-content: space-between; gap: 1rem; padding: 1rem 0; }
-  .work-text { display: grid; gap: .15rem; }
-  .work-text small { color: var(--accent); font-size: .65rem; }
-  .work-text strong { font-size: 1.24rem; font-weight: 600; }
-  .work-text > span { color: #526158; font-size: .88rem; line-height: 1.65; }
-  .poem {
-    position: relative; padding: clamp(1.45rem, 3.4vw, 2.7rem); color: #fcf7e9;
-    background: linear-gradient(125deg, #233f39, #35594b);
-    box-shadow: .4rem .45rem 0 #c9cfc0;
+  .byline span { width: 1.9rem; height: 1px; background: #f6ac77; }
+  .intro h1 {
+    margin: .2em 0 .21em -.03em; font: 400 clamp(4rem, 7.7vw, 9.2rem)/.84 Georgia, 'Times New Roman', serif;
+    letter-spacing: -.076em; color: #fff6e9;
   }
-  .poem h2 { color: #e0e5d6; }
-  .poem h2 i { font-style: normal; letter-spacing: .02em; }
-  .poem blockquote { position: relative; white-space: pre-line; margin: 2.4rem 0 1.9rem; font: 500 clamp(1.08rem, 2vw, 1.64rem)/1.8 'Songti SC', 'Noto Serif CJK SC', SimSun, serif; }
-  .poem-link { justify-content: space-between; min-height: 44px; border-top: 1px solid #ffffff45; padding-top: .8rem; }
-  .poem-link cite { font-style: normal; }
-  .read-poem { font-size: .78rem; }
-  .poem-link small { margin-left: .8rem; font-size: .73rem; color: #cedace; }
-  .paper-boat {
-    position: absolute; right: 8%; top: 11%; width: clamp(2.6rem, 5vw, 4.4rem); aspect-ratio: 2;
-    background: #cbd1b9; transform: rotate(8deg);
-    clip-path: polygon(0 40%, 35% 49%, 49% 0, 68% 45%, 100% 25%, 74% 90%, 23% 100%);
+  .intro h1 em { margin-left: .33em; display: block; font-weight: 400; color: #f2c39f; }
+  .intro h1 em span { color: #ffab73; }
+  .bio { max-width: 23em; font-size: clamp(.94rem, 1.15vw, 1.17rem); line-height: 1.85; color: #f2e9dc; }
+  .bio a { text-decoration: underline; text-underline-offset: .25em; text-decoration-color: #c4afa0; }
+  .desk-link, .desk-footer a { display: inline-flex; min-height: 44px; align-items: center; }
+  .desk-link {
+    gap: 1rem; margin-top: clamp(.3rem, 1.4vw, 1.4rem); color: #ffdaaf;
+    font-size: .9rem; font-weight: 550;
   }
-  .paper-boat::before, .paper-boat i { position: absolute; inset: 0; }
-  .paper-boat::before { content: ''; background: #f2eedb; clip-path: polygon(0 40%, 55% 62%, 100% 25%, 74% 90%, 23% 100%); }
-  .paper-boat i { background: #9ba994; clip-path: polygon(0 40%, 55% 62%, 23% 100%); }
-  .profile a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  .desk-link span { font-size: 1.25em; }
+  .objects { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+  .object {
+    --line: clamp(.55rem, 1.2vw, 1.3rem);
+    position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -100%);
+    display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+    padding-bottom: var(--line); color: #ffead2; pointer-events: auto; scroll-margin-top: 5.5rem;
+  }
+  .object::before, .object::after { content: ''; position: absolute; left: 50%; pointer-events: none; }
+  .object::before { width: 1px; height: var(--line); bottom: 0; background: #ffe4bfc9; }
+  /* Let a tap on the object below its label activate the same link. */
+  .object::after {
+    bottom: 0; transform: translate(-50%, 50%); width: 115%; height: clamp(2rem, 4vw, 4.5rem);
+    pointer-events: auto;
+    background: radial-gradient(circle, #b76d43 0 2px, #fff2d7 2.5px 3.5px, #342c24a0 4px 6px, transparent 7px);
+  }
+  .pin-label {
+    padding: .28rem .62rem; border: 1px solid #f8dbc087; border-radius: 3px;
+    background: #142028ed; box-shadow: 0 2px 7px #0006;
+    font: 600 clamp(.69rem, .9vw, .84rem)/1.3 system-ui, sans-serif; white-space: nowrap;
+  }
+  .object-poetry { --x: 45%; --y: 75%; }
+  .object-circuit { --x: 56.2%; --y: 85%; }
+  .object-app { --x: 69.3%; --y: 91%; }
+  .desk-footer { border-top: 1px solid #8c909145; }
+  .desk-footer > div {
+    width: min(88%, 75rem); margin: auto; display: flex; align-items: center;
+    gap: 2rem; padding: 1.4rem 0 2rem;
+  }
+  .signature { color: #ffd8b4; font: italic 2.2rem/1 Georgia, serif; letter-spacing: -.08em; }
+  .desk-footer nav { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
+  .desk-footer a { gap: .6rem; color: #d3d6d5; font-size: .84rem; }
+  .back { margin-left: auto; }
+  .night-desk a:focus-visible, .desk-footer a:focus-visible { outline: 2px solid #ffdaab; outline-offset: 3px; }
+  .object:focus-visible { outline: none; }
+  .object:focus-visible .pin-label { outline: 2px solid #fff0d6; outline-offset: 3px; }
+  :global(body:has(.night-desk) #floatingNavCard > .glass-card) {
+    background-color: #152833df; border-color: #edd5ba73;
+  }
+  :global(body:has(.night-desk) #floatingNavCard .glass-card > .absolute:not(.glare)) { opacity: .23; }
+  :global(body:has(.night-desk) #floatingNavCard .nav-link-item) {
+    color: #f4e3cf; --plain-action-hover: #ffd19a;
+  }
   @media (hover: hover) {
-    .bio a:hover, .byline:hover, .work-link:hover { color: var(--accent); }
-    .print:hover .caption > span, .poem-link:hover cite { text-decoration: underline; text-underline-offset: .22em; }
+    .object:hover .pin-label { color: #142028; background: #ffe1bc; }
+    .bio a:hover, .desk-link:hover, .desk-footer a:hover { color: #ffcf99; text-decoration: underline; text-underline-offset: .24em; }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .print, .arrow { transition: transform .24s ease-out; }
-    .print:hover { transform: translateY(-3px) rotate(.5deg); }
-    .profile a:hover .arrow { transform: translateX(3px); }
-    .byline:hover .arrow { transform: translate(2px, -2px); }
+    .pin-label, .desk-link span { transition: transform .22s ease-out, background-color .22s ease-out; }
+    .object:hover .pin-label { transform: translateY(-3px); }
+    .desk-link:hover span { transform: translateY(3px); }
   }
-  @media (max-width: 700px) {
-    .profile { padding: 6.75rem max(1.5rem, 7vw) 3.5rem; }
-    .spread, .workbench { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-    .spread { padding-bottom: 2.6rem; }
-    .intro { max-width: 29rem; }
-    h1 { font-size: clamp(6.2rem, 22vw, 8rem); }
-    .print { width: 94%; max-width: 29.5rem; margin: .2rem 0 .5rem; }
-    .workbench { padding-top: 2rem; }
-    .poem { padding: 1.65rem; }
+  @media (prefers-reduced-motion: reduce) { :global(html:has(.night-desk)) { scroll-behavior: auto; } }
+  @media (min-width: 821px) and (max-width: 960px) {
+    .opening { padding-top: 4.7rem; }
+    .intro { top: calc(53% + 2.1rem); }
+  }
+  @media (max-width: 820px) {
+    .opening { display: flex; flex-direction: column; padding-top: 4.8rem; background: #0d1b23; }
+    .scene img { aspect-ratio: 10 / 7; }
+    .scene::after { background: linear-gradient(0deg, #0d1b23, transparent 11%); }
+    .window-rain { width: 38%; }
+    .object-poetry { --x: 15.5%; }
+    .object-circuit { --x: 32.6%; }
+    .object-app { --x: 52.6%; }
+    .object { --line: .45rem; }
+    .pin-label { padding: .25rem .48rem; }
+    .intro { position: static; transform: none; width: min(90%, 37rem); max-width: none; margin: auto; padding: 1.5rem 0 2rem; }
+    .intro h1 { font-size: clamp(3.5rem, 12vw, 6.7rem); line-height: 1; margin: .12em 0 .18em; }
+    .intro h1 em { display: inline; margin-left: 0; }
+    .bio { max-width: 33rem; font-size: 1rem; }
+    .desk-link { margin-top: .25rem; }
+    .desk-footer > div { flex-wrap: wrap; gap: 0 1.2rem; width: 90%; }
+    .desk-footer nav { gap: 0 1rem; }
+  }
+  @media (max-width: 460px) {
+    .desk-footer > div { display: grid; grid-template-columns: 1fr auto; }
+    .desk-footer nav { grid-row: 2; grid-column: 1 / -1; }
+    .back { grid-row: 1; grid-column: 2; }
   }
 </style>
