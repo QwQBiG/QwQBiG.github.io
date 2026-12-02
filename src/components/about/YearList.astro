@@ -12,26 +12,28 @@ const excerpt = label === 'Poems' && first?.excerpt && first.excerpt !== first.t
   ? first.excerpt.split(/\r?\n/).slice(0, 2).join('\n')
   : undefined;
 const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Shanghai' });
+const noun = label === 'Poems' ? 'poem' : 'note';
+const remaining = entries.length - show;
 ---
-{entries.length > 0 && <section class="about-year-list" aria-label={label}>
-  <h3><i class:list={['key', { verse: label === 'Poems' }]}></i>{label} <small>{entries.length}</small></h3>
+{entries.length > 0 && <section class:list={['about-year-list', { 'poem-list': label === 'Poems' }]} aria-label={label}>
+  <h3>{label} <small>{entries.length}</small></h3>
   <ul>{entries.slice(0, show).map((entry, i) => <li>
     <a href={entry.url}><time datetime={entry.date.toISOString()}>{date.format(entry.date)}</time><span lang="zh-CN">{entry.title}</span></a>
-    {i === 0 && excerpt && <p lang="zh-CN">{excerpt}</p>}
+    {i === 0 && excerpt && <blockquote lang="zh-CN" cite={entry.url}>{excerpt}</blockquote>}
   </li>)}</ul>
-  {entries.length > show && <details>
-    <summary><span class="more">Show {entries.length - show} more</span><span class="less">Show fewer</span></summary>
+  {remaining > 0 && <details>
+    <summary class="plain-action"><span class="more">Show {remaining} more {noun}{remaining !== 1 && 's'}</span><span class="less">Show fewer {noun}s</span></summary>
     <ul>{entries.slice(show).map(entry => <li>
       <a href={entry.url}><time datetime={entry.date.toISOString()}>{date.format(entry.date)}</time><span lang="zh-CN">{entry.title}</span></a>
     </li>)}</ul>
   </details>}
 </section>}
 <style is:global>
-  .about-year-list { --date-width: 3.6rem; --column-gap: .6rem; min-width: 0; }
-  .about-year-list h3 { display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; font-weight: 650; }
-  .about-year-list h3 small { color: #655370; font-weight: 500; }
-  .about-year-list .key { width: .52rem; height: .52rem; border-radius: 50%; background: #494f9c; }
-  .about-year-list .key.verse { background: #994b78; }
+  .about-year-list { --date-width: 3.4rem; --column-gap: .6rem; --list-ink: #494f91; --plain-action-hover: var(--list-ink); min-width: 0; }
+  .about-year-list.poem-list { --list-ink: #843d69; }
+  .about-year-list h3 { display: flex; align-items: baseline; gap: .5rem; font-size: 1.12rem; line-height: 1.4; font-weight: 650; }
+  .about-year-list h3::before { content: ''; align-self: center; width: .52rem; height: .52rem; border-radius: 50%; background: var(--list-ink); }
+  .about-year-list h3 small { font-size: .76rem; color: #655370; font-weight: 500; font-variant-numeric: tabular-nums; }
   .about-year-list ul { list-style: none; margin: .65rem 0 0; padding: 0; }
   .about-year-list li { border-top: 1px solid #6d577a35; }
   .about-year-list li a {
@@ -39,10 +41,11 @@ const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', 
     gap: var(--column-gap); align-items: baseline; min-height: 44px; padding: .64rem .2rem .64rem 0;
   }
   .about-year-list time { color: #63546d; font-size: .79rem; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .about-year-list li span { font-size: .91rem; line-height: 1.6; overflow-wrap: anywhere; }
-  .about-year-list li p {
+  .about-year-list li span { font-size: .97rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .about-year-list blockquote {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-    margin: -.2rem .95rem .7rem calc(var(--date-width) + var(--column-gap)); color: #694e68;
+    margin: -.15rem .9rem .85rem calc(var(--date-width) + var(--column-gap));
+    border-inline-start: 2px solid #b78aab; padding-inline-start: .65rem; color: #65495f;
     font: .87rem/1.6 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
     white-space: pre-line; overflow-wrap: anywhere;
   }
@@ -57,7 +60,16 @@ const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', 
   .about-year-list details[open] .less { display: inline; }
   .about-year-list details[open] summary::after { transform: translateY(2px) rotate(225deg); }
   .about-year-list :is(a, summary):focus-visible { outline: 2px solid #874aab; outline-offset: 2px; }
-  @media (hover: hover) {
-    .about-year-list li a:hover span, .about-year-list summary:hover { color: #83397b; text-decoration: underline; text-underline-offset: .2em; }
+  .about-year-list li a:focus-visible, .about-year-list li a:active { color: var(--list-ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .about-year-list li a:hover { color: var(--list-ink); }
+    .about-year-list li a:hover span { text-decoration: underline; text-underline-offset: .23em; }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .about-year-list li a::after { transition: translate 180ms ease-out; }
+    .about-year-list li a:hover::after { translate: .15rem 0; }
+  }
+  @media (max-width: 430px) {
+    .about-year-list { --date-width: 2.8rem; --column-gap: .45rem; }
   }
 </style>
