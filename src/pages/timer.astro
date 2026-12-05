@@ -1,0 +1,190 @@
+---
+import LightLayout from '../layouts/LightLayout.astro';
+import FloatingNavCard from '../components/layout/FloatingNavCard.astro';
+import type { TimerMode } from '../utils/focus-timer';
+
+const modes: { id: TimerMode; label: string }[] = [
+  { id: 'focus', label: 'Focus' },
+  { id: 'short', label: 'Short break' },
+  { id: 'long', label: 'Long break' },
+  { id: 'countdown', label: 'Countdown' },
+];
+---
+<LightLayout title="Focus timer - QwQBiG's World" description="A Pomodoro clock for focus sessions, breaks and custom countdowns.">
+  <FloatingNavCard />
+  <main class="timer-page">
+    <section class="timer-card" aria-labelledby="timer-heading" data-timer>
+      <header>
+        <h1 id="timer-heading">Focus timer</h1>
+        <button class="sound" type="button" aria-label="Completion sound" aria-pressed="false" title="Turn completion sound on" data-sound>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            <path class="muted-icon" d="m17 10 4 4m0-4-4 4" />
+            <path class="sound-icon" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
+          </svg>
+        </button>
+      </header>
+      <div class="modes" role="group" aria-label="Timer mode">
+        {modes.map(({ id, label }) => <button type="button" data-mode={id} aria-pressed={id === 'focus'}>{label}</button>)}
+      </div>
+      <div class="dial">
+        <svg class="dial-face" viewBox="0 0 280 280" aria-hidden="true">
+          <defs>
+            <linearGradient id="timer-ink" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+              <stop stop-color="#9472cf" /><stop offset=".5" stop-color="#d578ad" /><stop offset="1" stop-color="#83b8da" />
+            </linearGradient>
+          </defs>
+          <circle class="track" cx="140" cy="140" r="131" />
+          <circle class="progress" cx="140" cy="140" r="131" pathLength="1" stroke="url(#timer-ink)" transform="rotate(-90 140 140)" data-progress />
+          {Array.from({ length: 60 }, (_, i) => (
+            <line x1="140" y1="15" x2="140" y2={i % 5 === 0 ? '22' : '18'} class:list={['tick', { major: i % 5 === 0 }]} transform={`rotate(${i * 6} 140 140)`} />
+          ))}
+        </svg>
+        <div class="dial-center">
+          <div class="clock-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="digits" role="timer" aria-live="off" aria-label="Time remaining">
+            <span data-minutes>25</span><span class="dial-seconds">:<span data-seconds>00</span></span>
+          </div>
+          <span class="status" role="status" data-status>Ready</span>
+        </div>
+      </div>
+      <form data-controls>
+        <div class="fields" data-fields hidden>
+          <label>Minutes<input type="number" name="minutes" min="0" max="99" step="1" value="5" inputmode="numeric" /></label>
+          <label>Seconds<input type="number" name="seconds" min="0" max="59" step="1" value="0" inputmode="numeric" /></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary" data-primary>
+            <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path class="play-icon" d="M5.5 3.6a.85.85 0 0 1 1.3-.72l10.1 6.4a.85.85 0 0 1 0 1.44l-10.1 6.4a.85.85 0 0 1-1.3-.72z"/><path class="pause-icon" d="M5 3.5h3.5v13H5zm6.5 0H15v13h-3.5z"/></svg>
+            <span data-action>Start</span>
+          </button>
+          <button type="button" class="reset" data-reset disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6" /></svg>
+            Reset
+          </button>
+        </div>
+      </form>
+      <noscript>Enable JavaScript to start the timer.</noscript>
+    </section>
+  </main>
+</LightLayout>
+
+<script>
+  import { setupFocusTimer } from '../scripts/focus-timer';
+  setupFocusTimer(document.querySelector<HTMLElement>('[data-timer]')!);
+</script>
+
+<style>
+  .timer-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    place-items: center;
+    padding: 6rem 1rem max(3rem, env(safe-area-inset-bottom));
+    color: #4e415b;
+  }
+
+  .timer-card {
+    width: min(100%, 30rem);
+    padding: clamp(1rem, 5vw, 2rem);
+    border: 1px solid rgb(255 255 255 / 78%);
+    border-radius: 2.35rem;
+    background: linear-gradient(145deg, rgb(255 255 255 / 68%), rgb(255 255 255 / 34%));
+    box-shadow: inset 0 1px 1px #fff, 0 28px 60px -32px rgb(78 58 102 / 42%);
+  }
+  header, .actions, .fields { display: flex; align-items: center; }
+  header { justify-content: space-between; padding: 0 .25rem; }
+  h1 { font: italic 500 clamp(2rem, 7vw, 2.65rem)/1.1 var(--site-serif, Georgia, serif); letter-spacing: -.035em; }
+  button { cursor: pointer; font: inherit; }
+  button:disabled { cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #8256a3; outline-offset: 3px; }
+  button svg { width: 1.1rem; height: 1.1rem; flex: none; }
+  .sound { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; color: #6b5e77; }
+  .sound svg { width: 1.25rem; height: 1.25rem; }
+  .sound[hidden] { display: none; }
+  .sound-icon, .sound[aria-pressed='true'] .muted-icon, .pause-icon { display: none; }
+  .sound[aria-pressed='true'] .sound-icon, [data-state='running'] .pause-icon { display: inline; }
+  [data-state='running'] .play-icon { display: none; }
+
+  .modes {
+    display: flex;
+    margin-top: 1.25rem;
+    padding: .25rem;
+    border-radius: 1.15rem;
+    background: rgb(111 78 141 / 8%);
+    box-shadow: inset 0 1px 3px rgb(100 73 123 / 8%);
+  }
+  .modes button {
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+    padding-inline: .25rem;
+    border-radius: .92rem;
+    color: #685a74;
+    font-size: clamp(.76rem, 2.8vw, .91rem);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .modes [aria-pressed='true'] { color: #694678; background: rgb(255 255 255 / 90%); box-shadow: 0 2px 8px rgb(85 61 104 / 12%); }
+
+  .dial {
+    width: min(100%, 18.75rem);
+    aspect-ratio: 1;
+    position: relative;
+    margin: clamp(1.1rem, 3vw, 1.8rem) auto;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 36% 24%, rgb(255 255 255 / 56%), transparent 77%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 68%), 0 8px 25px -15px rgb(108 86 139 / 22%);
+  }
+  .dial-face, .dial-center { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .track, .progress { fill: none; stroke-width: 3; }
+  .track { stroke: rgb(110 86 137 / 12%); }
+  .progress { stroke-dasharray: 1; stroke-linecap: round; }
+  .tick { stroke: #ae9db7; stroke-width: 1; opacity: .65; }
+  .tick.major { stroke: #7a6689; stroke-width: 1.35; }
+  .dial-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .65rem; }
+  .clock-dots { display: flex; gap: .32rem; min-height: 1.4rem; align-items: center; }
+  .clock-dots i { width: .35rem; height: .35rem; border-radius: 50%; background: #dc8ed2; }
+  .clock-dots i:nth-child(2) { background: #89c8ec; }
+  .clock-dots i:nth-child(3) { background: #edcda9; }
+  .digits {
+    display: flex; align-items: baseline;
+    font: 500 clamp(3.7rem, 16vw, 5.05rem)/1 ui-monospace, 'SF Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.065em;
+  }
+  .digits > :first-child {
+    color: #9a478c;
+    background: linear-gradient(125deg, #9260d4 8%, #cc478a 76%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .dial-seconds { color: #4383a9; font-size: .71em; letter-spacing: -.055em; }
+  .status { color: #705e79; font-size: .88rem; font-weight: 600; }
+  .actions, .fields { gap: .7rem; justify-content: center; }
+  .actions button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: .65rem 1.25rem; min-height: 2.8rem; border-radius: 2rem; font-weight: 650; }
+  .primary { min-width: 8rem; color: #fff; background: linear-gradient(105deg, #80539b, #a34686); box-shadow: inset 0 1px 1px rgb(255 255 255 / 32%), 0 4px 12px rgb(137 70 129 / 18%); }
+  .reset { color: #655771; background: rgb(255 255 255 / 46%); }
+  .reset:disabled { opacity: .52; }
+  @media (hover: hover) {
+    .actions button:enabled:hover, .sound:hover, .modes button:enabled:hover { filter: brightness(1.05); box-shadow: 0 2px 10px rgb(95 65 115 / 12%); }
+  }
+  .fields { margin: 0 auto 1.2rem; }
+  .fields[hidden] { display: none; }
+  .fields label { display: flex; align-items: center; gap: .4rem; color: #63546f; font-size: .83rem; font-weight: 600; }
+  .fields input { width: 3.45rem; padding: .2rem; min-height: 2.55rem; border: 1px solid rgb(129 95 150 / 28%); border-radius: .65rem; background: rgb(255 255 255 / 74%); text-align: center; font-size: 1rem; color: #51435d; caret-color: currentColor; user-select: text; -webkit-user-select: text; }
+  noscript { display: block; margin-top: 1rem; text-align: center; }
+  @media (max-width: 400px) {
+    .timer-page { padding-inline: .75rem; }
+    .timer-card { border-radius: 1.8rem; }
+    .fields { gap: .5rem; }
+  }
+  @media (max-width: 360px) {
+    .modes { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { :global(body.gradient-bg) { animation: none; } }
+  @media (forced-colors: active) {
+    .digits > :first-child { -webkit-text-fill-color: CanvasText; }
+    .modes [aria-pressed='true'] { outline: 1px solid Highlight; }
+  }
+</style>
