@@ -39,19 +39,23 @@ const staggerMs = Math.min(160, 1600 / Math.max(1, photos.length - 1));
       <template data-photo-preview>
         <dialog class="gallery-preview" aria-label="Photo preview">
           <div class="gallery-preview-stage">
-            <button type="button" class="gallery-preview-image" aria-label="Close photo preview"></button>
-            <span class="gallery-preview-status" data-photo-status role="status"></span>
+            <button type="button" class="gallery-preview-image" aria-label="Dismiss photo"></button>
+            <div class="gallery-preview-notice">
+              <span data-photo-status role="status"></span>
+              <button type="button" data-photo-retry hidden>Retry</button>
+            </div>
           </div>
-          {photos.length > 1 && (
-            <div class="gallery-preview-pager" role="group" aria-label="Photo navigation">
+          <div class="gallery-preview-pager" role="group" aria-label="Photo navigation">
+            {photos.length > 1 && <>
               <button type="button" data-photo-step="-1" aria-label="Previous photo"></button>
               <output aria-live="polite" aria-atomic="true">
                 <span class="sr-only">Photo </span><strong data-photo-number></strong>
                 <span aria-hidden="true"> / </span><span class="sr-only"> of </span>{photos.length}
               </output>
               <button type="button" data-photo-step="1" aria-label="Next photo"></button>
-            </div>
-          )}
+            </>}
+            <button type="button" data-photo-close aria-label="Close photo preview"></button>
+          </div>
         </dialog>
       </template>
       {photos.map((photo, index) => {
