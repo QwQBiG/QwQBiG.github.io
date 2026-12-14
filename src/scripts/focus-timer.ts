@@ -1,9 +1,8 @@
 import {
   durationMs, initialTimer, pauseTimer, remainingMs, resetTimer, restoreTimer, selectMode,
-  setCustomSeconds, startTimer, tickTimer, type TimerMode, type TimerState,
+  setCustomSeconds, startTimer, tickTimer, timerStorageKey as storageKey, type TimerMode, type TimerState,
 } from '../utils/focus-timer';
 
-const storageKey = 'iqwqi.focus-timer.v1';
 const statusLabels = { idle: 'Ready', running: 'Counting down', paused: 'Paused', finished: 'Time’s up' };
 const actionLabels = { idle: 'Start', running: 'Pause', paused: 'Resume', finished: 'Start again' };
 const pad = (number: number) => String(number).padStart(2, '0');

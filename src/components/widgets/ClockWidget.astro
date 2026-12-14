@@ -94,6 +94,13 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
+  .clock-date[data-session] {
+    color: #844477;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .035em;
+  }
+  .clock-date[data-session='paused'] { color: #665586; }
   /* 秒数闪烁动画 */
   @keyframes pulse-soft {
     0%, 100% { opacity: 0.9; }
@@ -109,6 +116,9 @@
 </style>
 
 <script>
+  import { remainingMs, restoreTimer, timerStorageKey, type TimerState } from '../../utils/focus-timer';
+
+  const sessionNames = { focus: 'Focus', short: 'Short break', long: 'Long break', countdown: 'Timer' };
   const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -120,19 +130,41 @@
       const time = this.querySelector<HTMLElement>('#clock-time')!;
       const seconds = this.querySelector<HTMLElement>('#clock-seconds')!;
       const date = this.querySelector<HTMLElement>('#clock-date')!;
+      this.closest('a')?.setAttribute('aria-describedby', date.id);
       const lifetime = new AbortController();
       const options = { signal: lifetime.signal };
       let visible = !('IntersectionObserver' in window);
       let suspended = false;
       let timer: number | undefined;
+      let session: TimerState | undefined;
+
+      function readSession() {
+        session = undefined;
+        try {
+          const saved = localStorage.getItem(timerStorageKey);
+          if (!saved) return;
+          const state = restoreTimer(saved, Date.now());
+          if (state.status === 'running' || state.status === 'paused') session = state;
+        } catch { /* Storage may be unavailable in private browsing. */ }
+      }
 
       function paint(now: Date) {
         const hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
         const ss = ':' + pad(now.getSeconds());
-        const day = weekdays[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + pad(now.getDate());
+        const left = session ? Math.ceil(remainingMs(session, now.getTime()) / 1000) : 0;
+        let caption: string;
+        if (session && left > 0) {
+          const label = session.status === 'paused' ? 'Paused' : sessionNames[session.mode];
+          caption = label + ' · ' + pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+          if (date.dataset.session !== session.status) date.dataset.session = session.status;
+        } else {
+          session = undefined;
+          caption = weekdays[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + pad(now.getDate());
+          if (date.dataset.session) delete date.dataset.session;
+        }
         if (time.textContent !== hhmm) time.textContent = hhmm;
         if (seconds.textContent !== ss) seconds.textContent = ss;
-        if (date.textContent !== day) date.textContent = day;
+        if (date.textContent !== caption) date.textContent = caption;
       }
 
       function tick() {
@@ -152,6 +184,7 @@
       };
 
       // Populate the initial card even before the first intersection notification.
+      readSession();
       paint(new Date());
       const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
         if (lifetime.signal.aborted) return;
@@ -159,9 +192,18 @@
         sync();
       }) : undefined;
       observer?.observe(this);
+      window.addEventListener('storage', event => {
+        if (event.key !== timerStorageKey && event.key !== null) return;
+        readSession();
+        if (visible && !document.hidden && !suspended) paint(new Date());
+      }, options);
       document.addEventListener('visibilitychange', sync, options);
       window.addEventListener('pagehide', () => { suspended = true; sync(); }, options);
-      window.addEventListener('pageshow', () => { suspended = false; sync(); }, options);
+      window.addEventListener('pageshow', () => {
+        if (suspended) readSession();
+        suspended = false;
+        sync();
+      }, options);
       sync();
 
       this.dispose = () => {
