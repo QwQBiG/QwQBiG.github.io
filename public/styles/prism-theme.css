@@ -131,6 +131,11 @@
   }
 }
 
+/* Prism's TOML table names share a class with Tailwind's display utility. */
+.prose pre code .token.table {
+  display: inline;
+}
+
 /* 代码行 */
 .prose pre[class*="language-"] .line {
   display: flex;

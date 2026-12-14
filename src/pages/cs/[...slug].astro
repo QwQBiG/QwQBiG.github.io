@@ -217,7 +217,7 @@ const pageTitle = `${title} - QwQBiG's World`;
 
         {/* Sidebar */}
         <aside class="lg:col-span-3">
-          <div class="sticky top-24 space-y-6">
+          <div class="article-sidebar sticky top-24 space-y-6">
             {/* TOC */}
             {tocHeadings.length > 0 && (
               <div class="toc" id="article:contents" data-toc-sidebar>
@@ -324,6 +324,29 @@ const pageTitle = `${title} - QwQBiG's World`;
 
   [data-toc-sidebar] {
     scroll-margin-top: 6rem;
+  }
+
+  @media (min-width: 1024px) and (min-height: 440px) {
+    .article-sidebar {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 7.5rem);
+    }
+
+    .article-sidebar > .toc {
+      position: static;
+      min-height: 0;
+      max-height: min(42rem, 100dvh - 7.5rem);
+    }
+
+    .article-sidebar > .series-navigation {
+      flex-shrink: 0;
+      max-height: min(20rem, 35dvh);
+    }
+  }
+
+  @media (min-width: 1024px) and (max-height: 439px) {
+    .article-sidebar, .article-sidebar > .toc { position: static; }
   }
 
   .toc-chapter {
