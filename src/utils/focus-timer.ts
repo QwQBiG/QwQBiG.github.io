@@ -1,4 +1,5 @@
 const presetSeconds = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+export const timerStorageKey = 'iqwqi.focus-timer.v1';
 export const maxCustomSeconds = 99 * 60 + 59;
 
 export type TimerMode = keyof typeof presetSeconds | 'countdown';

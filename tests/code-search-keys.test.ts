@@ -7,16 +7,19 @@ const source = (await readFile(new URL('../src/scripts/prism/prism-code-interact
   .replace(/^import .*;$/gm, '')
   .replace(/import\(\/\* @vite-ignore \*\/ url.href\)/, 'loadMatcher()');
 
-function openFind() {
+function openFind(viewport?: EventTarget & { height: number; scale: number; offsetTop: number }) {
   const queries: string[] = [];
   const moves: number[] = [];
+  const corrections: number[] = [];
+  const match = { getBoundingClientRect: () => ({ top: 470, bottom: 490 }) };
   const opener = { isConnected: true, focus() { document.activeElement = opener; } };
   const input = Object.assign(new EventTarget(), {
     value: '', setAttribute() {}, focus() { document.activeElement = input; },
   });
   const closeButton = new EventTarget();
   const overlay = {
-    style: { display: '' },
+    style: { display: '', setProperty() {} },
+    getBoundingClientRect: () => ({ bottom: 100 }),
     contains(element: object) { return element === input || element === closeButton; },
     querySelector(selector: string) {
       if (selector === '.code-search-input') return input;
@@ -27,9 +30,15 @@ function openFind() {
   };
   const document = Object.assign(new EventTarget(), {
     baseURI: 'https://example.test/', activeElement: opener as object,
+    querySelector: () => match,
     createElement: () => overlay, body: { appendChild() {}, dataset: { pageCode: 'true' } },
   });
-  const window = {} as { openCodeSearch: (scope?: object, opener?: object) => void };
+  const window = {
+    visualViewport: viewport,
+    innerHeight: 800,
+    scrollBy({ top }: { top: number }) { corrections.push(top); },
+    openCodeSearch(_scope?: object, _opener?: object) {},
+  };
   const matcher = {
     createSearchResults: () => ({
       search(query: string) { queries.push(query); },
@@ -58,8 +67,27 @@ function openFind() {
     ready(matcher);
     await new Promise(resolve => setImmediate(resolve));
   }
-  return { document, input, opener, overlay, closeButton, moves, queries, key, type, load, open: window.openCodeSearch };
+  return { document, input, opener, overlay, closeButton, moves, queries, corrections, key, type, load, open: window.openCodeSearch };
 }
+
+test('code search keeps the result above a virtual keyboard only while the field is active', () => {
+  const viewport = Object.assign(new EventTarget(), { height: 800, scale: 1, offsetTop: 0 });
+  const { corrections, key, opener, open } = openFind(viewport);
+  const resize = () => viewport.dispatchEvent(new Event('resize'));
+  resize();
+  viewport.height = 560;
+  resize();
+  assert.deepEqual(corrections, [], 'a visible match stays put');
+  viewport.height = 300;
+  resize();
+  assert.deepEqual(corrections, [280], 'center between the bar and the keyboard');
+  opener.focus();
+  resize();
+  open();
+  key('Escape');
+  resize();
+  assert.deepEqual(corrections, [280], 'no forced jump after leaving the field or closing search');
+});
 
 test('closing code search returns to the latest opener without stealing outside focus', () => {
   const { document, input, overlay, closeButton, key, open } = openFind();

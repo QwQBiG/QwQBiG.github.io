@@ -73,9 +73,13 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   const template = wall.querySelector<HTMLTemplateElement>('[data-photo-preview]')!;
   const dialog = template.content.querySelector('dialog')!.cloneNode(true) as HTMLDialogElement;
   const closeButton = dialog.querySelector<HTMLButtonElement>('.gallery-preview-image')!;
-  const pager = dialog.querySelector<HTMLElement>('.gallery-preview-pager');
-  const number = pager?.querySelector<HTMLElement>('[data-photo-number]');
+  const pager = dialog.querySelector<HTMLElement>('.gallery-preview-pager')!;
+  const number = pager.querySelector<HTMLElement>('[data-photo-number]');
+  const notice = dialog.querySelector<HTMLElement>('.gallery-preview-notice')!;
   const status = dialog.querySelector<HTMLElement>('[data-photo-status]')!;
+  const retry = dialog.querySelector<HTMLButtonElement>('[data-photo-retry]')!;
+  const close = dialog.querySelector<HTMLButtonElement>('[data-photo-close]')!;
+  let loadingDelay: number | undefined;
   let pending: ReturnType<typeof requestGalleryPreview> | undefined;
   let releasePhoto: (() => void) | undefined;
 
@@ -85,24 +89,40 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   }
 
   function selectPhoto(index: number) {
+    if (dialog.hasAttribute('data-closing')) return;
+    clearTimeout(loadingDelay);
     pending?.release();
     pending = undefined;
     requestedIndex = index;
+    if (document.activeElement === retry) closeButton.focus({ preventScroll: true });
+    retry.hidden = true;
     status.textContent = '';
-    if (releasePhoto && index === shownIndex) return;
+    if (releasePhoto && index === shownIndex) {
+      // The preview borrows the wall's full image. Put a failed image back before retrying it.
+      const shown = closeButton.querySelector('img')!;
+      if (!shown.complete || shown.hasAttribute('data-decoded')) return;
+      releasePhoto();
+      releasePhoto = undefined;
+    }
 
     const thumbnail = photos[index].querySelector<HTMLImageElement>('picture img')!;
     const full = photos[index].querySelector<HTMLImageElement>('[data-gallery-full]')!;
     const request = requestGalleryPreview(thumbnail, full);
     pending = request;
+    loadingDelay = window.setTimeout(() => {
+      status.textContent = `Loading photo ${index + 1}…`;
+    }, 200);
     void request.available.then(available => {
       if (pending !== request || dialog.hasAttribute('data-closing')) return;
+      clearTimeout(loadingDelay);
       pending = undefined;
       if (!available) {
         request.release();
         status.textContent = `Photo ${index + 1} couldn’t load.`;
+        retry.hidden = false;
         return;
       }
+      status.textContent = '';
       releasePhoto?.();
       if (shownIndex !== index) updateDetails(index);
       shownIndex = index;
@@ -111,6 +131,11 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
         remove();
         request.release();
       };
+      void request.fullReady.then(decoded => {
+        if (decoded || requestedIndex !== index || pending || !dialog.open || dialog.hasAttribute('data-closing')) return;
+        status.textContent = 'Full-size photo unavailable.';
+        retry.hidden = false;
+      });
     });
   }
 
@@ -122,6 +147,7 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
     selectPhoto((requestedIndex + step + photos.length) % photos.length);
   }
   function dispose() {
+    clearTimeout(loadingDelay);
     if (!dialog.isConnected) return;
     if (dialog.open) dialog.close();
     pending?.release();
@@ -150,6 +176,7 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   }
   function dismiss() {
     if (dialog.hasAttribute('data-closing')) return;
+    clearTimeout(loadingDelay);
     dialog.dataset.closing = '';
     const animations = dialog.getAnimations();
     if (animations.length) {
@@ -169,7 +196,8 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   let swiped = false;
   dialog.addEventListener('pointerdown', event => {
     swiped = false;
-    start = event.pointerType === 'touch' && event.isPrimary && !pager?.contains(event.target as Node)
+    start = event.pointerType === 'touch' && event.isPrimary &&
+      !pager.contains(event.target as Node) && !notice.contains(event.target as Node)
       ? { x: event.clientX, y: event.clientY, id: event.pointerId } : undefined;
   });
   dialog.addEventListener('pointercancel', () => { start = undefined; });
@@ -184,7 +212,12 @@ function openPreview(card: HTMLAnchorElement, onClose: () => void) {
   });
   dialog.addEventListener('click', event => {
     if ((swiped && event.detail !== 0) || !(event.target instanceof Element)) return;
-    if (pager?.contains(event.target)) {
+    if (notice.contains(event.target)) {
+      if (event.target === retry) selectPhoto(requestedIndex);
+      return;
+    }
+    if (pager.contains(event.target)) {
+      if (event.target === close) return dismiss();
       const button = event.target.closest<HTMLButtonElement>('button[data-photo-step]');
       if (button) changePhoto(Number(button.dataset.photoStep));
       return;

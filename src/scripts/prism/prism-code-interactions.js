@@ -46,10 +46,10 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
         </div>
         <div class="code-search-body">
           <div class="code-search-input-wrapper">
-            <input type="text" class="code-search-input" aria-label="Find in code" placeholder="Enter at least 2 characters" />
+            <input type="text" class="code-search-input" aria-label="Find in code" placeholder="At least 2 characters" autocapitalize="none" autocorrect="off" spellcheck="false" />
           </div>
           <div class="code-search-controls">
-            <span class="code-search-count">0/0</span>
+            <span class="code-search-count" role="status">0/0</span>
             <div class="code-search-buttons">
               <button class="code-search-prev" type="button" aria-label="Previous match">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -107,6 +107,38 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     if (counter) counter.textContent = text;
   }
 
+  function positionBar() {
+    const viewport = window.visualViewport;
+    if (viewport) searchOverlay.style.setProperty('--search-viewport-top', `${viewport.offsetTop}px`);
+  }
+
+  // Mobile keyboards can shrink just the visual viewport, leaving the layout
+  // viewport (and the browser's chosen scroll target) behind the keyboard.
+  function keepMatchVisible(mark) {
+    const viewport = window.visualViewport;
+    if (!mark || !viewport || viewport.scale !== 1 || viewport.height >= window.innerHeight) return;
+    const top = searchOverlay.getBoundingClientRect().bottom;
+    const bottom = viewport.offsetTop + viewport.height;
+    const box = mark.getBoundingClientRect();
+    if (box.top < top || box.bottom > bottom) {
+      window.scrollBy({ top: (box.top + box.bottom - top - bottom) / 2, behavior: 'instant' });
+    }
+  }
+
+  function resizeSearch() {
+    positionBar();
+    if (document.activeElement === searchOverlay.querySelector('.code-search-input')) {
+      keepMatchVisible(document.querySelector('.token.search-match.current'));
+    }
+  }
+
+  function revealMatch(mark) {
+    const keyboard = window.visualViewport?.height < window.innerHeight;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    mark.scrollIntoView({ behavior: keyboard || reduce ? 'instant' : 'smooth', block: 'center' });
+    if (keyboard) keepMatchVisible(mark);
+  }
+
   function loadResults() {
     if (results || loading) return;
     loading = true;
@@ -114,7 +146,7 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     const url = new URL(searchModuleURL, document.baseURI);
     if (attempts++) url.searchParams.set('retry', String(attempts));
     void import(/* @vite-ignore */ url.href).then(({ createSearchResults }) => {
-      results = createSearchResults(prepareCodeSearch, whenCodeReady, updateCount);
+      results = createSearchResults(prepareCodeSearch, whenCodeReady, updateCount, revealMatch);
       if (searchOverlay?.style.display !== 'flex') return;
       performSearch();
       while (pendingSteps !== 0) {
@@ -155,6 +187,10 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
     const input = searchOverlay.querySelector('.code-search-input');
     input.setAttribute('aria-label', label);
     searchOverlay.style.display = 'flex';
+    document.body.dataset.codeSearchOpen = '';
+    positionBar();
+    window.visualViewport?.addEventListener('resize', resizeSearch);
+    window.visualViewport?.addEventListener('scroll', positionBar);
     // Keep focus synchronous so the first tap opens the mobile keyboard.
     input.focus();
     pendingSteps = 0;
@@ -172,6 +208,9 @@ import searchModuleURL from './code-search-matches.js?url&no-inline';
   function closeSearch(restoreFocus = true) {
     if (!searchOverlay || searchOverlay.style.display !== 'flex') return;
     searchOverlay.style.display = 'none';
+    delete document.body.dataset.codeSearchOpen;
+    window.visualViewport?.removeEventListener('resize', resizeSearch);
+    window.visualViewport?.removeEventListener('scroll', positionBar);
     searchOverlay.querySelector('.code-search-input').value = '';
     composing = false;
     committedQuery = '';

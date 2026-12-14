@@ -70,16 +70,26 @@
   place-self: stretch;
   container-type: size;
 }
-.gallery-preview-status {
+.gallery-preview-notice {
   position: absolute;
-  inset-block-end: 0;
-}
-.gallery-preview-status:not(:empty) {
-  padding: .3rem .75rem;
+  inset-block-end: .5rem;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 1rem);
   border-radius: 999px;
   background: rgb(255 250 255 / .93);
   color: #544461;
   font-size: .875rem;
+  box-shadow: 0 3px 16px rgb(63 33 76 / .13);
+}
+.gallery-preview-notice [role="status"]:not(:empty) { padding: .4rem .85rem; }
+.gallery-preview-notice button {
+  min-height: 44px;
+  padding-inline: .65rem 1rem;
+  border-radius: 999px;
+  color: #874682;
+  font-weight: 650;
+  cursor: pointer;
 }
 .gallery-preview-image {
   position: relative;
@@ -137,7 +147,7 @@
   color: inherit;
   cursor: pointer;
 }
-.gallery-preview-pager button::before {
+.gallery-preview-pager [data-photo-step]::before {
   content: '';
   width: 9px;
   height: 9px;
@@ -146,13 +156,28 @@
   transform: rotate(45deg);
 }
 .gallery-preview-pager [data-photo-step="-1"]::before { transform: rotate(-135deg); }
-.gallery-preview-pager button:focus-visible { outline: 2px solid #845b9a; outline-offset: -4px; }
+.gallery-preview-pager [data-photo-close]:not(:only-child) {
+  background: linear-gradient(#996da14a, #996da14a) left center / 1px 1.1rem no-repeat;
+}
+.gallery-preview-pager [data-photo-close]::before,
+.gallery-preview-pager [data-photo-close]::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 1.7px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.gallery-preview-pager [data-photo-close]::after { transform: rotate(-45deg); }
+.gallery-preview-pager button:focus-visible,
+.gallery-preview-notice button:focus-visible { outline: 2px solid #845b9a; outline-offset: -4px; }
 @media (hover: hover) and (pointer: fine) {
   .gallery-preview-pager button:hover { color: #874682; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .gallery-preview-pager button::before { transition: translate 150ms ease-out; }
-  .gallery-preview-pager button:hover::before { translate: 2px 0; }
+  .gallery-preview-pager [data-photo-step]::before { transition: translate 150ms ease-out; }
+  .gallery-preview-pager [data-photo-step]:hover::before { translate: 2px 0; }
   .gallery-preview-pager [data-photo-step="-1"]:hover::before { translate: -2px 0; }
 }
 

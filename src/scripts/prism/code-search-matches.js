@@ -44,7 +44,7 @@ export function markCodeMatches(code, matches, firstIndex) {
   return groups;
 }
 
-export function createSearchResults(prepareCodeSearch, whenCodeReady, updateCount) {
+export function createSearchResults(prepareCodeSearch, whenCodeReady, updateCount, revealMatch) {
   let currentMatches = [];
   let searchLifetime;
   let currentMatchIndex = -1;
@@ -161,7 +161,7 @@ export function createSearchResults(prepareCodeSearch, whenCodeReady, updateCoun
     prepareCodeSearch(block.pre);
     const pieces = matchPieces(currentMatchIndex);
     for (const mark of pieces) mark.classList.add('current');
-    pieces[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (pieces.length) revealMatch(pieces[0]);
     updateSearchCount();
   }
 
