@@ -1,6 +1,7 @@
 ---
 import LightLayout from '../layouts/LightLayout.astro';
 import FloatingNavCard from '../components/layout/FloatingNavCard.astro';
+import '../assets/home-fonts/faces.css';
 import type { TimerMode } from '../utils/focus-timer';
 
 const modes: { id: TimerMode; label: string }[] = [
@@ -31,11 +32,14 @@ const modes: { id: TimerMode; label: string }[] = [
         <svg class="dial-face" viewBox="0 0 280 280" aria-hidden="true">
           <defs>
             <linearGradient id="timer-ink" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
-              <stop stop-color="#9472cf" /><stop offset=".5" stop-color="#d578ad" /><stop offset="1" stop-color="#83b8da" />
+              <stop stop-color="var(--ink-start)" /><stop offset=".52" stop-color="var(--ink-end)" /><stop offset="1" stop-color="#78bde6" />
             </linearGradient>
           </defs>
           <circle class="track" cx="140" cy="140" r="131" />
           <circle class="progress" cx="140" cy="140" r="131" pathLength="1" stroke="url(#timer-ink)" transform="rotate(-90 140 140)" data-progress />
+          <g class="hand" aria-hidden="true">
+            <circle cx="140" cy="9" r="5" fill="var(--ink-start)" stroke="white" stroke-width="2.2" />
+          </g>
           {Array.from({ length: 60 }, (_, i) => (
             <line x1="140" y1="15" x2="140" y2={i % 5 === 0 ? '22' : '18'} class:list={['tick', { major: i % 5 === 0 }]} transform={`rotate(${i * 6} 140 140)`} />
           ))}
@@ -85,6 +89,11 @@ const modes: { id: TimerMode; label: string }[] = [
   }
 
   .timer-card {
+    --ink-start: #9560cf;
+    --ink-end: #cf4688;
+    --button-start: #80539b;
+    --button-end: #a34686;
+    font-family: 'Home Sans', var(--site-sans);
     width: min(100%, 30rem);
     padding: clamp(1rem, 5vw, 2rem);
     border: 1px solid rgb(255 255 255 / 78%);
@@ -92,9 +101,27 @@ const modes: { id: TimerMode; label: string }[] = [
     background: linear-gradient(145deg, rgb(255 255 255 / 68%), rgb(255 255 255 / 34%));
     box-shadow: inset 0 1px 1px #fff, 0 28px 60px -32px rgb(78 58 102 / 42%);
   }
+  .timer-card[data-preset='short'] {
+    --ink-start: #487abb;
+    --ink-end: #158380;
+    --button-start: #4969a6;
+    --button-end: #277578;
+  }
+  .timer-card[data-preset='long'] {
+    --ink-start: #675ac2;
+    --ink-end: #447bba;
+    --button-start: #6850a4;
+    --button-end: #426399;
+  }
+  .timer-card[data-preset='countdown'] {
+    --ink-start: #ae4f93;
+    --ink-end: #c1584b;
+    --button-start: #964679;
+    --button-end: #a34b50;
+  }
   header, .actions, .fields { display: flex; align-items: center; }
   header { justify-content: space-between; padding: 0 .25rem; }
-  h1 { font: italic 500 clamp(2rem, 7vw, 2.65rem)/1.1 var(--site-serif, Georgia, serif); letter-spacing: -.035em; }
+  h1 { font: italic 500 clamp(2rem, 7vw, 2.65rem)/1.1 'Cormorant Garamond', Georgia, serif; letter-spacing: -.035em; }
   button { cursor: pointer; font: inherit; }
   button:disabled { cursor: default; }
   button:focus-visible, input:focus-visible { outline: 2px solid #8256a3; outline-offset: 3px; }
@@ -124,46 +151,64 @@ const modes: { id: TimerMode; label: string }[] = [
     font-weight: 600;
     white-space: nowrap;
   }
-  .modes [aria-pressed='true'] { color: #694678; background: rgb(255 255 255 / 90%); box-shadow: 0 2px 8px rgb(85 61 104 / 12%); }
+  .modes [aria-pressed='true'] { color: var(--button-start); background: rgb(255 255 255 / 90%); box-shadow: 0 2px 8px rgb(85 61 104 / 12%); }
 
   .dial {
-    width: min(100%, 18.75rem);
+    width: min(100%, 20rem, max(13rem, 40svh));
     aspect-ratio: 1;
     position: relative;
     margin: clamp(1.1rem, 3vw, 1.8rem) auto;
     border-radius: 50%;
-    background: radial-gradient(ellipse at 36% 24%, rgb(255 255 255 / 56%), transparent 77%);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 68%), 0 8px 25px -15px rgb(108 86 139 / 22%);
+    background:
+      radial-gradient(closest-side, #fff8 45%, #ffffff1a 88%, #ffffffab 99%),
+      conic-gradient(from -30deg, #b5c8f157, #fff7e67d 15%, #e7c3ff59 33%, #b7dbf170 55%, #ffe2cb8a 72%, #f9cdec61 90%, #b5c8f157);
+    box-shadow: inset 0 0 0 1px #fffe, inset 0 -3px 6px #926aa936, 0 13px 30px -13px #75558c55;
+    container-type: inline-size;
   }
   .dial-face, .dial-center { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .track, .progress { fill: none; stroke-width: 3; }
+  .track, .progress { fill: none; stroke-width: 3.5; }
   .track { stroke: rgb(110 86 137 / 12%); }
-  .progress { stroke-dasharray: 1; stroke-linecap: round; }
+  .progress { stroke-dasharray: 1; stroke-dashoffset: var(--elapsed, 0); stroke-linecap: round; }
+  .hand { transform-origin: center; transform: rotate(calc(-1turn * var(--elapsed, 0))); }
+  [data-state='finished'] :is(.progress, .hand) { opacity: 0; }
+  [data-state='paused'] .progress { opacity: .6; }
   .tick { stroke: #ae9db7; stroke-width: 1; opacity: .65; }
   .tick.major { stroke: #7a6689; stroke-width: 1.35; }
-  .dial-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .65rem; }
+  .dial-center {
+    inset: 11%;
+    width: auto;
+    height: auto;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3cqi;
+    background: linear-gradient(150deg, #ffffffad, #fff3 58%, #ffffff61);
+    box-shadow: inset 0 1px 1px #fffd, inset 0 -2px 5px #fff7, 0 2px 12px #8267a51c;
+  }
   .clock-dots { display: flex; gap: .32rem; min-height: 1.4rem; align-items: center; }
   .clock-dots i { width: .35rem; height: .35rem; border-radius: 50%; background: #dc8ed2; }
   .clock-dots i:nth-child(2) { background: #89c8ec; }
   .clock-dots i:nth-child(3) { background: #edcda9; }
   .digits {
     display: flex; align-items: baseline;
-    font: 500 clamp(3.7rem, 16vw, 5.05rem)/1 ui-monospace, 'SF Mono', Consolas, monospace;
+    font: 500 24cqi/1 ui-monospace, 'SF Mono', Consolas, monospace;
     font-variant-numeric: tabular-nums;
     letter-spacing: -.065em;
   }
   .digits > :first-child {
     color: #9a478c;
-    background: linear-gradient(125deg, #9260d4 8%, #cc478a 76%);
+    background: linear-gradient(125deg, var(--ink-start) 8%, var(--ink-end) 76%);
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
   .dial-seconds { color: #4383a9; font-size: .71em; letter-spacing: -.055em; }
-  .status { color: #705e79; font-size: .88rem; font-weight: 600; }
+  .status { color: #65526f; font-size: clamp(.78rem, 5cqi, .95rem); font-weight: 600; font-variant-numeric: tabular-nums; }
   .actions, .fields { gap: .7rem; justify-content: center; }
   .actions button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: .65rem 1.25rem; min-height: 2.8rem; border-radius: 2rem; font-weight: 650; }
-  .primary { min-width: 8rem; color: #fff; background: linear-gradient(105deg, #80539b, #a34686); box-shadow: inset 0 1px 1px rgb(255 255 255 / 32%), 0 4px 12px rgb(137 70 129 / 18%); }
+  .primary { min-width: 8rem; color: #fff; background: linear-gradient(105deg, var(--button-start), var(--button-end)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 32%), 0 4px 12px rgb(137 70 129 / 18%); }
   .reset { color: #655771; background: rgb(255 255 255 / 46%); }
   .reset:disabled { opacity: .52; }
   @media (hover: hover) {
@@ -179,9 +224,51 @@ const modes: { id: TimerMode; label: string }[] = [
     .timer-card { border-radius: 1.8rem; }
     .fields { gap: .5rem; }
   }
-  @media (max-width: 360px) {
+  @media (max-width: 369px) {
     .modes { display: grid; grid-template-columns: 1fr 1fr; }
   }
+  @media (max-height: 720px) {
+    .timer-page { padding-block: 5.5rem max(1rem, env(safe-area-inset-bottom)); }
+    .timer-card { padding-block: 1rem; }
+    .modes { margin-top: .6rem; }
+    .dial { margin-block: 1rem; }
+    .fields { margin-bottom: .7rem; }
+  }
+  @media (max-height: 640px) and (max-width: 619px) {
+    .timer-page { padding-block: 5.25rem max(.5rem, env(safe-area-inset-bottom)); }
+    .timer-card { padding-block: .625rem .875rem; }
+    .dial { width: min(100%, 33svh); margin-block: .65rem; }
+    .modes { margin-top: .35rem; }
+    .dial-center { gap: .2rem; }
+  }
+  @media (min-width: 620px) and (max-height: 520px) {
+    .timer-card {
+      width: min(100%, 42rem);
+      display: grid;
+      grid-template-columns: 40% minmax(0, 1fr);
+      gap: .75rem 1.5rem;
+      align-items: center;
+      padding: 1rem 1.5rem;
+    }
+    .dial { grid-column: 1; grid-row: 1 / 4; margin: 0 auto; width: min(100%, 55svh); }
+    .modes { margin-top: 0; display: grid; grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 2rem; }
+  }
+  @media (min-width: 620px) and (max-height: 395px) {
+    .timer-page { padding-block: 5.25rem max(.5rem, env(safe-area-inset-bottom)); }
+    .timer-card { gap: .4rem 1.25rem; padding-block: .6rem; }
+    .fields { margin-bottom: .4rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .actions button, .sound { transition: transform .2s ease, box-shadow .2s ease; }
+    .actions button:enabled:active, .sound:active { transform: scale(.96); }
+    [data-state='running'] .clock-dots i { animation: glimmer 2.4s ease-in-out infinite; }
+    [data-state='running'] .clock-dots i:nth-child(2) { animation-delay: .22s; }
+    [data-state='running'] .clock-dots i:nth-child(3) { animation-delay: .44s; }
+    [data-state='finished'] .dial-center { animation: finish .65s ease-out; }
+  }
+  @keyframes glimmer { 0%, 60%, 100% { opacity: .6; } 30% { transform: translateY(-2px); opacity: 1; } }
+  @keyframes finish { 50% { transform: scale(1.035); } }
   @media (prefers-reduced-motion: reduce) { :global(body.gradient-bg) { animation: none; } }
   @media (forced-colors: active) {
     .digits > :first-child { -webkit-text-fill-color: CanvasText; }

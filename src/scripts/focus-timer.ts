@@ -3,7 +3,7 @@ import {
   setCustomSeconds, startTimer, tickTimer, timerStorageKey as storageKey, type TimerMode, type TimerState,
 } from '../utils/focus-timer';
 
-const statusLabels = { idle: 'Ready', running: 'Counting down', paused: 'Paused', finished: 'Time’s up' };
+const statusLabels = { idle: 'Ready', paused: 'Paused', finished: 'Time’s up' };
 const actionLabels = { idle: 'Start', running: 'Pause', paused: 'Resume', finished: 'Start again' };
 const pad = (number: number) => String(number).padStart(2, '0');
 
@@ -11,7 +11,7 @@ export function setupFocusTimer(card: HTMLElement) {
   const modes = card.querySelectorAll<HTMLButtonElement>('[data-mode]');
   const minutes = card.querySelector<HTMLElement>('[data-minutes]')!;
   const seconds = card.querySelector<HTMLElement>('[data-seconds]')!;
-  const progress = card.querySelector<SVGCircleElement>('[data-progress]')!;
+  const dial = card.querySelector<HTMLElement>('.dial')!;
   const status = card.querySelector<HTMLElement>('[data-status]')!;
   const action = card.querySelector<HTMLElement>('[data-action]')!;
   const reset = card.querySelector<HTMLButtonElement>('[data-reset]')!;
@@ -67,20 +67,26 @@ export function setupFocusTimer(card: HTMLElement) {
     const ss = pad(total % 60);
     minutes.textContent = mm;
     seconds.textContent = ss;
-    progress.style.strokeDashoffset = String(1 - ms / durationMs(timer));
+    dial.style.setProperty('--elapsed', String(1 - ms / durationMs(timer)));
     document.title = timer.status === 'idle' ? pageTitle :
       timer.status === 'finished' ? `Time’s up · ${pageTitle}` : `${mm}:${ss} · ${pageTitle}`;
 
     if (rendered !== timer) {
       const running = timer.status === 'running';
       card.dataset.state = timer.status;
+      card.dataset.preset = timer.mode;
       for (const button of modes) {
         button.setAttribute('aria-pressed', String(button.dataset.mode === timer.mode));
         button.disabled = running;
       }
       fields.hidden = timer.mode !== 'countdown';
       minField.disabled = secField.disabled = fields.hidden || running;
-      status.textContent = statusLabels[timer.status];
+      if (timer.status === 'running' && timer.endsAt !== null) {
+        const end = new Date(timer.endsAt);
+        status.textContent = `Ends at ${pad(end.getHours())}:${pad(end.getMinutes())}:${pad(end.getSeconds())}`;
+      } else if (timer.status !== 'running') {
+        status.textContent = statusLabels[timer.status];
+      }
       action.textContent = actionLabels[timer.status];
       reset.disabled = timer.status === 'idle';
       rendered = timer;
