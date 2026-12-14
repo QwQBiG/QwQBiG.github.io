@@ -99,7 +99,7 @@ const targetVolumes = discs.map(disc =>
       {years.map(({year, notes, poems}) => <section class="year-panel" data-year-panel={year} id={`year-${year}`} tabindex="-1" aria-label={`Works from ${year}`}>
         <h2>Works from {year}</h2>
         <YearList label="Notes" entries={notes} />
-        <YearList label="Poems" entries={poems} />
+        <YearList label="Poems" entries={poems} featureExcerpt={notes.length === 0} />
       </section>)}
       <span class="sr-only" data-year-status aria-live="polite"></span>
     </section>}
@@ -227,6 +227,8 @@ const targetVolumes = discs.map(disc =>
   .year-panel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 3rem; row-gap: 1.2rem; scroll-margin-top: 5.75rem; }
   .year-panel h2 { grid-column: 1 / -1; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); font: italic 600 clamp(2rem,4.4vw,3.3rem)/1.08 var(--display); letter-spacing: -.035em; }
   .year-panel[hidden] { display: none; }
+  .year-panel:focus { outline: none; }
+  .year-panel:focus-visible h2 { border-color: #874aab; }
   @supports selector(:has(*)) {
     .folio:not([data-ready]) .year-panel { display: none; }
     .folio:not([data-ready]) .year-panel:target, .folio:not([data-ready]):not(:has(.year-panel:target)) .year-panel:first-of-type { display: grid; }
