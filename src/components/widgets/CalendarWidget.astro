@@ -4,13 +4,13 @@
 
 <home-calendar class="calendar-widget w-full h-full flex flex-col" style="position: relative; z-index: 50;">
   {/* 月份标题 */}
-  <div class="calendar-header flex items-center justify-between mb-2 md:mb-3" style="position: relative; z-index: 51;">
+  <div class="calendar-header flex items-center justify-between mb-2 md:mb-3">
     <button id="prev-month" type="button" aria-label="Previous month" class="plain-action p-1.5 rounded-lg flex-shrink-0" style="position: relative; z-index: 100; pointer-events: auto; cursor: pointer;">
       <svg class="w-3 h-3 md:w-4 md:h-4 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
       </svg>
     </button>
-    <span id="calendar-month-year" class="calendar-title text-xs md:text-sm font-semibold tracking-wide text-center flex-1 px-1 truncate"></span>
+    <a href="/calendar/" id="calendar-month-year" aria-live="polite" class="calendar-title text-xs md:text-sm font-semibold tracking-wide text-center flex-1 px-1">Calendar</a>
     <button id="next-month" type="button" aria-label="Next month" class="plain-action p-1.5 rounded-lg flex-shrink-0" style="position: relative; z-index: 100; pointer-events: auto; cursor: pointer;">
       <svg class="w-3 h-3 md:w-4 md:h-4 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
@@ -63,6 +63,16 @@
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
+  /* Extend the month link into the glass card's padding, behind its separate controls. */
+  .calendar-title::after {
+    content: '';
+    position: absolute;
+    inset: -1.25rem;
+  }
+  .calendar-widget a:focus-visible {
+    outline: 2px solid #8b5cf6;
+    outline-offset: 2px;
+  }
   
   /* 星期标题 - 柔和的紫灰色 */
   .calendar-weekday {
@@ -80,7 +90,6 @@
     /* 本月日期 - 使用与时钟日期相同的灰色 */
     color: rgba(107, 114, 128, 0.9);
     border-radius: 50%;
-    cursor: default;
     transition: color 0.2s ease;
     position: relative;
     min-height: 1.5rem;
@@ -96,7 +105,6 @@
   /* 非本月日期 - 极淡的灰色，几乎看不见 */
   .calendar-day.other-month {
     color: rgba(156, 163, 175, 0.25) !important;
-    cursor: default;
     font-weight: 400;
   }
   
@@ -127,55 +135,65 @@
 </style>
 
 <script>
+  import { calendarDate, calendarMonth, shiftDay } from '../../utils/calendar';
+
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthIndex = (date: Date) => (date.getFullYear() - 1) * 12 + date.getMonth();
+  const lastMonth = 9999 * 12 - 1;
 
   class HomeCalendar extends HTMLElement {
     private dispose?: () => void;
 
     connectedCallback() {
-      const title = this.querySelector<HTMLElement>('#calendar-month-year')!;
+      const title = this.querySelector<HTMLAnchorElement>('#calendar-month-year')!;
       const days = this.querySelector<HTMLElement>('#calendar-days')!;
       const previous = this.querySelector<HTMLButtonElement>('#prev-month')!;
       const next = this.querySelector<HTMLButtonElement>('#next-month')!;
       const lifetime = new AbortController();
       const options = { signal: lifetime.signal };
       let today = new Date();
-      let month = today.getMonth();
+      let displayed = monthIndex(today);
       let suspended = false;
       let midnightTimer: number | undefined;
       let pending = typeof IntersectionObserver === 'function' && !window.matchMedia('(min-width: 924px)').matches;
       let observer: IntersectionObserver | undefined;
 
       function render() {
-        const year = today.getFullYear();
-        title.textContent = `${monthNames[month]} ${year}`;
-        for (const [button, atLimit] of [[previous, month === 0], [next, month === 11]] as const) {
+        const year = Math.floor(displayed / 12) + 1;
+        const month = displayed % 12 + 1;
+        const current = displayed === monthIndex(today);
+        const first = calendarDate(year, month, 1);
+        title.textContent = `${monthNames[month - 1]} ${year}`;
+        title.href = current ? '/calendar/' : `/calendar/#${first}`;
+        title.ariaLabel = `Open calendar for ${title.textContent}`;
+        for (const [button, atLimit] of [[previous, displayed === 0], [next, displayed === lastMonth]] as const) {
           button.disabled = atLimit;
           button.style.opacity = atLimit ? '0.3' : '1';
           button.style.cursor = atLimit ? 'not-allowed' : 'pointer';
         }
 
         // Start the week on Monday and include adjacent dates to complete each row.
-        const leading = (new Date(year, month, 1).getDay() + 6) % 7;
-        const monthEnd = new Date(year, month + 1, 0).getDate();
-        const cellCount = Math.ceil((leading + monthEnd) / 7) * 7;
+        const { leading, days: monthEnd, weeks } = calendarMonth(year, month);
         if (pending) {
           days.dataset.pending = '';
-          days.style.setProperty('--calendar-weeks', String(cellCount / 7));
+          days.style.setProperty('--calendar-weeks', String(weeks));
           return;
         }
-        const previousMonthEnd = new Date(year, month, 0).getDate();
-        const highlight = month === today.getMonth() ? today.getDate() : 0;
         let html = '';
-        for (let cell = 0; cell < cellCount; cell++) {
+        for (let cell = 0; cell < weeks * 7; cell++) {
           const day = cell - leading + 1;
-          if (day < 1 || day > monthEnd) {
-            const adjacentDay = day < 1 ? previousMonthEnd + day : day - monthEnd;
-            html += `<div class="calendar-day other-month">${adjacentDay}</div>`;
-          } else {
-            const state = day === highlight ? ' today' : cell % 7 >= 5 ? ' weekend' : '';
-            html += `<div class="calendar-day${state}">${day}</div>`;
+          const adjacent = day < 1 || day > monthEnd;
+          const date = adjacent ? shiftDay(first, day - 1) : calendarDate(year, month, day);
+          if (!date) {
+            html += '<span aria-hidden="true"></span>';
+            continue;
           }
+          const highlight = current && day === today.getDate();
+          const state = adjacent ? ' other-month' : highlight ? ' today' : cell % 7 >= 5 ? ' weekend' : '';
+          const number = Number(date.slice(-2));
+          const label = `${monthNames[Number(date.slice(5, 7)) - 1]} ${number}, ${date.slice(0, 4)}`;
+          // The title is the keyboard entry point. Date shortcuts share the same document.
+          html += `<a href="/calendar/#${date}" tabindex="-1" data-astro-prefetch="false" aria-label="${label}"${highlight ? ' aria-current="date"' : ''} class="calendar-day${state}">${number}</a>`;
         }
         days.innerHTML = html;
       }
@@ -186,11 +204,11 @@
 
         const now = new Date();
         if (now.toDateString() !== today.toDateString()) {
-          // Follow today across months unless the reader is browsing another month of this year.
-          const follow = now.getFullYear() !== today.getFullYear() || month === today.getMonth();
+          // Follow today across months unless the reader is browsing another month.
+          const follow = displayed === monthIndex(today);
           today = now;
-          if (follow) month = now.getMonth();
-          if (follow || month === now.getMonth()) render();
+          if (follow) displayed = monthIndex(now);
+          if (displayed === monthIndex(now)) render();
         }
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         midnightTimer = window.setTimeout(syncDay, midnight.getTime() - now.getTime());
@@ -203,7 +221,7 @@
         delete days.dataset.pending;
         days.style.removeProperty('--calendar-weeks');
         today = new Date();
-        month = today.getMonth();
+        displayed = monthIndex(today);
         render();
         syncDay();
       }
@@ -211,9 +229,9 @@
       function turn(delta: number, event: Event) {
         event.stopPropagation();
         activate();
-        const target = month + delta;
-        if (target < 0 || target > 11) return;
-        month = target;
+        const target = displayed + delta;
+        if (target < 0 || target > lastMonth) return;
+        displayed = target;
         render();
       }
 
