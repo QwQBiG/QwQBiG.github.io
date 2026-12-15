@@ -21,6 +21,7 @@
 | [计算机笔记](https://iqwqi.win/cs/) | [系列目录](https://iqwqi.win/series/)里有 C++、Rust、算法、数据库、Linux 网络、嵌入式和运维。想动手试试，可以从[给 ESP32 点灯](https://iqwqi.win/cs/posts/embeddedseries/q26han01/)读起。 |
 | 个人项目 | [弦歌册](https://iqwqi.win/cs/posts/xiangece/)是我做的校园事项助手，用来查课表、记待办，也能回听课堂录音。 |
 | [诗词和随笔](https://iqwqi.win/poetry/) | 我在[《随吐集》前言](https://iqwqi.win/poetry/posts/folder-01/st000_前言/)里写了集名的来历。想直接读一首，可以翻[《儿时的纸船》](https://iqwqi.win/poetry/posts/folder-02/st021_儿时的纸船/)。 |
+| [日历](https://iqwqi.win/calendar/) | 点首页日历上的日期，看看我那天写了什么。当天没更新，就翻翻往年这一天的作品，或者读一句诗。 |
 | [画廊](https://iqwqi.win/gallery/) | 照片从画面中心一张张展开。可以点开看大图，也可以拖动相框，同一浏览器下次打开时还会记得位置。 |
 | [关于我](https://iqwqi.win/about/) | 这里有我的自我介绍和其他账号。[友链](https://iqwqi.win/friends/)也有单独的一页。 |
 

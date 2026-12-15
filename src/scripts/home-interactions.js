@@ -311,12 +311,20 @@
   allLinks.forEach(link => {
     // Astro initializes hover prefetching after these inline handlers run.
     if (!link.hasAttribute('data-astro-prefetch')) link.dataset.astroPrefetch = 'hover';
-    link.addEventListener('click', function(e) {
-      const href = this.getAttribute('href');
+    watchLinks(link);
+  });
+  // Calendar dates are created after this script and replaced when turning a month.
+  const days = document.getElementById('calendar-days');
+  if (days) watchLinks(days);
+
+  function watchLinks(container) {
+    container.addEventListener('click', function(e) {
+      const link = e.target.closest('a[href]');
+      const href = link?.getAttribute('href');
 
       // Keep new-tab, download and same-page navigation native.
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
-          this.hasAttribute('download') || (this.target && this.target !== '_self') || !href) return;
+          !href || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
       const destination = new URL(href, window.location.href);
       if (destination.origin !== window.location.origin ||
           (destination.pathname === window.location.pathname && destination.search === window.location.search)) return;
@@ -365,5 +373,5 @@
       // A cancelled or slow navigation must not leave the current page faded out.
       recoveryTimer = setTimeout(() => resetNavCardToCardState(), delay + 3000);
     });
-  });
+  }
 })();

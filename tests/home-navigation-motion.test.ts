@@ -24,16 +24,19 @@ function homePage(touch = false, search = '', storedReturn = false) {
   };
   const link = Object.assign(new EventTarget(), {
     target: '', href: '/cs/', dataset: {} as Record<string, string>, download: false,
+    closest() { return this; },
     hasAttribute(key: string) { return key === 'download' && this.download; },
     getAttribute() { return this.href; },
   });
+  const days = new EventTarget();
   const storage = new Map<string, string>();
   if (storedReturn) storage.set('home-return-motion', '1');
   const dataset: { homeReturnMotion?: string } = {};
   const avatarPreload = { media: '(min-width: 924px)' };
   const document = Object.assign(new EventTarget(), {
     documentElement: { dataset, removeAttribute() { delete dataset.homeReturnMotion; } },
-    getElementById: (id: string) => id === 'navCard' ? card : id === 'home-avatar-preload' ? avatarPreload : null,
+    getElementById: (id: string) => id === 'navCard' ? card : id === 'home-avatar-preload' ? avatarPreload :
+      id === 'calendar-days' ? days : null,
     querySelector: () => null, querySelectorAll: () => [link],
   });
   const context = {
@@ -53,8 +56,24 @@ function homePage(touch = false, search = '', storedReturn = false) {
     const e = Object.assign(new Event('click', { cancelable: true }), { button: 0 }, props);
     return link.dispatchEvent(e); // true leaves the link's native navigation in charge
   }
-  return { preference, location, link, flags, timers, frames, click, dataset, avatarPreload, gridProperties };
+  function clickDay(href: string, props = {}) {
+    const e = Object.assign(new Event('click', { cancelable: true }), { button: 0 }, props);
+    const date = { ...link, href };
+    Object.defineProperty(e, 'target', { value: { closest: () => date } });
+    return days.dispatchEvent(e);
+  }
+  return { preference, location, link, flags, timers, frames, click, clickDay, dataset, avatarPreload, gridProperties };
 }
+
+test('new calendar day links keep their date through the shared exit animation', () => {
+  const page = homePage(true);
+  assert.equal(page.clickDay('/calendar/#2026-12-31', { metaKey: true }), true);
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.clickDay('/calendar/#2026-12-31'), false);
+  assert.equal(page.clickDay('/calendar/#2027-01-01'), false);
+  page.timers.get(650)!();
+  assert.equal(page.location.href, 'https://example.test/calendar/#2027-01-01');
+});
 
 test('a live reduced-motion preference keeps the native link, while normal clicks retain their animation', () => {
   for (const touch of [false, true]) {
