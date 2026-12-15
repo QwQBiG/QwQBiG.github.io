@@ -5,19 +5,18 @@ import '../assets/home-fonts/faces.css';
 import type { TimerMode } from '../utils/focus-timer';
 
 const modes: { id: TimerMode; label: string }[] = [
-  { id: 'focus', label: 'Focus' },
-  { id: 'short', label: 'Short break' },
-  { id: 'long', label: 'Long break' },
   { id: 'countdown', label: 'Countdown' },
+  { id: 'stopwatch', label: 'Stopwatch' },
+  { id: 'precision', label: 'Precision' },
 ];
 ---
-<LightLayout title="Focus timer - QwQBiG's World" description="A Pomodoro clock for focus sessions, breaks and custom countdowns.">
+<LightLayout title="Timer - QwQBiG's World" description="Set a countdown or measure elapsed time in seconds or milliseconds.">
   <FloatingNavCard />
   <main class="timer-page">
-    <section class="timer-card" aria-labelledby="timer-heading" data-timer>
+    <form class="timer-card" aria-labelledby="timer-heading" data-timer data-controls autocomplete="off">
       <header>
-        <h1 id="timer-heading">Focus timer</h1>
-        <button class="sound" type="button" aria-label="Completion sound" aria-pressed="false" title="Turn completion sound on" data-sound>
+        <h1 id="timer-heading">Timer</h1>
+        <button class="sound" type="button" aria-label="Countdown sound" aria-pressed="false" title="Turn countdown sound on" data-sound>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 9h4l5-4v14l-5-4H4z" />
             <path class="muted-icon" d="m17 10 4 4m0-4-4 4" />
@@ -26,7 +25,7 @@ const modes: { id: TimerMode; label: string }[] = [
         </button>
       </header>
       <div class="modes" role="group" aria-label="Timer mode">
-        {modes.map(({ id, label }) => <button type="button" data-mode={id} aria-pressed={id === 'focus'}>{label}</button>)}
+        {modes.map(({ id, label }) => <button type="button" data-mode={id} aria-pressed={id === 'countdown'}>{label}</button>)}
       </div>
       <div class="dial">
         <svg class="dial-face" viewBox="0 0 280 280" aria-hidden="true">
@@ -47,35 +46,47 @@ const modes: { id: TimerMode; label: string }[] = [
         <div class="dial-center">
           <div class="clock-dots" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="digits" role="timer" aria-live="off" aria-label="Time remaining">
-            <span data-minutes>25</span><span class="dial-seconds">:<span data-seconds>00</span></span>
+            <div class="readout">
+              <span class="part">
+                <input aria-label="Minutes" name="minutes" inputmode="numeric" maxlength="2" value="25" enterkeyhint="next" />
+                <span data-minutes>25</span>
+              </span>
+              <span class="dial-seconds">:<span class="part">
+                <input aria-label="Seconds" name="seconds" inputmode="numeric" maxlength="2" value="00" enterkeyhint="done" />
+                <span data-seconds>00</span>
+              </span></span>
+            </div>
           </div>
-          <span class="status" role="status" data-status>Ready</span>
+          <div class="caption">
+            <button type="button" data-edit>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 20l4.5-1L20 7.5a2.5 2.5 0 0 0-3.5-3.5L5 15.5zM14 6.5l3.5 3.5" />
+              </svg>
+              Set time
+            </button>
+            <span class="status" role="status" data-status></span>
+            <span role="timer" aria-label="Milliseconds" data-fraction hidden>.000</span>
+          </div>
         </div>
       </div>
-      <form data-controls>
-        <div class="fields" data-fields hidden>
-          <label>Minutes<input type="number" name="minutes" min="0" max="99" step="1" value="5" inputmode="numeric" /></label>
-          <label>Seconds<input type="number" name="seconds" min="0" max="59" step="1" value="0" inputmode="numeric" /></label>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" data-primary>
-            <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path class="play-icon" d="M5.5 3.6a.85.85 0 0 1 1.3-.72l10.1 6.4a.85.85 0 0 1 0 1.44l-10.1 6.4a.85.85 0 0 1-1.3-.72z"/><path class="pause-icon" d="M5 3.5h3.5v13H5zm6.5 0H15v13h-3.5z"/></svg>
-            <span data-action>Start</span>
-          </button>
-          <button type="button" class="reset" data-reset disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6" /></svg>
-            Reset
-          </button>
-        </div>
-      </form>
+      <div class="actions">
+        <button type="submit" class="primary" data-primary disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path class="play-icon" d="M5.5 3.6a.85.85 0 0 1 1.3-.72l10.1 6.4a.85.85 0 0 1 0 1.44l-10.1 6.4a.85.85 0 0 1-1.3-.72z"/><path class="pause-icon" d="M5 3.5h3.5v13H5zm6.5 0H15v13h-3.5z"/></svg>
+          <span data-action>Start</span>
+        </button>
+        <button type="button" class="reset" data-reset disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6" /></svg>
+          Reset
+        </button>
+      </div>
       <noscript>Enable JavaScript to start the timer.</noscript>
-    </section>
+    </form>
   </main>
 </LightLayout>
 
 <script>
   import { setupFocusTimer } from '../scripts/focus-timer';
-  setupFocusTimer(document.querySelector<HTMLElement>('[data-timer]')!);
+  setupFocusTimer(document.querySelector<HTMLFormElement>('[data-timer]')!);
 </script>
 
 <style>
@@ -101,30 +112,23 @@ const modes: { id: TimerMode; label: string }[] = [
     background: linear-gradient(145deg, rgb(255 255 255 / 68%), rgb(255 255 255 / 34%));
     box-shadow: inset 0 1px 1px #fff, 0 28px 60px -32px rgb(78 58 102 / 42%);
   }
-  .timer-card[data-preset='short'] {
+  .timer-card[data-view='stopwatch'] {
     --ink-start: #487abb;
     --ink-end: #158380;
     --button-start: #4969a6;
     --button-end: #277578;
   }
-  .timer-card[data-preset='long'] {
+  .timer-card[data-view='precision'] {
     --ink-start: #675ac2;
     --ink-end: #447bba;
     --button-start: #6850a4;
     --button-end: #426399;
   }
-  .timer-card[data-preset='countdown'] {
-    --ink-start: #ae4f93;
-    --ink-end: #c1584b;
-    --button-start: #964679;
-    --button-end: #a34b50;
-  }
-  header, .actions, .fields { display: flex; align-items: center; }
-  header { justify-content: space-between; padding: 0 .25rem; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 0 .25rem; }
   h1 { font: italic 500 clamp(2rem, 7vw, 2.65rem)/1.1 'Cormorant Garamond', Georgia, serif; letter-spacing: -.035em; }
   button { cursor: pointer; font: inherit; }
   button:disabled { cursor: default; }
-  button:focus-visible, input:focus-visible { outline: 2px solid #8256a3; outline-offset: 3px; }
+  button:focus-visible { outline: 2px solid #8256a3; outline-offset: 3px; }
   button svg { width: 1.1rem; height: 1.1rem; flex: none; }
   .sound { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; color: #6b5e77; }
   .sound svg { width: 1.25rem; height: 1.25rem; }
@@ -134,7 +138,8 @@ const modes: { id: TimerMode; label: string }[] = [
   [data-state='running'] .play-icon { display: none; }
 
   .modes {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 1.25rem;
     padding: .25rem;
     border-radius: 1.15rem;
@@ -142,7 +147,7 @@ const modes: { id: TimerMode; label: string }[] = [
     box-shadow: inset 0 1px 3px rgb(100 73 123 / 8%);
   }
   .modes button {
-    flex: 1 1 auto;
+    position: relative;
     min-height: 2.5rem;
     padding-inline: .25rem;
     border-radius: .92rem;
@@ -152,6 +157,16 @@ const modes: { id: TimerMode; label: string }[] = [
     white-space: nowrap;
   }
   .modes [aria-pressed='true'] { color: var(--button-start); background: rgb(255 255 255 / 90%); box-shadow: 0 2px 8px rgb(85 61 104 / 12%); }
+  .modes [aria-pressed='false'][data-running]::after {
+    content: '';
+    position: absolute;
+    bottom: .18rem;
+    left: calc(50% - 2px);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+  }
 
   .dial {
     width: min(100%, 20rem, max(13rem, 40svh));
@@ -168,8 +183,8 @@ const modes: { id: TimerMode; label: string }[] = [
   .dial-face, .dial-center { position: absolute; inset: 0; width: 100%; height: 100%; }
   .track, .progress { fill: none; stroke-width: 3.5; }
   .track { stroke: rgb(110 86 137 / 12%); }
-  .progress { stroke-dasharray: 1; stroke-dashoffset: var(--elapsed, 0); stroke-linecap: round; }
-  .hand { transform-origin: center; transform: rotate(calc(-1turn * var(--elapsed, 0))); }
+  .progress { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--sweep, 1)); stroke-linecap: round; }
+  .hand { transform-origin: center; transform: rotate(calc(1turn * var(--sweep, 1))); }
   [data-state='finished'] :is(.progress, .hand) { opacity: 0; }
   [data-state='paused'] .progress { opacity: .6; }
   .tick { stroke: #ae9db7; stroke-width: 1; opacity: .65; }
@@ -183,21 +198,30 @@ const modes: { id: TimerMode; label: string }[] = [
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3cqi;
+    gap: 2cqi;
     background: linear-gradient(150deg, #ffffffad, #fff3 58%, #ffffff61);
     box-shadow: inset 0 1px 1px #fffd, inset 0 -2px 5px #fff7, 0 2px 12px #8267a51c;
   }
-  .clock-dots { display: flex; gap: .32rem; min-height: 1.4rem; align-items: center; }
+  .clock-dots, .caption { display: flex; align-items: center; justify-content: center; height: max(1.4rem, 9cqi); }
+  .clock-dots { gap: .32rem; }
   .clock-dots i { width: .35rem; height: .35rem; border-radius: 50%; background: #dc8ed2; }
   .clock-dots i:nth-child(2) { background: #89c8ec; }
   .clock-dots i:nth-child(3) { background: #edcda9; }
   .digits {
-    display: flex; align-items: baseline;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 24cqi;
     font: 500 24cqi/1 ui-monospace, 'SF Mono', Consolas, monospace;
     font-variant-numeric: tabular-nums;
     letter-spacing: -.065em;
   }
-  .digits > :first-child {
+  .readout { display: flex; align-items: baseline; }
+  .digits[data-hours] { font-size: 16cqi; }
+  .digits[data-long] { font-size: 12cqi; }
+  .part { display: inline-block; position: relative; }
+  .part > span { pointer-events: none; }
+  [data-minutes] {
     color: #9a478c;
     background: linear-gradient(125deg, var(--ink-start) 8%, var(--ink-end) 76%);
     background-clip: text;
@@ -205,34 +229,52 @@ const modes: { id: TimerMode; label: string }[] = [
     -webkit-text-fill-color: transparent;
   }
   .dial-seconds { color: #4383a9; font-size: .71em; letter-spacing: -.055em; }
-  .status { color: #65526f; font-size: clamp(.78rem, 5cqi, .95rem); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .actions, .fields { gap: .7rem; justify-content: center; }
-  .actions button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: .65rem 1.25rem; min-height: 2.8rem; border-radius: 2rem; font-weight: 650; }
-  .primary { min-width: 8rem; color: #fff; background: linear-gradient(105deg, var(--button-start), var(--button-end)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 32%), 0 4px 12px rgb(137 70 129 / 18%); }
+  /* The editable layer never sets the width of the printed digits. */
+  .part input {
+    position: absolute;
+    inset: 0 -.05em;
+    width: calc(100% + .1em);
+    height: 100%;
+    border-radius: .16em;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: center;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+    caret-color: currentColor;
+    color: var(--ink-start);
+    background: #ffffff80;
+    opacity: 0;
+  }
+  .dial-seconds input { color: inherit; }
+  .part input:focus { opacity: 1; outline: 2px solid transparent; box-shadow: inset 0 -2px currentColor; }
+  .part input::selection { background: #e1d4fa; color: #5d467a; }
+  .part input:focus + span { visibility: hidden; }
+  .caption { color: #65526f; font-size: clamp(.78rem, 5cqi, .95rem); font-weight: 600; font-variant-numeric: tabular-nums; }
+  [data-view='precision'] .status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  [data-edit]:not([hidden]) { display: flex; align-items: center; gap: .3rem; padding: .45rem; border-radius: .75rem; color: var(--button-start); }
+  [data-edit] svg { width: 1em; height: 1em; }
+  [data-fraction] { color: var(--ink-end); font: 500 9cqi/1 ui-monospace, 'SF Mono', Consolas, monospace; }
+  .actions { display: grid; gap: .7rem; grid-template-columns: minmax(0, 8.5rem) minmax(0, 6.8rem); justify-content: center; }
+  .actions button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.8rem; border-radius: 2rem; font-weight: 650; white-space: nowrap; }
+  .primary { color: #fff; background: linear-gradient(105deg, var(--button-start), var(--button-end)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 32%), 0 4px 12px rgb(137 70 129 / 18%); }
   .reset { color: #655771; background: rgb(255 255 255 / 46%); }
   .reset:disabled { opacity: .52; }
   @media (hover: hover) {
     .actions button:enabled:hover, .sound:hover, .modes button:enabled:hover { filter: brightness(1.05); box-shadow: 0 2px 10px rgb(95 65 115 / 12%); }
+    .part input:hover + span, [data-edit]:hover { filter: brightness(.78); }
   }
-  .fields { margin: 0 auto 1.2rem; }
-  .fields[hidden] { display: none; }
-  .fields label { display: flex; align-items: center; gap: .4rem; color: #63546f; font-size: .83rem; font-weight: 600; }
-  .fields input { width: 3.45rem; padding: .2rem; min-height: 2.55rem; border: 1px solid rgb(129 95 150 / 28%); border-radius: .65rem; background: rgb(255 255 255 / 74%); text-align: center; font-size: 1rem; color: #51435d; caret-color: currentColor; user-select: text; -webkit-user-select: text; }
   noscript { display: block; margin-top: 1rem; text-align: center; }
   @media (max-width: 400px) {
     .timer-page { padding-inline: .75rem; }
     .timer-card { border-radius: 1.8rem; }
-    .fields { gap: .5rem; }
-  }
-  @media (max-width: 369px) {
-    .modes { display: grid; grid-template-columns: 1fr 1fr; }
   }
   @media (max-height: 720px) {
     .timer-page { padding-block: 5.5rem max(1rem, env(safe-area-inset-bottom)); }
     .timer-card { padding-block: 1rem; }
     .modes { margin-top: .6rem; }
     .dial { margin-block: 1rem; }
-    .fields { margin-bottom: .7rem; }
   }
   @media (max-height: 640px) and (max-width: 619px) {
     .timer-page { padding-block: 5.25rem max(.5rem, env(safe-area-inset-bottom)); }
@@ -251,13 +293,13 @@ const modes: { id: TimerMode; label: string }[] = [
       padding: 1rem 1.5rem;
     }
     .dial { grid-column: 1; grid-row: 1 / 4; margin: 0 auto; width: min(100%, 55svh); }
-    .modes { margin-top: 0; display: grid; grid-template-columns: 1fr 1fr; }
+    .modes { margin-top: 0; font-size: .8rem; }
+    .modes button { font-size: inherit; }
     h1 { font-size: 2rem; }
   }
   @media (min-width: 620px) and (max-height: 395px) {
     .timer-page { padding-block: 5.25rem max(.5rem, env(safe-area-inset-bottom)); }
     .timer-card { gap: .4rem 1.25rem; padding-block: .6rem; }
-    .fields { margin-bottom: .4rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .actions button, .sound { transition: transform .2s ease, box-shadow .2s ease; }
@@ -265,13 +307,13 @@ const modes: { id: TimerMode; label: string }[] = [
     [data-state='running'] .clock-dots i { animation: glimmer 2.4s ease-in-out infinite; }
     [data-state='running'] .clock-dots i:nth-child(2) { animation-delay: .22s; }
     [data-state='running'] .clock-dots i:nth-child(3) { animation-delay: .44s; }
-    [data-state='finished'] .dial-center { animation: finish .65s ease-out; }
+    [data-finish] .dial-center { animation: finish .65s ease-out; }
   }
   @keyframes glimmer { 0%, 60%, 100% { opacity: .6; } 30% { transform: translateY(-2px); opacity: 1; } }
   @keyframes finish { 50% { transform: scale(1.035); } }
   @media (prefers-reduced-motion: reduce) { :global(body.gradient-bg) { animation: none; } }
   @media (forced-colors: active) {
-    .digits > :first-child { -webkit-text-fill-color: CanvasText; }
+    [data-minutes] { -webkit-text-fill-color: CanvasText; }
     .modes [aria-pressed='true'] { outline: 1px solid Highlight; }
   }
 </style>

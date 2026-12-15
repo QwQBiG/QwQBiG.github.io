@@ -1,30 +1,37 @@
 import {
-  durationMs, initialTimer, pauseTimer, remainingMs, resetTimer, restoreTimer, selectMode,
-  setCustomSeconds, startTimer, tickTimer, timerStorageKey as storageKey, type TimerMode, type TimerState,
+  formatTime, initialTimer, pauseTimer, resetTimer, restoreTimer, selectMode,
+  setCustomSeconds, startTimer, tickTimer, timeMs, timerStorageKey as storageKey, type TimerMode, type TimerState,
 } from '../utils/focus-timer';
 
-const statusLabels = { idle: 'Ready', paused: 'Paused', finished: 'Time’s up' };
+const statusLabels = { idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Time’s up' };
 const actionLabels = { idle: 'Start', running: 'Pause', paused: 'Resume', finished: 'Start again' };
 const pad = (number: number) => String(number).padStart(2, '0');
 
-export function setupFocusTimer(card: HTMLElement) {
+export function setupFocusTimer(card: HTMLFormElement) {
   const modes = card.querySelectorAll<HTMLButtonElement>('[data-mode]');
   const minutes = card.querySelector<HTMLElement>('[data-minutes]')!;
   const seconds = card.querySelector<HTMLElement>('[data-seconds]')!;
+  const digits = card.querySelector<HTMLElement>('.digits')!;
+  const fraction = card.querySelector<HTMLElement>('[data-fraction]')!;
+  const edit = card.querySelector<HTMLButtonElement>('[data-edit]')!;
   const dial = card.querySelector<HTMLElement>('.dial')!;
   const status = card.querySelector<HTMLElement>('[data-status]')!;
   const action = card.querySelector<HTMLElement>('[data-action]')!;
   const reset = card.querySelector<HTMLButtonElement>('[data-reset]')!;
   const sound = card.querySelector<HTMLButtonElement>('[data-sound]')!;
-  const form = card.querySelector<HTMLFormElement>('[data-controls]')!;
-  const fields = form.querySelector<HTMLElement>('[data-fields]')!;
-  const minField = form.elements.namedItem('minutes') as HTMLInputElement;
-  const secField = form.elements.namedItem('seconds') as HTMLInputElement;
+  const minField = card.elements.namedItem('minutes') as HTMLInputElement;
+  const secField = card.elements.namedItem('seconds') as HTMLInputElement;
   const pageTitle = document.title;
   let timer = initialTimer();
   let rendered: TimerState | undefined;
+  let lastSecond = -1;
+  let frame: number | undefined;
   let wakeup: number | undefined;
   let audio: AudioContext | undefined;
+
+  // Use monotonic time between visibility changes and keep epoch timestamps for reloads.
+  let origin = Date.now() - performance.now();
+  const nowMs = () => Math.floor(origin + performance.now());
 
   function load() {
     try { timer = restoreTimer(localStorage.getItem(storageKey), Date.now()); }
@@ -54,101 +61,150 @@ export function setupFocusTimer(card: HTMLElement) {
     }
   }
 
-  function render() {
+  function stopUpdates() {
     clearTimeout(wakeup);
-    const now = Date.now();
-    const deadline = timer.endsAt;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  }
+
+  function renderControls() {
+    const { mode, countdown } = timer;
+    const state = timer[mode].status;
+    const editable = mode === 'countdown' && state === 'idle';
+    card.dataset.state = state;
+    card.dataset.view = mode;
+    // Don't replay the completion pulse when returning to an expired countdown.
+    card.toggleAttribute('data-finish', state === 'finished' &&
+      rendered?.mode === 'countdown' && rendered.countdown.status === 'running');
+    for (const button of modes) {
+      const id = button.dataset.mode as TimerMode;
+      button.setAttribute('aria-pressed', String(id === mode));
+      button.toggleAttribute('data-running', timer[id].status === 'running');
+    }
+    digits.setAttribute('aria-label', mode === 'countdown' ? 'Time remaining' : 'Elapsed time');
+    edit.hidden = !editable;
+    for (const field of [minField, secField]) {
+      field.hidden = !editable;
+      field.disabled = !editable;
+    }
+    fraction.hidden = mode !== 'precision';
+    if (mode === 'countdown' && countdown.endsAt !== null) {
+      const end = new Date(countdown.endsAt);
+      status.textContent = `Ends at ${pad(end.getHours())}:${pad(end.getMinutes())}:${pad(end.getSeconds())}`;
+    } else {
+      status.textContent = editable ? '' : statusLabels[state];
+    }
+    action.textContent = actionLabels[state];
+    reset.disabled = state === 'idle';
+  }
+
+  function paintTime(ms: number) {
+    const { mode } = timer;
+    const state = timer[mode].status;
+    const text = formatTime(ms, mode);
+    if (mode !== 'countdown' || state !== 'idle' || secField.validity.valid) {
+      minutes.textContent = text.slice(0, -3);
+      seconds.textContent = text.slice(-2);
+    }
+    digits.toggleAttribute('data-hours', text.length > 5);
+    digits.toggleAttribute('data-long', text.length > 8);
+    const sweep = mode === 'countdown' ? ms / (timer.countdown.customSeconds * 1000)
+      : state === 'idle' ? 1 : (Math.floor(ms / 1000) % 60) / 60;
+    dial.style.setProperty('--sweep', String(sweep));
+    document.title = state === 'idle' ? pageTitle :
+      state === 'finished' ? `Time’s up · ${pageTitle}` : `${text} · ${pageTitle}`;
+  }
+
+  function render() {
+    const now = nowMs();
+    const deadline = timer.countdown.endsAt;
     timer = tickTimer(timer, now);
-    if (deadline !== null && timer.status === 'finished' && now - deadline < 3000) chime();
+    if (deadline !== null && timer.countdown.status === 'finished' && now - deadline < 3000) chime();
 
-    const ms = remainingMs(timer, now);
-    const total = Math.ceil(ms / 1000);
-    const mm = pad(Math.floor(total / 60));
-    const ss = pad(total % 60);
-    minutes.textContent = mm;
-    seconds.textContent = ss;
-    dial.style.setProperty('--elapsed', String(1 - ms / durationMs(timer)));
-    document.title = timer.status === 'idle' ? pageTitle :
-      timer.status === 'finished' ? `Time’s up · ${pageTitle}` : `${mm}:${ss} · ${pageTitle}`;
-
-    if (rendered !== timer) {
-      const running = timer.status === 'running';
-      card.dataset.state = timer.status;
-      card.dataset.preset = timer.mode;
-      for (const button of modes) {
-        button.setAttribute('aria-pressed', String(button.dataset.mode === timer.mode));
-        button.disabled = running;
-      }
-      fields.hidden = timer.mode !== 'countdown';
-      minField.disabled = secField.disabled = fields.hidden || running;
-      if (timer.status === 'running' && timer.endsAt !== null) {
-        const end = new Date(timer.endsAt);
-        status.textContent = `Ends at ${pad(end.getHours())}:${pad(end.getMinutes())}:${pad(end.getSeconds())}`;
-      } else if (timer.status !== 'running') {
-        status.textContent = statusLabels[timer.status];
-      }
-      action.textContent = actionLabels[timer.status];
-      reset.disabled = timer.status === 'idle';
+    const { mode } = timer;
+    const ms = timeMs(timer, now);
+    const second = mode === 'countdown' ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+    if (rendered !== timer) renderControls();
+    if (rendered !== timer || second !== lastSecond) {
+      paintTime(ms);
+      lastSecond = second;
       rendered = timer;
     }
-    if (timer.status === 'running') {
-      // Hidden tabs only need a completion wakeup. Resuming always reads the actual deadline.
-      wakeup = window.setTimeout(render, document.hidden ? ms : (ms % 1000 || 1000));
+    if (mode === 'precision') fraction.textContent = '.' + String(ms % 1000).padStart(3, '0');
+
+    // A background countdown still needs one wakeup, even if a different dial is open.
+    let delay = timer.countdown.endsAt === null ? Infinity : timer.countdown.endsAt - now;
+    if (!document.hidden && timer[mode].status === 'running') {
+      if (mode === 'precision') {
+        frame = requestAnimationFrame(render);
+        return;
+      }
+      const nextSecond = mode === 'countdown' ? (ms % 1000 || 1000) : 1000 - ms % 1000;
+      delay = Math.min(delay, nextSecond);
     }
+    if (Number.isFinite(delay)) wakeup = window.setTimeout(render, delay);
+  }
+
+  function refresh() {
+    stopUpdates();
+    render();
   }
 
   function syncFields() {
-    minField.value = String(Math.floor(timer.customSeconds / 60));
-    secField.value = String(timer.customSeconds % 60);
+    minField.value = pad(Math.floor(timer.countdown.customSeconds / 60));
+    secField.value = pad(timer.countdown.customSeconds % 60);
     secField.setCustomValidity('');
-  }
-
-  function customDuration() {
-    secField.setCustomValidity('');
-    if (!minField.validity.valid || !secField.validity.valid) return;
-    const total = Number(minField.value) * 60 + Number(secField.value);
-    if (total > 0) return total;
-    secField.setCustomValidity('Choose at least one second.');
   }
 
   function updateDraft() {
-    const total = customDuration();
-    if (total !== undefined && total !== timer.customSeconds) {
-      save(setCustomSeconds(timer, total));
-      render();
-    }
+    const total = Number(minField.value) * 60 + Number(secField.value);
+    const error = Number(secField.value) > 59 ? 'Enter 0 to 59 seconds.' :
+      total === 0 ? 'Choose at least one second.' : '';
+    secField.setCustomValidity(error);
+    if (!error && total !== timer.countdown.customSeconds) save(setCustomSeconds(timer, total));
+    minutes.textContent = pad(Number(minField.value));
+    seconds.textContent = pad(Number(secField.value));
   }
-  minField.addEventListener('input', updateDraft);
-  secField.addEventListener('input', updateDraft);
+
+  for (const field of [minField, secField]) {
+    field.addEventListener('focus', () => field.select());
+    field.addEventListener('input', () => {
+      if (/\D/.test(field.value)) field.value = field.value.replace(/\D/g, '');
+      updateDraft();
+    });
+    field.addEventListener('blur', () => { field.value = pad(Number(field.value)); });
+  }
+  edit.addEventListener('click', () => minField.focus());
+  minField.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      secField.focus();
+    }
+  });
 
   for (const button of modes) {
     button.addEventListener('click', () => {
-      save(selectMode(timer, button.dataset.mode as TimerMode));
+      const mode = button.dataset.mode as TimerMode;
+      if (timer.mode === mode) return;
+      save(selectMode(timer, mode));
       syncFields();
-      render();
+      refresh();
     });
   }
 
-  form.addEventListener('submit', event => {
+  card.addEventListener('submit', event => {
     event.preventDefault();
-    const now = Date.now();
-    if (timer.status === 'running') {
-      save(pauseTimer(timer, now));
-    } else {
-      if (timer.mode === 'countdown') {
-        const total = customDuration();
-        if (total === undefined) { form.reportValidity(); return; }
-        timer = setCustomSeconds(timer, total);
-      }
-      save(startTimer(timer, now));
-    }
-    render();
+    const now = nowMs();
+    save(timer[timer.mode].status === 'running' ? pauseTimer(timer, now) : startTimer(timer, now));
+    refresh();
   });
+  // Before setup, both Enter and Start must leave the page in place.
+  card.querySelector<HTMLButtonElement>('[data-primary]')!.disabled = false;
 
   reset.addEventListener('click', () => {
     save(resetTimer(timer));
     syncFields();
-    render();
+    refresh();
   });
 
   sound.hidden = typeof AudioContext === 'undefined';
@@ -159,16 +215,24 @@ export function setupFocusTimer(card: HTMLElement) {
       else { audio = new AudioContext(); await audio.resume(); }
     } catch { audio = undefined; }
     sound.setAttribute('aria-pressed', String(!!audio));
-    sound.title = audio ? 'Turn completion sound off' : 'Turn completion sound on';
+    sound.title = audio ? 'Turn countdown sound off' : 'Turn countdown sound on';
     sound.disabled = false;
   });
 
-  function restore() { load(); syncFields(); render(); }
+  function restore() {
+    origin = Date.now() - performance.now();
+    load();
+    syncFields();
+    refresh();
+  }
   window.addEventListener('storage', event => {
     if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) restore();
   });
   window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
-  window.addEventListener('pagehide', () => clearTimeout(wakeup));
-  document.addEventListener('visibilitychange', render);
+  window.addEventListener('pagehide', stopUpdates);
+  document.addEventListener('visibilitychange', () => {
+    origin = Date.now() - performance.now();
+    refresh();
+  });
   restore();
 }

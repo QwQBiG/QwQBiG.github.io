@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { initialTimer, pauseTimer, remainingMs, restoreTimer, selectMode, setCustomSeconds, startTimer, timerStorageKey } from '../src/utils/focus-timer.ts';
+import { formatTime, initialTimer, pauseTimer, restoreTimer, selectMode, setCustomSeconds, startTimer, tickTimer, timeMs, timerStorageKey } from '../src/utils/focus-timer.ts';
 
 const component = await readFile(new URL('../src/components/widgets/ClockWidget.astro', import.meta.url), 'utf8');
 const script = stripTypeScriptTypes(component.split('<script>')[1].split('</script>')[0].replace(/import .*? from '.*?';/, ''));
@@ -54,7 +54,7 @@ function clockPage(observe = true, saved: string | null = null) {
   let clock!: Element & { connectedCallback(): void; disconnectedCallback(): void };
   runInNewContext(script, {
     AbortController, HTMLElement: Element, IntersectionObserver: Observer, window: win, document: doc,
-    remainingMs, restoreTimer, timerStorageKey, localStorage,
+    formatTime, restoreTimer, tickTimer, timeMs, timerStorageKey, localStorage,
     Date: class extends Date { constructor() { super(now.getTime()); } static now() { return now.getTime(); } },
     customElements: { get() {}, define(_name: string, Ctor: new () => typeof clock) { clock = new Ctor(); } },
   });
@@ -135,15 +135,15 @@ test('browsers without intersection observation still tick in the foreground', (
 });
 
 test('active sessions share the clock tick, then yield to the current date at expiry', () => {
-  const custom = setCustomSeconds(selectMode(initialTimer(), 'countdown'), 3);
+  const custom = setCustomSeconds(initialTimer(), 3);
   const page = clockPage(true, JSON.stringify(startTimer(custom, start)));
   const date = page.fields['#clock-date'];
-  assert.equal(date.value, 'Timer · 00:03');
+  assert.equal(date.value, 'Countdown · 00:03');
   assert.equal(date.dataset.session, 'running');
   page.visible(true);
   page.fire();
   page.fire();
-  assert.equal(date.value, 'Timer · 00:02');
+  assert.equal(date.value, 'Countdown · 00:02');
   assert.equal(page.fields['#clock-time'].value, '00:00');
   page.fire();
   page.fire();
@@ -153,15 +153,45 @@ test('active sessions share the clock tick, then yield to the current date at ex
   assert.equal(page.timers.size, 1);
 });
 
+test('the clock follows the selected running timer, then another running timer when the countdown ends', () => {
+  const countdown = startTimer(setCustomSeconds(initialTimer(), 1), start);
+  const both = startTimer(selectMode(countdown, 'stopwatch'), start);
+  const page = clockPage(false, JSON.stringify(both));
+  const date = page.fields['#clock-date'];
+  assert.equal(date.value, 'Stopwatch · 00:00');
+  page.store(JSON.stringify(selectMode(both, 'countdown')));
+  assert.equal(date.value, 'Countdown · 00:01');
+  page.fire();
+  page.fire();
+  assert.equal(date.value, 'Stopwatch · 00:01');
+  assert.equal(page.reads(), 2);
+  assert.equal(page.timers.size, 1);
+});
+
+test('an idle or paused selection keeps a running precision timer visible at whole-second resolution', () => {
+  const precision = startTimer(selectMode(initialTimer(), 'precision'), start - 3_599_900);
+  const idle = selectMode(precision, 'countdown');
+  const page = clockPage(false, JSON.stringify(idle));
+  const date = page.fields['#clock-date'];
+  assert.equal(date.value, 'Precision · 59:59');
+  assert.equal([...page.timers.values()][0].delay, 400);
+  page.fire();
+  const paused = pauseTimer(startTimer(idle, start), start + 400);
+  page.store(JSON.stringify(paused));
+  assert.equal(date.value, 'Precision · 01:00:00');
+  assert.equal(date.dataset.session, 'running');
+  assert.equal(page.timers.size, 1);
+});
+
 test('timer edits in another tab and in a cached page update the caption without waking hidden clocks', () => {
   const page = clockPage(false);
   const date = page.fields['#clock-date'];
-  const focus = startTimer(initialTimer(), start);
-  page.store(JSON.stringify(focus));
-  assert.equal(date.value, 'Focus · 25:00');
+  const countdown = startTimer(initialTimer(), start);
+  page.store(JSON.stringify(countdown));
+  assert.equal(date.value, 'Countdown · 25:00');
   page.hidden(true);
-  page.store(JSON.stringify(pauseTimer(focus, start + 2000)));
-  assert.equal(date.value, 'Focus · 25:00');
+  page.store(JSON.stringify(pauseTimer(countdown, start + 2000)));
+  assert.equal(date.value, 'Countdown · 25:00');
   assert.equal(page.timers.size, 0);
   page.advance(8000);
   page.hidden(false);
@@ -169,13 +199,13 @@ test('timer edits in another tab and in a cached page update the caption without
   assert.equal(date.value, 'Paused · 24:58');
   assert.equal(date.dataset.session, 'paused');
   page.page('pagehide');
-  page.store(JSON.stringify(startTimer(selectMode(initialTimer(), 'short'), start)), false);
+  page.store(JSON.stringify(startTimer(selectMode(initialTimer(), 'stopwatch'), start)), false);
   page.page('pageshow');
-  assert.equal(date.value, 'Short break · 04:52');
+  assert.equal(date.value, 'Stopwatch · 00:08');
   page.store(null);
   assert.equal(date.value, 'Thu, Nov 19');
   page.clock.disconnectedCallback();
-  page.store(JSON.stringify(focus));
+  page.store(JSON.stringify(countdown));
   assert.equal(date.value, 'Thu, Nov 19');
 });
 

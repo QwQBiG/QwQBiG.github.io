@@ -116,12 +116,21 @@
 </style>
 
 <script>
-  import { remainingMs, restoreTimer, timerStorageKey, type TimerState } from '../../utils/focus-timer';
+  import { formatTime, restoreTimer, tickTimer, timeMs, timerStorageKey, type TimerMode, type TimerState } from '../../utils/focus-timer';
 
-  const sessionNames = { focus: 'Focus', short: 'Short break', long: 'Long break', countdown: 'Timer' };
+  const sessionNames = { countdown: 'Countdown', stopwatch: 'Stopwatch', precision: 'Precision' };
+  const modes = Object.keys(sessionNames) as TimerMode[];
   const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const pad = (value: number) => String(value).padStart(2, '0');
+
+  function displayMode(state: TimerState) {
+    for (const status of ['running', 'paused']) {
+      if (state[state.mode].status === status) return state.mode;
+      const other = modes.find(mode => state[mode].status === status);
+      if (other) return other;
+    }
+  }
 
   class HomeClock extends HTMLElement {
     private dispose?: () => void;
@@ -142,21 +151,21 @@
         session = undefined;
         try {
           const saved = localStorage.getItem(timerStorageKey);
-          if (!saved) return;
-          const state = restoreTimer(saved, Date.now());
-          if (state.status === 'running' || state.status === 'paused') session = state;
+          if (saved) session = restoreTimer(saved, Date.now());
         } catch { /* Storage may be unavailable in private browsing. */ }
       }
 
       function paint(now: Date) {
         const hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
         const ss = ':' + pad(now.getSeconds());
-        const left = session ? Math.ceil(remainingMs(session, now.getTime()) / 1000) : 0;
+        if (session) session = tickTimer(session, now.getTime());
+        const mode = session && displayMode(session);
         let caption: string;
-        if (session && left > 0) {
-          const label = session.status === 'paused' ? 'Paused' : sessionNames[session.mode];
-          caption = label + ' · ' + pad(Math.floor(left / 60)) + ':' + pad(left % 60);
-          if (date.dataset.session !== session.status) date.dataset.session = session.status;
+        if (session && mode) {
+          const status = session[mode].status;
+          const label = status === 'paused' ? 'Paused' : sessionNames[mode];
+          caption = label + ' · ' + formatTime(timeMs(session, now.getTime(), mode), mode);
+          if (date.dataset.session !== status) date.dataset.session = status;
         } else {
           session = undefined;
           caption = weekdays[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + pad(now.getDate());
