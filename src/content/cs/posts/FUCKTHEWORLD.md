@@ -47,3 +47,12 @@ categories: ["个人生活"]
 ## 8.8
 ### 应该是这个时间差不多，只有一个参与奖国优。
 ### 现在都 10.24 了又快蓝桥杯了，我无所谓再玩玩。
+
+---
+
+**:3**
+1. Research papers—a way to burn through my tokens.
+2. Rust & databases—taking it one step at a time.
+3. Rust agents—taking it one step at a time.
+4. Check out internship opportunities.
+5. Rust web development.
