@@ -50,9 +50,9 @@ categories: ["个人生活"]
 
 ---
 
-**:3**
-1. Research papers—a way to burn through my tokens.
-2. Rust & databases—taking it one step at a time.
-3. Rust agents—taking it one step at a time.
-4. Check out internship opportunities.
-5. Rust web development.
+## :3 12月初
+#### 1. Research papers—a way to burn through my tokens.
+#### 2. Rust & databases—taking it one step at a time.
+#### 3. Rust agents—taking it one step at a time.
+#### 4. Check out internship opportunities.
+#### 5. Rust web development.
