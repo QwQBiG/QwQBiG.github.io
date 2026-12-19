@@ -81,6 +81,18 @@ const { kind, title, compact } = Astro.props;
     color: #51405d;
     letter-spacing: -.04em;
   }
+  h1 :global(.result-count) {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: .8rem;
+    padding: .15rem .6rem;
+    background: #9972c421;
+    border-radius: 1rem;
+    color: #74538b;
+    font: 600 .92rem/1.5 var(--font-sans, sans-serif);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+  }
   .controls { max-width: min(25rem, 64%); }
   .illustration {
     width: min(32%, 16rem);

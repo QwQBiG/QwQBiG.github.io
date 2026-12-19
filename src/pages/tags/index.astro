@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/layout/Footer.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
 import BrowseHeader from '../../components/content/BrowseHeader.astro';
-import ContentIcon from '../../components/ui/ContentIcon.astro';
+import BrowseFilter from '../../components/content/BrowseFilter.astro';
 import { loadContent } from '../../utils/load-content';
 import { getTagUrl } from '../../utils/content';
 
@@ -15,17 +15,8 @@ const { tags } = await loadContent();
   <main class="flex-1 pt-24 pb-12">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
       <BrowseHeader title="Tags" kind="tags">
-        <span slot="count" id="tag-count" aria-live="polite" aria-atomic="true">{tags.length}</span>
-        <div class="tag-search" role="search">
-          <ContentIcon name="search" class="w-5 h-5" />
-          <input id="tag-query" type="search" placeholder="Find a tag" aria-label="Find a tag"
-            autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="tag-list" />
-          <button type="button" hidden aria-label="Clear search">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
+        <span slot="count" id="tag-count" class="result-count" aria-live="polite" aria-atomic="true">{tags.length}</span>
+        <BrowseFilter kind="tag" label="Find a tag" />
       </BrowseHeader>
 
       <div id="tag-list">
@@ -42,45 +33,6 @@ const { tags } = await loadContent();
 </Layout>
 
 <style>
-  #tag-count {
-    display: inline-block;
-    vertical-align: middle;
-    margin-left: .8rem;
-    padding: .15rem .6rem;
-    background: #9972c421;
-    border-radius: 1rem;
-    color: #74538b;
-    font: 600 .92rem/1.5 var(--font-sans, sans-serif);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: normal;
-  }
-  .tag-search {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    padding-left: 1rem;
-    border: 1px solid #fff;
-    border-radius: 2rem;
-    color: #785486;
-    background: #ffffffb0;
-    box-shadow: 0 5px 15px -9px #70427b50;
-  }
-  .tag-search:focus-within { border-color: #ad76bf; box-shadow: 0 0 0 3px #b474c922; }
-  input {
-    min-width: 0;
-    flex: 1;
-    height: 2.65rem;
-    font-size: 1rem;
-    color: #49384e;
-    background: transparent;
-    outline: none;
-    caret-color: currentColor;
-    user-select: text;
-    -webkit-user-select: text;
-  }
-  input::placeholder { color: #806c88; }
-  input::-webkit-search-cancel-button { -webkit-appearance: none; }
-  button { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: 50%; }
   #tag-list {
     display: flex;
     flex-wrap: wrap;
@@ -113,7 +65,7 @@ const { tags } = await loadContent();
   }
   .frequent { background: linear-gradient(120deg, #ffffffe0, #fff4f9ae); color: #883859; }
   .frequent small { background: #f5d1df96; color: #953d62; }
-  a:is(:hover, :focus-visible), button:hover { background: #fffe; color: #983a65; }
+  a:is(:hover, :focus-visible) { background: #fffe; color: #983a65; }
   #no-tags { padding: 1rem; text-align: center; color: #54435e; }
   [hidden] { display: none; }
   @media (max-width: 639px) {
