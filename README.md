@@ -22,6 +22,7 @@
 | 个人项目 | [弦歌册](https://iqwqi.win/cs/posts/xiangece/)是我做的校园事项助手，用来查课表、记待办，也能回听课堂录音。 |
 | [诗词和随笔](https://iqwqi.win/poetry/) | 我在[《随吐集》前言](https://iqwqi.win/poetry/posts/folder-01/st000_前言/)里写了集名的来历。想直接读一首，可以翻[《儿时的纸船》](https://iqwqi.win/poetry/posts/folder-02/st021_儿时的纸船/)。 |
 | [日历](https://iqwqi.win/calendar/) | 同一天写了好几篇，可以左右滑着翻，读完返回还停在刚才那篇。当天没更新，就翻翻往年这一天的作品，或者读一句诗。 |
+| [计时器](https://iqwqi.win/timer/) | 点首页时钟可以倒计时、正计时，或者用精确到毫秒的秒表。计时中途回到首页，再点时钟就能接着看。 |
 | [画廊](https://iqwqi.win/gallery/) | 照片从画面中心一张张展开。可以点开看大图，也可以拖动相框，同一浏览器下次打开时还会记得位置。 |
 | [关于我](https://iqwqi.win/about/) | 这里有我的自我介绍和其他账号。[友链](https://iqwqi.win/friends/)也有单独的一页。 |
 

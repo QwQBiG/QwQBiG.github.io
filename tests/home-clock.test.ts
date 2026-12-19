@@ -45,8 +45,13 @@ function clockPage(observe = true, saved: string | null = null) {
     set textContent(value: string) { this.writes++; this.value = value; }
   }
   const fields = { '#clock-time': new TextField(), '#clock-seconds': new TextField(), '#clock-date': new TextField() };
+  const attrs = new Map([['href', '/timer/']]);
+  const link = {
+    getAttribute: (name: string) => attrs.get(name),
+    setAttribute: (name: string, value: string) => attrs.set(name, value),
+  };
   class Element {
-    closest() { return null; }
+    closest() { return link; }
     ticking = false;
     querySelector(id: keyof typeof fields) { return fields[id]; }
     toggleAttribute(_key: string, value: boolean) { this.ticking = value; }
@@ -60,7 +65,7 @@ function clockPage(observe = true, saved: string | null = null) {
   });
   clock.connectedCallback();
   return {
-    fields, clock, timers, disconnected: () => disconnected,
+    fields, clock, timers, href: () => attrs.get('href'), disconnected: () => disconnected,
     reads: () => reads,
     store(value: string | null, notify = true) {
       saved = value;
@@ -139,6 +144,7 @@ test('active sessions share the clock tick, then yield to the current date at ex
   const page = clockPage(true, JSON.stringify(startTimer(custom, start)));
   const date = page.fields['#clock-date'];
   assert.equal(date.value, 'Countdown · 00:03');
+  assert.equal(page.href(), '/timer/#countdown');
   assert.equal(date.dataset.session, 'running');
   page.visible(true);
   page.fire();
@@ -148,6 +154,7 @@ test('active sessions share the clock tick, then yield to the current date at ex
   page.fire();
   page.fire();
   assert.equal(date.value, 'Thu, Nov 19');
+  assert.equal(page.href(), '/timer/');
   assert.equal(date.dataset.session, undefined);
   assert.equal(page.reads(), 1);
   assert.equal(page.timers.size, 1);
@@ -159,11 +166,14 @@ test('the clock follows the selected running timer, then another running timer w
   const page = clockPage(false, JSON.stringify(both));
   const date = page.fields['#clock-date'];
   assert.equal(date.value, 'Stopwatch · 00:00');
+  assert.equal(page.href(), '/timer/#stopwatch');
   page.store(JSON.stringify(selectMode(both, 'countdown')));
   assert.equal(date.value, 'Countdown · 00:01');
+  assert.equal(page.href(), '/timer/#countdown');
   page.fire();
   page.fire();
   assert.equal(date.value, 'Stopwatch · 00:01');
+  assert.equal(page.href(), '/timer/#stopwatch');
   assert.equal(page.reads(), 2);
   assert.equal(page.timers.size, 1);
 });
@@ -174,11 +184,13 @@ test('an idle or paused selection keeps a running precision timer visible at who
   const page = clockPage(false, JSON.stringify(idle));
   const date = page.fields['#clock-date'];
   assert.equal(date.value, 'Precision · 59:59');
+  assert.equal(page.href(), '/timer/#precision');
   assert.equal([...page.timers.values()][0].delay, 400);
   page.fire();
   const paused = pauseTimer(startTimer(idle, start), start + 400);
   page.store(JSON.stringify(paused));
   assert.equal(date.value, 'Precision · 01:00:00');
+  assert.equal(page.href(), '/timer/#precision');
   assert.equal(date.dataset.session, 'running');
   assert.equal(page.timers.size, 1);
 });
@@ -197,13 +209,16 @@ test('timer edits in another tab and in a cached page update the caption without
   page.hidden(false);
   page.fire();
   assert.equal(date.value, 'Paused · 24:58');
+  assert.equal(page.href(), '/timer/#countdown');
   assert.equal(date.dataset.session, 'paused');
   page.page('pagehide');
   page.store(JSON.stringify(startTimer(selectMode(initialTimer(), 'stopwatch'), start)), false);
   page.page('pageshow');
   assert.equal(date.value, 'Stopwatch · 00:08');
+  assert.equal(page.href(), '/timer/#stopwatch');
   page.store(null);
   assert.equal(date.value, 'Thu, Nov 19');
+  assert.equal(page.href(), '/timer/');
   page.clock.disconnectedCallback();
   page.store(JSON.stringify(countdown));
   assert.equal(date.value, 'Thu, Nov 19');
@@ -214,6 +229,7 @@ test('a blocked or invalid timer store leaves the local clock usable', () => {
     const page = clockPage(false, contents);
     page.fire();
     assert.equal(page.fields['#clock-date'].value, 'Wed, Nov 18');
+    assert.equal(page.href(), '/timer/');
     assert.equal(page.fields['#clock-seconds'].value, ':59');
   }
 });
