@@ -9,7 +9,7 @@ import ArticleBody from '../../components/content/ArticleBody.astro';
 import { render } from 'astro:content';
 import { formatDisplayDate } from '../../utils/date';
 import { loadContent } from '../../utils/load-content';
-import { getPostTags, getTagKey, isSeriesEntry } from '../../utils/content';
+import { getPostTags, getPostUrl, getSeriesNavigation, getTagKey, isSeriesEntry } from '../../utils/content';
 import WalineComments from '../../components/WalineComments.astro';
 
 export async function getStaticPaths() {
@@ -36,34 +36,13 @@ const chapters = groupArticleHeadings(tocHeadings).map(chapter => {
 const { title, description, date, series, hidden } = post.data;
 const tags = getPostTags(post);
 
-// Get related posts (same series or similar tags)
 const content = await loadContent();
-const allPosts = content.csPosts;
-const currentSlug = post.slug;
-
-// 判断是否是合集页面（categories 包含 "合集"）
 const isSeriesCollection = isSeriesEntry(post);
-
-// 如果是合集页面，获取该合集下的所有文章
-let collectionPosts: typeof allPosts = [];
-if (isSeriesCollection) {
-  collectionPosts = allPosts.filter(p =>
-    p.data.series?.includes(title) &&
-    p.slug !== currentSlug
-  ).sort((a, b) => (a.data.weight || 0) - (b.data.weight || 0) || a.data.date.getTime() - b.data.date.getTime());
-}
-
-// Find prev/next posts in the same series
-let seriesPosts: typeof allPosts = [];
-if (series && series.length > 0) {
-  seriesPosts = allPosts.filter(p =>
-    p.data.series?.some(s => series.includes(s))
-  ).sort((a, b) => (a.data.weight || 0) - (b.data.weight || 0) || a.data.date.getTime() - b.data.date.getTime());
-}
-
-const currentIndex = seriesPosts.findIndex(p => p.slug === currentSlug);
-const prevPost = currentIndex > 0 ? seriesPosts[currentIndex - 1] : null;
-const nextPost = currentIndex >= 0 && currentIndex < seriesPosts.length - 1 ? seriesPosts[currentIndex + 1] : null;
+const { entries, current, previous: prevPost, next: nextPost } = getSeriesNavigation(post, content);
+const seriesLinks = series?.map(name => {
+  const group = content.series.find(entry => entry.title === name);
+  return { name, href: group ? getPostUrl(group.entry) : '/series/' };
+});
 
 const pageTitle = `${title} - QwQBiG's World`;
 ---
@@ -84,17 +63,23 @@ const pageTitle = `${title} - QwQBiG's World`;
           <GlassContainer padding="reading">
           {/* Post Header */}
           <header class="mb-8 max-sm:[overflow-wrap:anywhere]">
-            {series && series.length > 0 && !isSeriesCollection && (
+            {seriesLinks && seriesLinks.length > 0 && !isSeriesCollection && (
               <div class="flex flex-wrap gap-2 mb-4">
-                {series.map((s) => (
+                {seriesLinks.map(({ name, href }) => (
                   <a
-                    href={content.series.find(entry => entry.title === s) ? `/cs/${content.series.find(entry => entry.title === s)!.slug}/` : '/series/'}
+                    href={href}
                     class="inline-flex items-center gap-1 px-3 py-1 text-sm font-medium text-primary bg-primary/10 rounded-full hover:bg-primary/20 transition-colors"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
                     </svg>
-                    {s}
+                    {name}
+                    {seriesLinks.length === 1 && current && entries.length > 1 && (
+                      <span class="series-position">
+                        <span class="sr-only">Post {current.number} of {entries.length}</span>
+                        <span aria-hidden="true">{current.number} / {entries.length}</span>
+                      </span>
+                    )}
                   </a>
                 ))}
               </div>
@@ -140,18 +125,18 @@ const pageTitle = `${title} - QwQBiG's World`;
           </ArticleBody>
 
           {/* 合集文章列表 */}
-          {isSeriesCollection && collectionPosts.length > 0 && (
+          {isSeriesCollection && entries.length > 0 && (
             <div class="mt-12 pt-8 border-t border-border-color">
               <h2 class="text-2xl font-bold text-text-primary mb-6">Posts in this series</h2>
               <div class="space-y-4">
-                {collectionPosts.map((collectionPost, index) => (
+                {entries.map(({ post: collectionPost, number }, index) => (
                   <a
                     href={`/cs/${collectionPost.slug}/`}
                     data-astro-prefetch={readingListPrefetch(index)}
                     class="group flex items-center gap-2 sm:gap-4 p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all"
                   >
                     <span class="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
-                      {collectionPost.data.weight > 0 ? collectionPost.data.weight : index + 1}
+                      {number}
                     </span>
                     <div class="flex-1 min-w-0">
                       <h3 class="font-medium text-text-primary group-hover:text-primary transition-colors max-sm:text-balance max-sm:[overflow-wrap:anywhere] sm:line-clamp-1">
@@ -251,22 +236,22 @@ const pageTitle = `${title} - QwQBiG's World`;
             )}
 
             {/* Series Navigation */}
-            {seriesPosts.length > 0 && !isSeriesCollection && (
+            {entries.length > 0 && !isSeriesCollection && (
               <nav class="toc series-navigation" data-series-navigation aria-labelledby="series-navigation-title">
                 <div class="toc-title" id="series-navigation-title">In this series</div>
-                <ul>
-                  {seriesPosts.map((seriesPost) => (
+                <ol>
+                  {entries.map(({ post: seriesPost, number }) => (
                     <li>
                       <a
-                        href={`/cs/${seriesPost.slug}/`}
-                        aria-current={seriesPost.slug === currentSlug ? 'page' : undefined}
+                        href={getPostUrl(seriesPost)}
+                        aria-current={number === current?.number ? 'page' : undefined}
                       >
-                        {seriesPost.data.weight > 0 && `${seriesPost.data.weight}. `}
-                        {seriesPost.data.title}
+                        <span class="series-number" aria-hidden="true">{number}</span>
+                        <span>{seriesPost.data.title}</span>
                       </a>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </nav>
             )}
           </div>
@@ -281,6 +266,18 @@ const pageTitle = `${title} - QwQBiG's World`;
 <script>
   import '../../scripts/article-toc';
 
+  // Reveal the current post without moving the article or its fragment target.
+  document.addEventListener('astro:page-load', () => {
+    const list = document.querySelector<HTMLElement>('[data-series-navigation] ol');
+    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !current || list.scrollHeight <= list.clientHeight) return;
+    const row = current.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (row.top < bounds.top || row.bottom > bounds.bottom) {
+      list.scrollTop += row.top - bounds.top - (bounds.height - row.height) / 2;
+    }
+  });
+
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element && event.target.closest('[data-article-toc] a');
@@ -290,6 +287,49 @@ const pageTitle = `${title} - QwQBiG's World`;
 </script>
 
 <style>
+  .series-position {
+    margin-inline-start: .35rem;
+    padding-inline-start: .6rem;
+    border-inline-start: 1px solid rgb(178 63 113 / 25%);
+    color: #944265;
+    font-size: .75rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .series-navigation {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .series-navigation ol {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: inherit;
+  }
+
+  .series-navigation a {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, 1fr);
+    align-items: baseline;
+    gap: .65rem;
+    overflow-wrap: anywhere;
+  }
+
+  .series-number {
+    color: #87647a;
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .series-navigation [aria-current] {
+    background: rgb(232 74 122 / 8%);
+  }
+
+  .series-navigation [aria-current] .series-number { color: inherit; }
+
   [data-post-navigation] a {
     display: flex;
     flex-direction: column;

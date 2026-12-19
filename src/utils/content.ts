@@ -177,3 +177,24 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
     firstPublishedYear: posts.length ? getPublicationYear(posts[posts.length - 1].data.date) : null,
   };
 }
+
+/** Weights can repeat or skip values. Number only the public posts in reading order. */
+export function getSeriesNavigation(
+  post: CSPost,
+  content: Pick<ReturnType<typeof createContentIndex>, 'series' | 'csPosts'>,
+) {
+  const names = isSeriesEntry(post) ? [post.data.title] : post.data.series ?? [];
+  const series = names.length === 1 ? content.series.find(group => group.title === names[0]) : undefined;
+  // Articles can belong to several series or share a name without a public index.
+  const members = series?.posts ?? (names.length ? content.csPosts
+    .filter(member => member.data.series?.some(name => names.includes(name)))
+    .sort(compareSeriesPosts) : []);
+  const entries = members.map((member, index) => ({ post: member, number: index + 1 }));
+  const index = members.findIndex(member => member.slug === post.slug);
+  return {
+    entries,
+    current: index >= 0 ? entries[index] : undefined,
+    previous: index > 0 ? members[index - 1] : undefined,
+    next: index >= 0 ? members[index + 1] : undefined,
+  };
+}
