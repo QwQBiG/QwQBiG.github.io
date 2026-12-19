@@ -1,6 +1,6 @@
 import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 
-function remember(filter: { postFilter: string } | { tagQuery: string }) {
+function remember(filter: Partial<Record<'postFilter' | 'tagQuery' | 'poemQuery', string>>) {
   try {
     history.replaceState({ ...history.state, ...filter }, '');
   } catch {
@@ -17,35 +17,45 @@ function setupPostFilter(doc: Document) {
   }
 }
 
-function setupTags(doc: Document) {
-  const input = doc.querySelector<HTMLInputElement>('#tag-query');
+function setupListFilter(doc: Document, kind: 'tag' | 'poem') {
+  const input = doc.querySelector<HTMLInputElement>(`#${kind}-query`);
   if (!input || input.oninput) return;
-  const clear = doc.querySelector<HTMLButtonElement>('.tag-search button')!;
-  const count = doc.querySelector('#tag-count')!;
-  const empty = doc.querySelector<HTMLElement>('#no-tags')!;
-  const normalize = (text: string) => text.normalize('NFKC').trim().toLowerCase();
-  const tags = Array.from(doc.querySelectorAll<HTMLAnchorElement>('#tag-list a'), link => ({
-    link, name: normalize(link.firstElementChild!.textContent!),
-  }));
+  const clear = doc.querySelector<HTMLButtonElement>(`.${kind}-search button`)!;
+  const count = doc.querySelector(`#${kind}-count`)!;
+  const empty = doc.querySelector<HTMLElement>(`#no-${kind}s`)!;
+  const key = kind === 'poem' ? 'poemQuery' : 'tagQuery';
 
+  function normalize(text: string) {
+    const folded = text.normalize('NFKC').trim().toLowerCase();
+    // Readers often paste verse without the original punctuation or line breaks.
+    return kind === 'poem' ? folded.replace(/[\s\p{P}]/gu, '') : folded;
+  }
+
+  const items = Array.from(doc.querySelectorAll<HTMLAnchorElement>(`#${kind}-list a`), link => {
+    const title = kind === 'poem' ? link.querySelector('h2') : link.firstElementChild;
+    const preview = kind === 'poem' ? link.querySelector('p')?.textContent : '';
+    return { link, name: normalize(title?.textContent ?? ''), excerpt: normalize(preview ?? '') };
+  });
   const query = () => normalize(input.value).replace(/^#\s*/, '');
   const filter = () => {
     const term = query();
     let found = 0;
-    for (const { link, name } of tags) {
-      link.hidden = !name.includes(term);
-      if (!link.hidden) found++;
+    for (const { link, name, excerpt } of items) {
+      const hidden = !name.includes(term) && !excerpt.includes(term);
+      if (link.hidden !== hidden) link.hidden = hidden;
+      if (!hidden) found++;
     }
     empty.hidden = found > 0;
     clear.hidden = input.value === '';
-    count.textContent = term ? `${found} of ${tags.length}` : String(tags.length);
+    count.textContent = term ? `${found} of ${items.length}` : String(items.length);
   };
 
-  if (!input.value && typeof history.state?.tagQuery === 'string') input.value = history.state.tagQuery;
-  filter();
+  const saved = history.state?.[key];
+  if (!input.value && typeof saved === 'string') input.value = saved;
+  if (input.value) filter();
   const update = () => {
     filter();
-    remember({ tagQuery: input.value });
+    remember({ [key]: input.value });
   };
   input.oninput = update;
   clear.onclick = () => {
@@ -61,16 +71,17 @@ function setupTags(doc: Document) {
     }
     const term = query();
     if (event.key === 'Enter' && term) {
-      const matches = tags.filter(tag => !tag.link.hidden);
-      const target = matches.length === 1 ? matches[0] : matches.find(tag => tag.name === term);
-      target?.link.click();
+      const matches = items.filter(tag => !tag.link.hidden);
+      const candidates = matches.length === 1 ? matches : matches.filter(item => item.name === term);
+      if (candidates.length === 1) candidates[0].link.click();
     }
   };
 }
 
 function mount(doc: Document) {
   setupPostFilter(doc);
-  setupTags(doc);
+  setupListFilter(doc, 'tag');
+  setupListFilter(doc, 'poem');
 }
 
 // Restore the filtered grid before Astro applies the previous scroll position.

@@ -7,6 +7,7 @@ import {
   getPostUrl,
   getSearchPreview,
   getSeriesNavigation,
+  getSeriesListing,
   getTagKey,
   getTagUrl,
   isSeriesEntry,
@@ -255,4 +256,22 @@ test('poem headers can link only to genres with a public directory', () => {
   const { genreUrls } = createContentIndex({ poetry: [hidden, draft, visible, sameGenre] });
 
   assert.deepEqual([...genreUrls], [['古诗', '/poetry/genres/%E5%8F%A4%E8%AF%97/']]);
+});
+
+test('latest series links use publication dates without changing chapter order or exposing hidden posts', () => {
+  const series = (title: string, year: number, pin = false) =>
+    csPost(title + '/index.md', { title, date: new Date(year, 0), pin });
+  const first = csPost('first.md', { series: ['A'], weight: 1, date: new Date(2021, 0) });
+  const latest = csPost('latest.md', { series: ['A'], weight: 2, date: new Date(2026, 0) });
+  const last = csPost('last.md', { series: ['A'], weight: 3, date: new Date(2022, 0) });
+  const hidden = csPost('hidden.md', { series: ['A'], date: new Date(2027, 0), hidden: true });
+  const index = createContentIndex({ cs: [
+    series('A', 2020), series('B', 2024), series('Pinned', 2019, true), first, last, latest, hidden,
+  ] });
+  const listing = getSeriesListing(index.series);
+  assert.deepEqual(listing.map(group => group.title), ['Pinned', 'A', 'B']);
+  assert.deepEqual(index.series.map(group => group.title), ['Pinned', 'B', 'A']);
+  assert.deepEqual(listing[1].posts, [first, latest, last]);
+  assert.equal(listing[1].latestPost, latest);
+  assert.equal(listing[2].latestPost, undefined);
 });

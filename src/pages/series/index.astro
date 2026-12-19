@@ -4,44 +4,53 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/layout/Footer.astro';
 import SeriesCard from '../../components/content/SeriesCard.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
-import ContentIcon from '../../components/ui/ContentIcon.astro';
+import BrowseHeader from '../../components/content/BrowseHeader.astro';
 import { loadContent } from '../../utils/load-content';
+import { getSeriesListing } from '../../utils/content';
 
-const { series: allSeries } = await loadContent();
-
-const pageTitle = "Series - QwQBiG's World";
-const pageDescription = "Browse posts by series.";
+const { series } = await loadContent();
+const allSeries = getSeriesListing(series);
+const total = new Set(series.flatMap(group => group.posts.map(post => post.slug))).size;
 ---
 
-<Layout title={pageTitle} description={pageDescription}>
+<Layout title="Series - QwQBiG's World" description="Browse posts by series.">
   <FloatingNavCard />
-  
-  <main class="flex-1 py-12">
+  <main class="flex-1 pt-24 pb-12">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Page Header -->
-      <div class="text-center mb-12">
-        <h1 class="font-sans font-bold text-3xl md:text-4xl text-text-primary mb-4 inline-flex items-center gap-3">
-          <ContentIcon name="archive" />Series
-        </h1>
-        <p class="font-sans text-lg text-text-secondary">
-          {allSeries.length} series
-        </p>
-      </div>
+      <BrowseHeader title="Series" compact>
+        <g slot="art" stroke="#fff" stroke-width="1.6" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="book-sky" x2="1" y2="1">
+              <stop stop-color="#dafbff"/><stop offset="1" stop-color="#869ee2"/>
+            </linearGradient>
+            <g id="volume">
+              <rect width="37" height="112" rx="8"/>
+              <path d="M7 3v105" stroke="#fff9" stroke-width="3"/>
+              <path d="M3 17h31M3 22h31M3 90h31M3 95h31" stroke="#fffd"/>
+              <rect x="12" y="32" width="14" height="37" rx="5" fill="#fff8"/>
+              <circle cx="19" cy="80" r="3" fill="white"/>
+            </g>
+          </defs>
+          <use href="#volume" transform="translate(36 17)" fill="url(#browse-violet)"/>
+          <use href="#volume" transform="translate(75 6) scale(.92 1.1)" fill="url(#browse-rose)"/>
+          <use href="#volume" transform="translate(111 27) scale(1 .91)" fill="url(#book-sky)"/>
+          <use href="#volume" transform="translate(146 27) rotate(-17)" fill="url(#browse-glass)"/>
+          <path d="M20 130h204" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+        </g>
+        <p class="summary">{total} {total === 1 ? 'post' : 'posts'} across {series.length} series</p>
+      </BrowseHeader>
 
-      <!-- Series Grid -->
-      {allSeries.length > 0 ? (
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {allSeries.map((series, index) => (
-            <SeriesCard series={series} prefetch={readingListPrefetch(index)} />
-          ))}
-        </div>
-      ) : (
-        <div class="text-center py-16">
-          <p class="text-text-secondary">No series yet.</p>
-        </div>
-      )}
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {allSeries.map((series, index) => (
+          <SeriesCard series={series} prefetch={readingListPrefetch(index)} />
+        ))}
+      </div>
+      {!series.length && <p>No series yet.</p>}
     </div>
   </main>
-  
   <Footer />
 </Layout>
+
+<style>
+  .summary { color: #715574; font-size: clamp(.84rem, 3.6vw, 1rem); font-weight: 500; margin-left: .3rem; }
+</style>

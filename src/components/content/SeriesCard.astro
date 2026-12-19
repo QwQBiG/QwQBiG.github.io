@@ -1,5 +1,6 @@
 ---
 import { getPostUrl, type Series } from '../../utils/content';
+import { formatDate, formatDisplayDate } from '../../utils/date';
 
 interface Props {
   series: Series;
@@ -7,73 +8,97 @@ interface Props {
 }
 
 const { series, prefetch } = Astro.props;
-const firstPost = series.posts[0];
+const first = series.posts[0];
+const latest = series.latestPost;
+const shortcuts = first ? [{ label: 'Start here', post: first }] : [];
+if (latest && latest.slug !== first?.slug) shortcuts.push({ label: 'Latest', post: latest });
 ---
 
-<article class="group flex min-w-0 flex-col rounded-2xl border border-border-color bg-bg-secondary transition-all duration-300 motion-safe:hover:-translate-y-1">
-  <a
-    href={getPostUrl(series.entry)}
-    aria-label={`Browse ${series.title}`}
-    data-astro-prefetch={prefetch}
-    class="series-overview flex-1 px-5 pt-5"
-  >
-    <div class="flex items-baseline justify-between gap-3">
-      <h2 class="series-title text-lg text-text-primary">{series.title}</h2>
-      <span class="whitespace-nowrap text-xs tabular-nums text-[#6c596c]">
+<article class="series-card group">
+  <a href={getPostUrl(series.entry)} aria-label={`Browse ${series.title}`}
+    data-astro-prefetch={prefetch} class="series-overview">
+    <div class="series-meta">
+      <span>
+        <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m10 2 8 4-8 4-8-4zM2 10l8 4 8-4M2 14l8 4 8-4"/>
+        </svg>
         {series.postCount} {series.postCount === 1 ? 'post' : 'posts'}
       </span>
+      {latest && <time datetime={formatDate(latest.data.date)}>Updated {formatDisplayDate(latest.data.date)}</time>}
     </div>
-    {series.description && <p class="mt-1 text-sm text-text-secondary">{series.description}</p>}
+    <h2>{series.title}</h2>
+    {series.description && <p>{series.description}</p>}
   </a>
 
-  {firstPost && (
-    <a href={getPostUrl(firstPost)} data-astro-prefetch="hover" class="series-start">
-      <span class="whitespace-nowrap text-xs font-medium text-[#80546c]">Start here</span>
-      <span class="entry-title text-sm font-medium">{firstPost.data.title}</span>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#a64b76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {shortcuts.map(({ label, post }) => (
+    <a href={getPostUrl(post)} data-astro-prefetch="hover" class="series-shortcut">
+      <span>{label}</span>
+      <strong>{post.data.title}</strong>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 8h9M8.5 4l4 4-4 4" />
       </svg>
     </a>
-  )}
+  ))}
 </article>
 
 <style>
-  .series-overview {
-    padding-bottom: .6875rem;
+  .series-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid #fffb;
+    border-radius: 1.35rem;
+    padding: 0 1.25rem .25rem;
     overflow-wrap: anywhere;
   }
-  .series-overview:only-child {
-    padding-bottom: 1.25rem;
+  .series-overview { flex: 1; padding: 1.1rem 0 1rem; }
+  .series-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem;
+    color: #755d73;
+    font-size: .78rem;
+    font-variant-numeric: tabular-nums;
   }
-  .series-title {
+  .series-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: #704895;
+    font-weight: 600;
+  }
+  h2 {
+    color: #413048;
+    margin: .7rem 0 .25rem;
+    font-size: 1.25rem;
     font-weight: 650;
-    line-height: 1.55;
   }
-  .series-start {
-    position: relative;
+  p { color: #67596d; font-size: .9rem; line-height: 1.6; }
+  .series-shortcut {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
     align-items: center;
     gap: .625rem;
-    min-height: 44px;
-    padding: .8125rem 1.25rem .875rem;
-    color: #3c353e;
+    min-height: 46px;
+    padding: .55rem 0;
+    border-top: 1px solid #7b4d681f;
+    color: #904365;
+    font-size: .8rem;
+    font-weight: 550;
   }
-  .series-start::before {
-    content: '';
-    position: absolute;
-    inset: 0 1.25rem auto;
-    border-top: 1px solid rgb(123 77 104 / 15%);
+  strong { color: #49384e; font-size: .91rem; font-weight: 500; text-wrap: pretty; }
+  a:is(:hover, :focus-visible) :is(h2, strong) { color: var(--color-primary-dark); }
+  a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; border-radius: .5rem; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .series-card { transition: transform .3s, box-shadow .3s; }
+    .series-card:hover { transform: translateY(-4px); }
+    .series-shortcut svg { transition: transform .2s; }
+    .series-shortcut:hover svg { transform: translateX(3px); }
   }
-  .entry-title {
-    overflow-wrap: anywhere;
-  }
-  a:is(:hover, :focus-visible) :is(.series-title, .entry-title) {
-    color: var(--color-primary-dark);
-  }
-  a:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: -3px;
-    border-radius: .5rem;
+  @media (max-width: 359px) {
+    .series-card { padding-inline: 1rem; }
+    .series-shortcut { gap: .4rem; }
   }
 </style>

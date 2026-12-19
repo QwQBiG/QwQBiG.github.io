@@ -19,8 +19,9 @@
 | 栏目 | 可以从这里开始 |
 | --- | --- |
 | [计算机笔记](https://iqwqi.win/cs/) | 按时间翻全部笔记，也可以只看单篇或系列文章。[系列目录](https://iqwqi.win/series/)里有 C++、Rust、算法、数据库、Linux 网络、嵌入式和运维。想动手试试，可以从[给 ESP32 点灯](https://iqwqi.win/cs/posts/embeddedseries/q26han01/)读起。 |
+| 找一篇旧笔记 | 记得系列名，可以在[搜索页](https://iqwqi.win/search/)直接点选。只记得大概时间，就去[归档](https://iqwqi.win/archives/)选年月，点日期还能打开那天的日历。 |
 | 个人项目 | [弦歌册](https://iqwqi.win/cs/posts/xiangece/)是我做的校园事项助手，用来查课表、记待办，也能回听课堂录音。 |
-| [诗词和随笔](https://iqwqi.win/poetry/) | 我在[《随吐集》前言](https://iqwqi.win/poetry/posts/folder-01/st000_前言/)里写了集名的来历。想直接读一首，可以翻[《儿时的纸船》](https://iqwqi.win/poetry/posts/folder-02/st021_儿时的纸船/)。 |
+| [诗词和随笔](https://iqwqi.win/poetry/) | 我在[《随吐集》前言](https://iqwqi.win/poetry/posts/folder-01/st000_前言/)里写了集名的来历。想直接读一首，可以翻[《儿时的纸船》](https://iqwqi.win/poetry/posts/folder-02/st021_儿时的纸船/)。忘了诗题也没关系，列表里摘录的诗句也能搜。 |
 | [日历](https://iqwqi.win/calendar/) | 同一天写了好几篇，可以左右滑着翻，读完返回还停在刚才那篇。当天没更新，就翻翻往年这一天的作品，或者读一句诗。 |
 | [计时器](https://iqwqi.win/timer/) | 点首页时钟可以倒计时、正计时，或者用精确到毫秒的秒表。计时中途回到首页，再点时钟就能接着看。 |
 | [画廊](https://iqwqi.win/gallery/) | 照片从画面中心一张张展开。可以点开看大图，也可以拖动相框，同一浏览器下次打开时还会记得位置。 |
