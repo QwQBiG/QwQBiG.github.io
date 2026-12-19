@@ -626,13 +626,11 @@ body {
   transform: translateX(4px);
 }
 
-.archive-year,
-.post-card-meta {
+.archive-year {
   --text-muted: #76596c;
 }
 
-.archive-series,
-.post-card-meta {
+.archive-series {
   --color-primary: #903857;
 }
 
@@ -910,21 +908,6 @@ body {
 
 .site-page-shell main .prose h1 {
   border-bottom-color: rgba(232, 74, 122, 0.18);
-}
-
-.site-page-shell main .post-card-meta {
-  background: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-.site-page-shell main .post-card-meta > span,
-.site-page-shell main .post-card-meta > div {
-  background: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  box-shadow: none !important;
 }
 
 /* Article sidebars use the same translucent glass language as the cards. */
