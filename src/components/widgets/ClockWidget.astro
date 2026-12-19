@@ -139,7 +139,8 @@
       const time = this.querySelector<HTMLElement>('#clock-time')!;
       const seconds = this.querySelector<HTMLElement>('#clock-seconds')!;
       const date = this.querySelector<HTMLElement>('#clock-date')!;
-      this.closest('a')?.setAttribute('aria-describedby', date.id);
+      const link = this.closest('a');
+      link?.setAttribute('aria-describedby', date.id);
       const lifetime = new AbortController();
       const options = { signal: lifetime.signal };
       let visible = !('IntersectionObserver' in window);
@@ -160,6 +161,9 @@
         const ss = ':' + pad(now.getSeconds());
         if (session) session = tickTimer(session, now.getTime());
         const mode = session && displayMode(session);
+        // The caption can show a running clock while another dial is selected.
+        const href = mode ? `/timer/#${mode}` : '/timer/';
+        if (link && link.getAttribute('href') !== href) link.setAttribute('href', href);
         let caption: string;
         if (session && mode) {
           const status = session[mode].status;

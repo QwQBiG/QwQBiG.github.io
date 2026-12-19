@@ -23,27 +23,39 @@ export function setupCalendar(card: HTMLElement, works: CalendarWork[]) {
   const choices = [...picker.querySelectorAll<HTMLButtonElement>('[data-choice]')];
   const shelf = find('[data-works]');
   const pager = find('[data-pager]');
+  const position = find('[data-position]');
   const back = find<HTMLButtonElement>('[data-older]');
   const forward = find<HTMLButtonElement>('[data-newer]');
   let today = localDay(new Date());
   let selected = today;
   let midnightTimer: number | undefined;
+  let readingIndex = 0;
 
-  function showPosition() {
-    if (pager.hidden || !shelf.clientWidth) return;
+  function showPosition(index: number, remember = true) {
+    readingIndex = index;
+    if (pager.hidden) return;
     const count = shelf.childElementCount;
-    const index = Math.max(0, Math.min(count - 1, Math.round(shelf.scrollLeft / shelf.clientWidth)));
-    find('[data-position]').textContent = `${index + 1} / ${count}`;
+    position.textContent = `${index + 1} / ${count}`;
     back.disabled = index === 0;
     forward.disabled = index === count - 1;
+    if (!remember) return;
+    const url = shelf.children[index].getAttribute('href');
+    const saved = history.state?.calendarReading;
+    if (saved?.date === selected && saved.url === url) return;
+    try {
+      history.replaceState({ ...history.state, calendarReading: { date: selected, url } }, '');
+    } catch {
+      // Browsers can limit history writes during rapid navigation.
+    }
   }
 
   function showReading() {
     const { source, entries } = library.reading(selected);
-    const links = entries.map(work => {
+    const links = entries.map((work, index) => {
       const link = document.createElement('a');
       link.href = work.url;
       link.dataset.astroPrefetch = 'hover';
+      link.addEventListener('click', () => showPosition(index));
       const label = document.createElement('span');
       const text = document.createElement('strong');
       label.textContent = source === 'verse' ? `Daily verse · ${work.title}`
@@ -54,17 +66,35 @@ export function setupCalendar(card: HTMLElement, works: CalendarWork[]) {
       return link;
     });
     shelf.replaceChildren(...links);
-    shelf.scrollLeft = 0;
     pager.hidden = entries.length < 2;
     if (!links.length) shelf.textContent = 'No writing for this date.';
-    showPosition();
+    // Match by URL so a new work published on the same day cannot shift the bookmark.
+    const saved = history.state?.calendarReading;
+    const index = saved?.date === selected ? entries.findIndex(work => work.url === saved.url) : -1;
+    showPosition(Math.max(0, index), false);
+    shelf.scrollLeft = readingIndex ? readingIndex * shelf.clientWidth : 0;
   }
 
-  shelf.addEventListener('scroll', showPosition, { passive: true });
+  // Commit native swipes when they snap. A smooth button jump can pass several cards.
+  function syncPosition() {
+    if (pager.hidden || !shelf.clientWidth) return;
+    const index = Math.max(0, Math.min(shelf.childElementCount - 1, Math.round(shelf.scrollLeft / shelf.clientWidth)));
+    if (index !== readingIndex) showPosition(index);
+  }
+  if (typeof shelf.onscrollend !== 'undefined') {
+    shelf.addEventListener('scrollend', syncPosition);
+  } else {
+    let settle: number | undefined;
+    shelf.addEventListener('scroll', () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(syncPosition, 120);
+    }, { passive: true });
+  }
   for (const [button, delta] of [[back, -1], [forward, 1]] as const) {
     button.addEventListener('click', () => {
-      const index = Math.round(shelf.scrollLeft / shelf.clientWidth);
-      shelf.scrollTo({ left: (index + delta) * shelf.clientWidth,
+      // Count from the requested work even if the previous animation is still running.
+      showPosition(readingIndex + delta);
+      shelf.scrollTo({ left: readingIndex * shelf.clientWidth,
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     });
   }
@@ -127,10 +157,14 @@ export function setupCalendar(card: HTMLElement, works: CalendarWork[]) {
   function select(iso: string | null, followToday = false) {
     if (!iso) return;
     togglePicker(false);
-    selected = iso;
     const url = new URL(location.href);
-    url.hash = followToday ? '' : selected;
-    if (url.href !== location.href) history.replaceState(history.state, '', url);
+    url.hash = followToday ? '' : iso;
+    if (url.href !== location.href) {
+      const state = { ...history.state };
+      if (iso !== selected) delete state.calendarReading;
+      history.replaceState(state, '', url);
+    }
+    selected = iso;
     paintMonth();
   }
 

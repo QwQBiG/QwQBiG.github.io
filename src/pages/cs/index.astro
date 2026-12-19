@@ -4,51 +4,76 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/layout/Footer.astro';
 import PostCard from '../../components/content/PostCard.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
-import ContentIcon from '../../components/ui/ContentIcon.astro';
+import BrowseHeader from '../../components/content/BrowseHeader.astro';
 import { loadContent } from '../../utils/load-content';
 
-const { csPosts, series: allSeries } = await loadContent();
-const seriesMembers = new Set(allSeries.flatMap(series => series.posts.map(post => post.slug)));
-const standalonePosts = csPosts.filter(post => !seriesMembers.has(post.slug));
-
-const pageTitle = "Computer Science - QwQBiG's World";
-const pageDescription = "Notes on algorithms, programming languages, and systems administration.";
+const { csPosts, series } = await loadContent();
+const members = new Set(series.flatMap(group => group.posts.map(post => post.slug)));
+const filters = [
+  { value: 'all', title: 'All posts', count: csPosts.length },
+  { value: 'single', title: 'Standalone', count: csPosts.length - members.size },
+  { value: 'series', title: 'In series', count: members.size },
+];
 ---
 
-<Layout title={pageTitle} description={pageDescription}>
-  <!-- 浮动导航卡片 - 从左上角飞入 -->
+<Layout title="Computer Science - QwQBiG's World" description="Notes on algorithms, programming languages, and systems administration.">
   <FloatingNavCard />
-  
-  <main class="flex-1 py-12">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Page Header -->
-      <div class="text-center mb-12">
-        <h1 class="font-sans font-bold text-3xl md:text-4xl text-text-primary mb-4 inline-flex items-center gap-3">
-          <ContentIcon name="code" />Computer Science
-        </h1>
-        <p class="font-sans text-lg text-text-secondary max-w-2xl mx-auto">
-          {pageDescription}
-        </p>
-      </div>
+  <main class="flex-1 pt-24 pb-12">
+    <div class="post-index max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <BrowseHeader title="Computer Science" kind="posts">
+        <fieldset aria-label="Filter posts">
+          {filters.map(({ value, title, count }) => (
+            <label>
+              <input class="sr-only" type="radio" name="post-filter" value={value} checked={value === 'all'} />
+              <span>{title} <small>{count}</small></span>
+            </label>
+          ))}
+        </fieldset>
+      </BrowseHeader>
 
-      <!-- Standalone Posts Section -->
-      {standalonePosts.length > 0 && (
-        <section>
-          <h2 class="font-sans font-bold text-2xl text-text-primary mb-6 flex items-center gap-2">
-            <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-            </svg>
-            Standalone posts
-          </h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {standalonePosts.map((post, index) => (
-              <PostCard post={post} collection="cs" prefetch={readingListPrefetch(index)} />
-            ))}
-          </div>
-        </section>
-      )}
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {csPosts.map((post, index) => (
+          <PostCard post={post} inSeries={members.has(post.slug)} prefetch={readingListPrefetch(index)} />
+        ))}
+      </div>
     </div>
   </main>
-  
   <Footer />
 </Layout>
+
+<style>
+  fieldset {
+    display: flex;
+    padding: .24rem;
+    background: #7d5d9414;
+    box-shadow: inset 0 1px 3px #5437631c;
+    border-radius: 2rem;
+    min-width: 0;
+  }
+  label { flex: 1 0 auto; cursor: pointer; }
+  label span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .42em;
+    min-height: 2.3rem;
+    color: #67566f;
+    font-size: clamp(.78rem, 1.7vw, .9rem);
+    font-weight: 550;
+    border-radius: 2rem;
+  }
+  small { font-variant-numeric: tabular-nums; font-size: .85em; }
+  input:checked + span { color: #863f76; background: #fffffff0; box-shadow: 0 3px 8px #55245f1a; }
+  input:focus-visible + span { outline: 2px solid #8b5cf6; }
+  @media (max-width: 359px) {
+    label span { font-size: .71rem; gap: .25em; }
+  }
+  @media (hover: hover) {
+    label:hover span { color: #8c3f72; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    label span { transition: color .16s, background-color .16s, box-shadow .16s; }
+  }
+  .post-index:has([value=single]:checked) :global([data-kind=series]),
+  .post-index:has([value=series]:checked) :global([data-kind=single]) { display: none; }
+</style>

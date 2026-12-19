@@ -6,6 +6,7 @@ import {
   getPostTags,
   getPostUrl,
   getSearchPreview,
+  getSeriesNavigation,
   getTagKey,
   getTagUrl,
   isSeriesEntry,
@@ -140,6 +141,40 @@ test('series counts and ordering use only visible member articles', () => {
   assert.equal(content.series[0].slug, index.slug);
 });
 
+test('series badges and adjacent links use consecutive public positions even when weights repeat', () => {
+  const index = csPost('course/index.md', { title: 'Course' });
+  const member = (id: string, weight: number, hidden = false) =>
+    csPost(id, { series: ['Course'], weight, hidden });
+  const intro = member('intro.md', 0);
+  const a = member('a.md', 1);
+  const b = member('b.md', 1);
+  const end = member('end.md', 10);
+  const hidden = member('hidden.md', 2, true);
+  const content = createContentIndex({ cs: [index, b, hidden, intro, a, end] });
+  const overview = getSeriesNavigation(index, content);
+  assert.equal(overview.current, undefined);
+  assert.deepEqual(overview.entries.map(({ post, number }) => [post, number]),
+    [[intro, 1], [a, 2], [b, 3], [end, 4]]);
+  const page = getSeriesNavigation(b, content);
+  assert.deepEqual(page.entries, overview.entries);
+  assert.equal(page.current?.number, 3);
+  assert.equal(page.previous, a);
+  assert.equal(page.next, end);
+  assert.equal(getSeriesNavigation(intro, content).previous, undefined);
+  assert.equal(getSeriesNavigation(end, content).next, undefined);
+  assert.equal(getSeriesNavigation(hidden, content).current, undefined);
+});
+
+test('a shared post appears once when navigating multiple series without public indexes', () => {
+  const first = csPost('a.md', { series: ['A'] });
+  const both = csPost('b.md', { series: ['A', 'B'] });
+  const last = csPost('c.md', { series: ['B'] });
+  const page = getSeriesNavigation(both, createContentIndex({ cs: [last, first, both] }));
+  assert.deepEqual(page.entries.map(entry => entry.post), [first, both, last]);
+  assert.equal(page.previous, first);
+  assert.equal(page.next, last);
+});
+
 test('tags count distinct articles across both collections and exclude metadata-only tags', () => {
   const one = csPost('posts/one.md', { tags: ['shared', ' shared ', 'shared', 'e\u0301', 'é', '', ' '] });
   const two = poetryPost('posts/two.md', { tags: ['shared', 'poetry'] });
@@ -149,6 +184,9 @@ test('tags count distinct articles across both collections and exclude metadata-
   assert.deepEqual(getPostTags(one), ['shared', 'é']);
   assert.deepEqual(new Map(content.tags), new Map([['shared', 2], ['é', 1], ['poetry', 1]]));
   assert.deepEqual(content.tags[0], ['shared', 2]);
+  assert.deepEqual(content.tagGroups.get('shared')?.posts, content.posts);
+  assert.deepEqual(content.tagGroups.get('é')?.posts, [one]);
+  assert.equal(content.tagGroups.has('series-only'), false);
 });
 
 test('case variants in one article share a tag while keeping its first written label', () => {

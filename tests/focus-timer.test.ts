@@ -2,8 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   formatTime, initialTimer, maxCustomSeconds, pauseTimer, resetTimer, restoreTimer,
-  selectMode, setCustomSeconds, startTimer, tickTimer, timeMs,
+  selectMode, setCustomSeconds, startTimer, tickTimer, timeMs, timerModeFromHash,
 } from '../src/utils/focus-timer.ts';
+
+test('clock links accept only the three dial names and leave unlinked visits alone', () => {
+  for (const mode of ['countdown', 'stopwatch', 'precision']) {
+    assert.equal(timerModeFromHash('#' + mode), mode);
+  }
+  for (const hash of ['', '#', '#focus', '#constructor', '#stopwatch-old', '#Precision']) {
+    assert.equal(timerModeFromHash(hash), undefined);
+  }
+});
 
 test('switching modes changes only the visible clock and reset affects only that clock', () => {
   const timer = startTimer(initialTimer(), 1000);

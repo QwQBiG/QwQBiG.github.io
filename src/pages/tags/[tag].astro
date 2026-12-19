@@ -5,7 +5,7 @@ import Footer from '../../components/layout/Footer.astro';
 import PostCard from '../../components/content/PostCard.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
 import { loadContent } from '../../utils/load-content';
-import { getPostTags, getTagKey, type Post } from '../../utils/content';
+import { type Post } from '../../utils/content';
 
 interface Props {
   tag: string;
@@ -13,10 +13,10 @@ interface Props {
 }
 
 export async function getStaticPaths() {
-  const { posts, tags } = await loadContent();
-  return tags.map(([tag]) => ({
-    params: { tag: getTagKey(tag) },
-    props: { tag, posts: posts.filter(post => getPostTags(post).some(value => getTagKey(value) === getTagKey(tag))) },
+  const { tagGroups } = await loadContent();
+  return Array.from(tagGroups, ([key, group]) => ({
+    params: { tag: key },
+    props: { tag: group.label, posts: group.posts },
   }));
 }
 
@@ -29,59 +29,63 @@ for (const post of sortedPosts) {
   poemTitles.add(post.data.title);
 }
 
-const pageTitle = `Posts tagged “${tag}” - QwQBiG's World`;
-const pageDescription = `Posts tagged “${tag}”.`;
+const poems = sortedPosts.filter(post => post.collection === 'poetry').length;
+const posts = sortedPosts.length - poems;
+const total = [
+  posts && `${posts} ${posts === 1 ? 'post' : 'posts'}`,
+  poems && `${poems} ${poems === 1 ? 'poem' : 'poems'}`,
+].filter(Boolean).join(' and ');
 ---
 
-<Layout title={pageTitle} description={pageDescription}>
+<Layout title={`#${tag} - QwQBiG's World`} description={`${total} tagged “${tag}”.`}>
   <FloatingNavCard />
-  
-  <main class="flex-1 py-12">
+  <main class="flex-1 pt-24 pb-12">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Page Header -->
-      <div class="text-center mb-12">
-        <div class="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-full text-sm font-medium mb-4">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
-          </svg>
-          Tag
+      <header>
+        <a href="/tags/">← All tags</a>
+        <div>
+          <h1><span>#</span>{tag}</h1>
+          <p>{total}</p>
         </div>
-        <h1 class="font-sans font-bold text-3xl md:text-4xl text-text-primary mb-4">
-          #{tag}
-        </h1>
-        <p class="font-sans text-lg text-text-secondary">
-          {sortedPosts.length} {sortedPosts.length === 1 ? 'post' : 'posts'}
-        </p>
+      </header>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {sortedPosts.map((post, index) => (
+          <PostCard post={post} prefetch={readingListPrefetch(index)}
+            distinguishTitle={post.collection === 'poetry' && repeatedPoemTitles.has(post.data.title)} />
+        ))}
       </div>
-
-      <!-- Posts Grid -->
-      {sortedPosts.length > 0 ? (
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {sortedPosts.map((post, index) => (
-            <PostCard post={post} collection={post.collection} prefetch={readingListPrefetch(index)}
-              distinguishTitle={post.collection === 'poetry' && repeatedPoemTitles.has(post.data.title)} />
-          ))}
-        </div>
-      ) : (
-        <div class="text-center py-16">
-          <p class="text-text-secondary">No posts with this tag yet.</p>
-        </div>
-      )}
-      
-      <!-- Back to Tags -->
-      <div class="text-center mt-12">
-        <a 
-          href="/tags/"
-          class="inline-flex items-center gap-2 text-primary hover:text-primary-dark font-medium"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-          </svg>
-          All tags
-        </a>
-      </div>
+      {sortedPosts.length > 3 && <a href="/tags/" class="mt-6">← All tags</a>}
     </div>
   </main>
-  
   <Footer />
 </Layout>
+
+<style>
+  header { margin-bottom: 1.4rem; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    font-weight: 600;
+    color: #7e3d64;
+  }
+  a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  header div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+  h1 {
+    color: #48354f;
+    font-size: clamp(1.85rem, 4vw, 2.8rem);
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  h1 span { color: #965088; font-weight: 500; margin-right: .05em; }
+  p {
+    background: #ffffff85;
+    border: 1px solid #fff9;
+    padding: .25rem .75rem;
+    border-radius: 1rem;
+    color: #684a76;
+    font-size: .9rem;
+    font-weight: 550;
+  }
+</style>

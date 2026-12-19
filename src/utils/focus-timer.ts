@@ -3,6 +3,15 @@ export const maxCustomSeconds = 99 * 60 + 59;
 
 export type TimerMode = 'countdown' | 'stopwatch' | 'precision';
 
+function isTimerMode(value: unknown): value is TimerMode {
+  return value === 'countdown' || value === 'stopwatch' || value === 'precision';
+}
+
+export function timerModeFromHash(hash: string) {
+  const mode = hash.slice(1);
+  return hash.startsWith('#') && isTimerMode(mode) ? mode : undefined;
+}
+
 interface Stopwatch {
   status: 'idle' | 'running' | 'paused';
   elapsedMs: number;
@@ -137,7 +146,7 @@ export function restoreTimer(serialized: string | null, now: number): TimerState
     const timer = restoreCountdown({ ...saved, customSeconds }, now);
     return tickTimer({ ...initialTimer(), countdown: timer }, now);
   }
-  if (mode !== 'countdown' && mode !== 'stopwatch' && mode !== 'precision') return initialTimer();
+  if (!isTimerMode(mode)) return initialTimer();
   return tickTimer({
     mode,
     countdown: restoreCountdown(saved.countdown ?? {}, now),

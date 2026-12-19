@@ -1,6 +1,6 @@
 import {
   formatTime, initialTimer, pauseTimer, resetTimer, restoreTimer, selectMode,
-  setCustomSeconds, startTimer, tickTimer, timeMs, timerStorageKey as storageKey, type TimerMode, type TimerState,
+  setCustomSeconds, startTimer, tickTimer, timeMs, timerModeFromHash, timerStorageKey as storageKey, type TimerMode, type TimerState,
 } from '../utils/focus-timer';
 
 const statusLabels = { idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Time’s up' };
@@ -186,6 +186,7 @@ export function setupFocusTimer(card: HTMLFormElement) {
     button.addEventListener('click', () => {
       const mode = button.dataset.mode as TimerMode;
       if (timer.mode === mode) return;
+      if (timerModeFromHash(location.hash)) history.replaceState(history.state, '', `#${mode}`);
       save(selectMode(timer, mode));
       syncFields();
       refresh();
@@ -222,6 +223,9 @@ export function setupFocusTimer(card: HTMLFormElement) {
   function restore() {
     origin = Date.now() - performance.now();
     load();
+    // Opening a clock link changes only the view in this tab.
+    const mode = timerModeFromHash(location.hash);
+    if (mode) timer = selectMode(timer, mode);
     syncFields();
     refresh();
   }
@@ -229,6 +233,7 @@ export function setupFocusTimer(card: HTMLFormElement) {
     if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) restore();
   });
   window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  window.addEventListener('hashchange', restore);
   window.addEventListener('pagehide', stopUpdates);
   document.addEventListener('visibilitychange', () => {
     origin = Date.now() - performance.now();
