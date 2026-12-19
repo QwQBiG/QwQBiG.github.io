@@ -11,6 +11,7 @@ export interface Series {
   slug: string;
   pin: boolean;
   postCount: number;
+  latestPost?: CSPost;
   posts: CSPost[];
 }
 
@@ -144,7 +145,10 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
   const posts: Post[] = [...csPosts, ...poetryPosts].sort(compareByDate);
 
   const series: Series[] = seriesEntries.map(entry => {
-    const members = csPosts.filter(post => post.data.series?.includes(entry.data.title)).sort(compareSeriesPosts);
+    const members = csPosts.filter(post => post.data.series?.includes(entry.data.title));
+    // csPosts is chronological. Save the latest article before sorting by chapter.
+    const latestPost = members[0];
+    members.sort(compareSeriesPosts);
     return {
       entry,
       title: entry.data.title,
@@ -152,6 +156,7 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
       slug: entry.slug,
       pin: entry.data.pin,
       postCount: members.length,
+      latestPost,
       posts: members,
     };
   }).sort((a, b) => Number(b.pin) - Number(a.pin) || compareByDate(a.entry, b.entry));
@@ -178,6 +183,12 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
     // This is the oldest dated content, not a claim about when the website launched.
     firstPublishedYear: posts.length ? getPublicationYear(posts[posts.length - 1].data.date) : null,
   };
+}
+
+/** Sort the directory without changing the homepage or the order inside a series. */
+export function getSeriesListing(series: readonly Series[]) {
+  return [...series].sort((a, b) => Number(b.pin) - Number(a.pin)
+    || compareByDate(a.latestPost ?? a.entry, b.latestPost ?? b.entry));
 }
 
 /** Weights can repeat or skip values. Number only the public posts in reading order. */

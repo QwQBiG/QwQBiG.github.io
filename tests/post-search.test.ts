@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { stripTypeScriptTypes } from 'node:module';
 import { runInNewContext } from 'node:vm';
-import { formatDisplayDate } from '../src/utils/date.ts';
+import { formatDate, formatDisplayDate } from '../src/utils/date.ts';
+import { getPostTags, getSearchPreview } from '../src/utils/content.ts';
 
 const script = stripTypeScriptTypes(await readFile(new URL('../src/scripts/post-search.ts', import.meta.url), 'utf8'))
   .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
@@ -49,6 +50,48 @@ function setup(history = { state: {}, replaceState(value: object) { this.state =
   }
   return { input, retry, results, frames, requests, type, paint, respond, window, scrolls, focusCalls };
 }
+
+test('the search endpoint indexes only public memberships and separates equal slugs across collections', async () => {
+  const route = stripTypeScriptTypes(await readFile(new URL('../src/pages/posts.json.ts', import.meta.url), 'utf8'))
+    .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
+  const member = {
+    slug: 'shared', collection: 'cs',
+    data: { title: 'Notes', date: new Date('2026-01-01'), tags: [], series: ['Course', 'Practice', 'Hidden'] },
+  };
+  const response: Response = await runInNewContext(route + '\nGET()', {
+    formatDate, getPostTags, getSearchPreview, Response,
+    loadContent: async () => ({
+      posts: [member, { ...member, collection: 'poetry' }, { ...member, slug: 'unlisted' }],
+      series: [{ title: 'Course', posts: [member] }, { title: 'Practice', posts: [member] }],
+    }),
+  });
+  const index = await response.json();
+  assert.deepEqual(index[0].series, ['Course', 'Practice']);
+  assert.ok(!('series' in index[1]) && !('series' in index[2]));
+  assert.doesNotMatch(JSON.stringify(index), /Hidden/);
+});
+
+test('a series can match alone or alongside a title, with only matching names shown and escaped', async () => {
+  const page = setup();
+  await page.respond(Response.json([
+    { ...posts[0], title: '范围循环', series: ['C++的世界 <A&B>', 'Practice'] },
+    { ...posts[0], title: '诗', collection: 'poetry', slug: 'verse', tags: [] },
+  ]));
+  page.type('Ｃ＋＋的世界');
+  page.paint();
+  assert.match(page.results.innerHTML, /search-result-kind">Post<\/span>/);
+  assert.match(page.results.innerHTML, /search-result-series"><mark[^>]*>C\+\+的世界<\/mark> &lt;A&amp;B&gt;/);
+  assert.doesNotMatch(page.results.innerHTML, /Practice|verse/);
+  page.type('practice 循环');
+  page.paint();
+  assert.match(page.results.innerHTML, /<mark[^>]*>Practice<\/mark>/);
+  assert.match(page.results.innerHTML, /范围<mark[^>]*>循环<\/mark>/);
+  assert.doesNotMatch(page.results.innerHTML, /C\+\+的世界/);
+  page.type('示例');
+  page.paint();
+  assert.match(page.results.innerHTML, /search-result-kind">Poem<\/span>/);
+  assert.doesNotMatch(page.results.innerHTML, /search-result-series/);
+});
 
 test('the next paint shows the latest query, including while the article index is loading', async () => {
   const page = setup();
@@ -378,4 +421,16 @@ test('a delayed return focuses the surviving result once unless the reader takes
     page.paint();
     assert.ok(page.focusCalls.length <= 1, 'later edits never reclaim focus');
   }
+});
+
+test('an empty search offers each public series once and escapes its title', async () => {
+  const page = setup();
+  await page.respond(Response.json([
+    { ...posts[0], series: ['A & <B>'] },
+    { ...posts[0], slug: 'other', series: ['A & <B>', 'Second'] },
+  ]));
+  page.paint();
+  assert.equal(page.results.innerHTML.match(/data-series-query/g)?.length, 2);
+  assert.match(page.results.innerHTML, />A &amp; &lt;B&gt;<\/button>/);
+  assert.match(page.results.innerHTML, />Second<\/button>/);
 });

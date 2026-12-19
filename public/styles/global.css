@@ -485,21 +485,20 @@ body {
 /*——————————————————————————————————————————————
                 搜索页面样式
 ——————————————————————————————————————————————*/
-.search-input-wrapper {
-  position: relative;
-  max-width: 600px;
-  margin: 0 auto 2rem;
-}
+.search-input-wrapper { position: relative; }
 
 .search-input {
   width: 100%;
-  padding: 1rem 1.5rem 1rem 3rem;
+  padding: .6rem .95rem .6rem 2.7rem;
+  min-height: 2.75rem;
+  user-select: text;
+  -webkit-user-select: text;
   font-size: 1rem;
   color: var(--text-primary);
   background: var(--bg-secondary);
-  border: 2px solid var(--border-color);
-  border-radius: 1rem;
-  transition: all 0.2s ease;
+  border: 1px solid white;
+  border-radius: 2rem;
+  transition: border-color .2s, box-shadow .2s;
 }
 
 .search-input:focus {
@@ -510,19 +509,53 @@ body {
 
 .search-input-icon {
   position: absolute;
+  z-index: 1;
   left: 1rem;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--text-muted);
+  color: #785486;
+  pointer-events: none;
 }
 
+.search-input::placeholder { color: #806c88; }
 .search-results {
+  --text-muted: #745c70;
+  --text-secondary: #63586c;
+  --color-primary: #903857;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 1rem;
 }
 
+.search-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.search-suggestions h2 { width: 100%; font-weight: 600; color: #5b425e; margin: .35rem 0 .25rem; }
+.search-suggestions button {
+  min-height: 2.5rem;
+  padding: .45rem 1rem;
+  color: #633961;
+  border-radius: 2rem;
+  background: #ffffff94;
+  border: 1px solid #fffb;
+}
+.search-suggestions button:is(:hover,:focus-visible) { background: #fff; }
+.search-result-byline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .45rem;
+  font-size: .82rem;
+  color: #734c87;
+}
+.search-result-kind { color: #913959; font-weight: 600; }
 .search-result-item {
-  padding: 1.5rem;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  scroll-margin-top: 6rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 1rem;
@@ -549,7 +582,8 @@ body {
 
 .search-result-meta {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
   margin-top: 0.75rem;
   font-size: 0.75rem;
   color: var(--text-muted);

@@ -1,9 +1,9 @@
 ---
-interface Props { kind: 'posts' | 'tags'; title: string }
-const { kind, title } = Astro.props;
+interface Props { kind?: 'posts' | 'tags'; title: string; compact?: boolean }
+const { kind, title, compact } = Astro.props;
 ---
 
-<header class="browse-header">
+<header class:list={["browse-header", { compact }]}>
   <h1>{title}<slot name="count" /></h1>
   <div class="controls"><slot /></div>
   <svg class="illustration" viewBox="0 0 244 144" fill="none" aria-hidden="true" focusable="false">
@@ -39,7 +39,7 @@ const { kind, title } = Astro.props;
           <path d="M108 77 95 89l13 12m38-24 13 12-13 12m-13-31-13 38" stroke="url(#browse-ink)" stroke-width="6"/>
         </g>
       </g>
-    ) : (
+    ) : kind === 'tags' ? (
       <g stroke="#fff" stroke-width="1.6">
         <defs>
           <path id="browse-tag" fill-rule="evenodd" d="M-35 13Q-35 9-31 5L-11-13Q0-22 11-13L31 5Q35 9 35 13V81Q35 93 23 93H-23Q-35 93-35 81ZM-6 4a6 6 0 1 0 12 0 6 6 0 1 0-12 0"/>
@@ -57,7 +57,7 @@ const { kind, title } = Astro.props;
         <path d="M100 41C85 3 135 6 117 45M117 45C143 0 152 18 142 39" stroke="#977ea6" stroke-width="4" stroke-linecap="round"/>
         <path d="M100 40C85 2 135 5 117 44M117 44C143-1 152 17 142 38" stroke-linecap="round"/>
       </g>
-    )}
+    ) : <slot name="art" />}
   </svg>
 </header>
 
@@ -97,6 +97,9 @@ const { kind, title } = Astro.props;
     h1 { padding-left: .35rem; font-size: clamp(1.21rem, 6.5vw, 2.15rem); }
     .illustration { top: 26%; right: .4rem; width: min(26%, 6rem); }
     .controls { max-width: none; }
+    .compact { gap: .45rem; padding-block: 1.3rem; }
+    .compact .controls { max-width: 65%; }
+    .compact .illustration { top: 50%; width: 32%; right: 2%; }
   }
 </style>
 

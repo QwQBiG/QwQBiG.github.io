@@ -9,6 +9,7 @@ interface SearchPost {
   collection: 'cs' | 'poetry';
   date: string;
   tags?: string[];
+  series?: string[];
 }
 
 type SearchField = HTMLInputElement & {
@@ -37,8 +38,12 @@ function highlight(text: string, pattern: RegExp) {
   return html + escapeHtml(text.slice(end));
 }
 
-function resultCard(post: SearchPost, pattern: RegExp, visibleTags: string[], preview?: string) {
+function resultCard(post: SearchPost, pattern: RegExp, visibleTags: string[], matchedSeries: string[], preview?: string) {
   return `<a href="/${escapeHtml(post.collection)}/${escapeHtml(post.slug)}/" class="search-result-item block">
+    <div class="search-result-byline">
+      <span class="search-result-kind">${post.collection === 'poetry' ? 'Poem' : 'Post'}</span>
+      ${matchedSeries.length ? `<span class="search-result-series">${matchedSeries.map(name => highlight(name, pattern)).join(', ')}</span>` : ''}
+    </div>
     <h3 class="search-result-title">${highlight(post.title, pattern)}</h3>
     ${preview ? `<p class="search-result-excerpt">${highlight(preview, pattern)}</p>` : ''}
     <div class="search-result-meta">
@@ -59,11 +64,12 @@ function normalizeSearchText(text: string) {
 function indexPost(post: SearchPost) {
   const title = normalizeSearchText(post.title);
   const tags = (post.tags ?? []).map(normalizeSearchText);
+  const series = (post.series ?? []).map(normalizeSearchText);
   const description = normalizeSearchText(post.description ?? '');
   const excerpt = post.excerpt && normalizeSearchText(post.excerpt);
-  const fields = [title, description, ...tags];
+  const fields = [title, description, ...tags, ...series];
   if (excerpt) fields.push(excerpt);
-  return { post, title, fields, tags, description, excerpt };
+  return { post, title, fields, tags, series, description, excerpt };
 }
 
 let posts: ReturnType<typeof indexPost>[] | undefined;
@@ -106,7 +112,11 @@ export function initializePostSearch(
     if (renderedQuery !== undefined && renderedQuery === query) return;
     renderedQuery = posts && !failed ? query : undefined;
     if (!query) {
-      results.innerHTML = message('Type to search.');
+      const names = [...new Set(posts?.flatMap(({ post }) => post.series ?? []))];
+      results.innerHTML = names.length
+        ? `<section class="search-suggestions"><h2>Search by series</h2>${names.map(name =>
+            `<button type="button" data-series-query>${escapeHtml(name)}</button>`).join('')}</section>`
+        : message('Type to search.');
     } else if (failed) {
       results.innerHTML = message('Couldn’t load the posts. <button type="button" class="underline">Try again</button>');
       results.querySelector('button')?.addEventListener('click', loadPosts, { once: true, signal });
@@ -120,14 +130,15 @@ export function initializePostSearch(
       const titleMatches: string[] = [];
       const phraseMatches: string[] = [];
       const otherMatches: string[] = [];
-      for (const { post, title, fields, tags, description, excerpt } of posts) {
+      for (const { post, title, fields, tags, series, description, excerpt } of posts) {
         if (!terms.every(term => fields.some(field => field.includes(term)))) continue;
 
         const originalTags = post.tags ?? [];
         const matchedTags = originalTags.filter((_, i) => terms.some(term => tags[i].includes(term)));
         const visibleTags = [...new Set([...matchedTags, ...originalTags])].slice(0, 3);
+        const matchedSeries = (post.series ?? []).filter((_, i) => terms.some(term => series[i].includes(term)));
         const showExcerpt = excerpt && phrases.some(phrase => excerpt.includes(phrase) && !description.includes(phrase));
-        const card = resultCard(post, pattern, visibleTags, showExcerpt ? post.excerpt : post.description);
+        const card = resultCard(post, pattern, visibleTags, matchedSeries, showExcerpt ? post.excerpt : post.description);
         if (title === query) titleMatches.push(card);
         else if (terms.length === 1 || fields.some(field => field.includes(query))) phraseMatches.push(card);
         else otherMatches.push(card);
@@ -192,7 +203,14 @@ export function initializePostSearch(
 
   results.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a.search-result-item');
+    const target = event.target as Element | null;
+    if (target?.hasAttribute?.('data-series-query')) {
+      input.value = target.textContent ?? '';
+      updateQuery();
+      if (event.detail === 0) input.focus();
+      return;
+    }
+    const link = target?.closest<HTMLAnchorElement>('a.search-result-item');
     if (link && !link.target && !link.hasAttribute('download')) {
       rememberQuery(input.value, event.detail === 0 && document.activeElement === link ? link.getAttribute('href')! : undefined);
     }
