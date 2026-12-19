@@ -103,23 +103,22 @@ function compareCodePoints(a: string, b: string): number {
   return left.length - right.length;
 }
 
-function getTagCounts(posts: readonly Post[]): [string, number][] {
-  const counts = new Map<string, { label: string; count: number }>();
+function groupByTag(posts: readonly Post[]) {
+  const groups = new Map<string, { label: string; posts: Post[] }>();
   for (const post of posts) {
     const seen = new Set<string>();
     for (const rawTag of post.data.tags) {
       const label = normalizeTagLabel(rawTag);
       const key = getTagKey(label);
       if (!key) continue;
-      const current = counts.get(key) ?? { label, count: 0 };
+      const current = groups.get(key) ?? { label, posts: [] };
       if (compareCodePoints(label, current.label) < 0) current.label = label;
-      if (!seen.has(key)) current.count += 1;
-      counts.set(key, current);
+      if (!seen.has(key)) current.posts.push(post);
+      groups.set(key, current);
       seen.add(key);
     }
   }
-  const tags: [string, number][] = [...counts.values()].map(({ label, count }) => [label, count]);
-  return tags.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+  return groups;
 }
 
 function compareSeriesPosts(a: CSPost, b: CSPost): number {
@@ -157,7 +156,9 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
     };
   }).sort((a, b) => Number(b.pin) - Number(a.pin) || compareByDate(a.entry, b.entry));
 
-  const tags = getTagCounts(posts);
+  const tagGroups = groupByTag(posts);
+  const tags: [string, number][] = [...tagGroups.values()].map(group => [group.label, group.posts.length]);
+  tags.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
   const tagUrls = new Map(tags.map(([label]) => [getTagKey(label), getTagUrl(label)]));
 
   return {
@@ -172,6 +173,7 @@ export function createContentIndex({ cs = [], poetry = [] }: ContentCollections)
     pinnedSeries: series.filter(entry => entry.pin),
     tags,
     tagUrls,
+    tagGroups,
     latestPosts: posts.slice(0, 3),
     // This is the oldest dated content, not a claim about when the website launched.
     firstPublishedYear: posts.length ? getPublicationYear(posts[posts.length - 1].data.date) : null,

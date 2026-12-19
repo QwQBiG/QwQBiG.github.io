@@ -77,14 +77,3 @@ const filters = [
   .post-index:has([value=single]:checked) :global([data-kind=series]),
   .post-index:has([value=series]:checked) :global([data-kind=single]) { display: none; }
 </style>
-
-<script>
-  function setupPostFilter() {
-    const choices = document.querySelectorAll<HTMLInputElement>('input[name=post-filter]');
-    for (const choice of choices) {
-      if (choice.value === history.state?.postFilter) choice.checked = true;
-      choice.onchange = () => history.replaceState({ ...history.state, postFilter: choice.value }, '');
-    }
-  }
-  document.addEventListener('astro:page-load', setupPostFilter);
-</script>

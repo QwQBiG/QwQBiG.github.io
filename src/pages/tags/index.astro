@@ -2,46 +2,126 @@
 import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/layout/Footer.astro';
 import FloatingNavCard from '../../components/layout/FloatingNavCard.astro';
+import BrowseHeader from '../../components/content/BrowseHeader.astro';
 import ContentIcon from '../../components/ui/ContentIcon.astro';
 import { loadContent } from '../../utils/load-content';
 import { getTagUrl } from '../../utils/content';
 
-const { tags: sortedTags } = await loadContent();
-
-const pageTitle = "Tags - QwQBiG's World";
-const pageDescription = "Browse posts by tag.";
+const { tags } = await loadContent();
 ---
 
-<Layout title={pageTitle} description={pageDescription}>
+<Layout title="Tags - QwQBiG's World" description="Find posts and poems by tag.">
   <FloatingNavCard />
-  
-  <main class="flex-1 py-12">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Page Header -->
-      <div class="text-center mb-12">
-        <h1 class="font-sans font-bold text-3xl md:text-4xl text-text-primary mb-4 inline-flex items-center gap-3">
-          <ContentIcon name="tag" />Tags
-        </h1>
-        <p class="font-sans text-lg text-text-secondary">
-          {sortedTags.length} {sortedTags.length === 1 ? 'tag' : 'tags'}
-        </p>
-      </div>
+  <main class="flex-1 pt-24 pb-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <BrowseHeader title="Tags" kind="tags">
+        <span slot="count" id="tag-count" aria-live="polite" aria-atomic="true">{tags.length}</span>
+        <div class="tag-search" role="search">
+          <ContentIcon name="search" class="w-5 h-5" />
+          <input id="tag-query" type="search" placeholder="Find a tag" aria-label="Find a tag"
+            autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="tag-list" />
+          <button type="button" hidden aria-label="Clear search">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </BrowseHeader>
 
-      <!-- Tag Cloud -->
-      <div class="tag-cloud">
-        {sortedTags.map(([tag, count]) => (
-          <a 
-            href={getTagUrl(tag)}
-            class="tag-cloud-item"
-            style={`font-size: ${Math.max(0.875, Math.min(1.5, 0.875 + count * 0.05))}rem;`}
-          >
-            {tag}
-            <span class="tag-cloud-count">{count}</span>
+      <div id="tag-list">
+        {tags.map(([tag, count]) => (
+          <a href={getTagUrl(tag)} class:list={{ frequent: count >= 10 }}>
+            <span>{tag}</span><small>{count}</small>
           </a>
         ))}
       </div>
+      <p id="no-tags" hidden>No matching tags. Try a different spelling.</p>
     </div>
   </main>
-  
   <Footer />
 </Layout>
+
+<style>
+  #tag-count {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: .8rem;
+    padding: .15rem .6rem;
+    background: #9972c421;
+    border-radius: 1rem;
+    color: #74538b;
+    font: 600 .92rem/1.5 var(--font-sans, sans-serif);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+  }
+  .tag-search {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding-left: 1rem;
+    border: 1px solid #fff;
+    border-radius: 2rem;
+    color: #785486;
+    background: #ffffffb0;
+    box-shadow: 0 5px 15px -9px #70427b50;
+  }
+  .tag-search:focus-within { border-color: #ad76bf; box-shadow: 0 0 0 3px #b474c922; }
+  input {
+    min-width: 0;
+    flex: 1;
+    height: 2.65rem;
+    font-size: 1rem;
+    color: #49384e;
+    background: transparent;
+    outline: none;
+    caret-color: currentColor;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input::placeholder { color: #806c88; }
+  input::-webkit-search-cancel-button { -webkit-appearance: none; }
+  button { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: 50%; }
+  #tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .46rem .58rem .46rem 1rem;
+    border: 1px solid #ffffffb3;
+    border-radius: 2rem;
+    background: #ffffff82;
+    box-shadow: inset 0 1px 1px #ffffff80, 0 6px 12px -10px #75346352;
+    color: #513f5e;
+    font-size: .96rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 6rem;
+  }
+  small {
+    min-width: 1.5rem;
+    text-align: center;
+    border-radius: 1rem;
+    background: #ffffff94;
+    padding: .12rem .34rem;
+    color: #775487;
+    font-size: .78rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .frequent { background: linear-gradient(120deg, #ffffffe0, #fff4f9ae); color: #883859; }
+  .frequent small { background: #f5d1df96; color: #953d62; }
+  a:is(:hover, :focus-visible), button:hover { background: #fffe; color: #983a65; }
+  #no-tags { padding: 1rem; text-align: center; color: #54435e; }
+  [hidden] { display: none; }
+  @media (max-width: 639px) {
+    #tag-list { gap: .5rem; }
+    a { gap: .45rem; font-size: .9rem; padding: .5rem .48rem .5rem .8rem; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    a { transition: transform .2s, box-shadow .2s; }
+    a:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -12px #a351865e; }
+  }
+</style>

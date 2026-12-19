@@ -184,6 +184,9 @@ test('tags count distinct articles across both collections and exclude metadata-
   assert.deepEqual(getPostTags(one), ['shared', 'é']);
   assert.deepEqual(new Map(content.tags), new Map([['shared', 2], ['é', 1], ['poetry', 1]]));
   assert.deepEqual(content.tags[0], ['shared', 2]);
+  assert.deepEqual(content.tagGroups.get('shared')?.posts, content.posts);
+  assert.deepEqual(content.tagGroups.get('é')?.posts, [one]);
+  assert.equal(content.tagGroups.has('series-only'), false);
 });
 
 test('case variants in one article share a tag while keeping its first written label', () => {
