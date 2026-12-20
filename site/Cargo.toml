@@ -1,0 +1,18 @@
+[package]
+name = "homepage"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dioxus = { version = "=0.7.10", default-features = false, features = ["macro", "html", "signals"] }
+dioxus-ssr = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde-saphyr = "3"
+walkdir = "3"
+percent-encoding = "2"
+anyhow = "1"
+unicode-normalization = "0.1"
+icu_collator = "2"
+icu_locale = "2"
+chrono = { version = "0.4", default-features = false, features = ["std"] }

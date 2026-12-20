@@ -1,0 +1,58 @@
+name: Check homepage
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  homepage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and the WebAssembly target
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen
+        working-directory: ${{ runner.temp }}
+        run: |
+          tool=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+          curl --fail --location --silent --show-error --retry 3 -o wasm-bindgen.tar.gz \
+            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz"
+          echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz' | sha256sum --check
+          tar -xzf wasm-bindgen.tar.gz "$tool/wasm-bindgen"
+          echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"
+
+      - name: Check, test and build from the snapshot
+        run: |
+          mkdir -p target
+          echo keep > target/keep
+          ./build.sh check
+          test -s dist/index.html
+          test -s dist/pkg/home.js
+          test -s dist/pkg/home_bg.wasm
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' dist/pkg/home_bg.wasm; then
+            echo 'A local build path leaked into WebAssembly.'
+            exit 1
+          fi
+          sha256sum dist/index.html site/home.yaml > "$RUNNER_TEMP/before.sha256"
+
+      - name: Verify missing content cannot replace the snapshot
+        run: |
+          if CONTENT_DIR="$RUNNER_TEMP/missing-content" ./build.sh snapshot; then
+            exit 1
+          fi
+          sha256sum --check "$RUNNER_TEMP/before.sha256"
+
+      - name: Verify cleanup is confined to the current build
+        if: always()
+        run: |
+          test "$(cat target/keep)" = keep
+          test -z "$(find target -mindepth 1 ! -name keep -print -quit)"

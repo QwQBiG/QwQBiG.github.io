@@ -1,0 +1,118 @@
+mod cards;
+mod content;
+mod home;
+
+use anyhow::{Result, bail};
+use dioxus::prelude::*;
+use std::{env, fs, path::Path};
+
+// The home page owns these rules. Deliver them with the first document
+// so painting the portrait never has to wait for a second round trip.
+const HOME_CSS: &str = concat!(
+    include_str!("../../static/styles/utilities.css"),
+    include_str!("../../static/styles/home.css"),
+    include_str!("../../static/styles/fonts.css")
+);
+
+fn page(data: &content::HomeData) -> Element {
+    rsx! {
+            head {
+                meta { charset: "utf-8" }
+                meta { name: "viewport", content: "width=device-width, initial-scale=1.0" }
+                meta { name: "color-scheme",content:"only light" }
+                title { "QwQBiG's World" }
+                meta { name:"description",content:"Notes on computer science, algorithms, programming, and embedded systems." }
+                link { rel:"canonical", href:"https://iqwqi.win/" }
+                link { rel:"icon", href:"/generated/site/avatar-160.webp", "type":"image/webp" }
+                link { rel:"preload","as":"image","type":"image/avif",
+                    "imagesrcset":"/generated/site/portrait-smile-192.avif 192w, /generated/site/portrait-smile-352.avif 352w, /generated/site/portrait-smile-528.avif 528w, /generated/site/portrait-smile.avif 640w",
+                    "imagesizes":"(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem",
+                    "fetchpriority":"high"
+                }
+                link { rel:"preload","as":"image", href:"/generated/site/avatar-160.webp",media:"(min-width: 924px)" }
+                for font in ["home-sans", "home-serif", "home-serif-italic"] {
+                    link { rel:"preload", "as":"font", "type":"font/woff2", href:"/fonts/{font}.woff2", "crossorigin":"anonymous" }
+                }
+                link { rel:"modulepreload", href:"/pkg/home.js" }
+                link { rel:"preload","as":"fetch","type":"application/wasm","crossorigin":"anonymous", href:"/pkg/home_bg.wasm" }
+                style { dangerous_inner_html: HOME_CSS }
+                style { id: "passive-mode", media: "(scripting: none)",
+                    dangerous_inner_html: include_str!("../../static/styles/passive.css")
+                }
+            }
+            body { class: "gradient-bg", "data-home": "",
+                {home::home(data)}
+                script { dangerous_inner_html: include_str!("boot.js") }
+            }
+    }
+}
+
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let data = match args.as_slice() {
+        [] => content::snapshot()?,
+        [dir] if !dir.as_encoded_bytes().starts_with(b"-") => content::load(Path::new(dir))?,
+        [flag, dir] if flag == "--update-snapshot" => {
+            content::update_snapshot(Path::new(dir))?;
+            println!("Updated site/home.yaml");
+            return Ok(());
+        }
+        _ => bail!("usage: homepage [CONTENT_DIR | --update-snapshot CONTENT_DIR]"),
+    };
+    let markup = dioxus_ssr::render_element(page(&data));
+    fs::create_dir_all("dist")?;
+    fs::write(
+        "dist/index.html",
+        format!(
+            "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\" data-home style=\"color-scheme:only light\">{markup}</html>\n"
+        ),
+    )?;
+    println!(
+        "{} posts, {} series, {} tags, {} poems",
+        data.posts, data.series, data.tags, data.poems
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checked_in_snapshot_renders_the_published_homepage() -> Result<()> {
+        let data = content::snapshot()?;
+        let post = data.latest.as_ref().expect("missing latest post");
+        assert!(data.posts + data.poems > 0);
+        assert!(post.href.starts_with("https://iqwqi.win/"));
+        assert!(data.popular.len() <= 8);
+        let html = dioxus_ssr::render_element(page(&data));
+        assert!(html.contains(&post.href));
+        for tag in &data.popular {
+            assert!(tag.href.starts_with("https://iqwqi.win/tags/"));
+            assert!(html.contains(&tag.href));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn html_has_links_and_media_before_wasm_and_escapes_metadata() {
+        let html = dioxus_ssr::render_element(page(&content::HomeData {
+            posts: 1,
+            series: 0,
+            poems: 0,
+            tags: 1,
+            latest: None,
+            popular: vec![content::Tag {
+                label: "<test-tag>".into(),
+                count: 1,
+                href: "/tags/example/".into(),
+            }],
+        }));
+        assert_eq!(html.matches("data-stat=").count(), 4);
+        assert!(html.contains("https://iqwqi.win/cs/"));
+        assert!(html.contains("portrait-smile.webp"));
+        assert!(html.contains("<audio"));
+        assert!(html.contains("&#60;test-tag&#62;"));
+        assert!(!html.contains("<test-tag>"));
+    }
+}

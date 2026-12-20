@@ -1,0 +1,23 @@
+[workspace]
+members = ["site", "browser"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+lto = "thin"
+opt-level = "s"
+panic = "abort"
+strip = "debuginfo"
+
+[profile.web]
+inherits = "release"
+lto = true
+opt-level = "z"
+codegen-units = 1
