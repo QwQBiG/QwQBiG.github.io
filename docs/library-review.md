@@ -31,7 +31,7 @@
 
 **音频**　[原站](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/components/widgets/MusicWidget.astro#L6-L17)对每种编码分别计算 SHA-256，取十六进制前 12 位。[Rust 首页](../site/src/home/widgets.rs)暂时手写这两个值。实算 MP3 为 `e2b3de65066e`，AAC 为 `c1872a1531e4`，目前均匹配。以后同名换歌若漏改版本，[播放器](../browser/src/music.rs)仍可能读到旧缓存。迁移时在原生构建阶段按原规则生成，验证未改的格式仍命中缓存、只更新一种格式时只变一个 URL。
 
-**模块**　[HTML 预加载](../site/src/main.rs)与[启动脚本](../site/src/boot.js)使用固定 URL。生成的 JS 按 `new URL('home_bg.wasm', import.meta.url)` 定位 WASM，只给 JS 加查询参数不会把版本传给 WASM。
+**模块**　[HTML 预加载](../site/src/main.rs)与[启动模块](../startup/src/lib.rs)共享版本目录。生成的 JS 按 `new URL('home_bg.wasm', import.meta.url)` 定位 WASM，只给 JS 加查询参数不会把版本传给 WASM。
 
 在 wasm-bindgen 和可选的 wasm-opt 完成后，原生构建端启用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `xxhash` 功能。先读 JS，再读 WASM，用 `xxh3_128` 对两个文件的名称、长度和内容计算一个共同的缓存标识。用同一份清单生成两处预加载和一次动态导入。将两个文件放在 `/pkg/<version>/` 下，保留它们的相对文件名。
 

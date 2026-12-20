@@ -485,6 +485,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "hashcrew"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f73782af6df9e45939f4e6206b646f3cbab68c2cc5c0c375dab045800cafb018"
+
+[[package]]
 name = "home-browser"
 version = "0.1.0"
 dependencies = [
@@ -499,9 +505,11 @@ name = "homepage"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64",
  "chrono",
  "dioxus",
  "dioxus-ssr",
+ "hashcrew",
  "icu_collator",
  "icu_locale",
  "percent-encoding",
@@ -1032,6 +1040,15 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "startup"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+ "web-sys",
+]
 
 [[package]]
 name = "subsecond"

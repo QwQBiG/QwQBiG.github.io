@@ -8,7 +8,7 @@
 
 ## 运行首页
 
-构建时，Dioxus 把首页渲染成静态 HTML。页面打开后，Rust 编译出的 WebAssembly 接管播放器、立绘、时钟和日历。下载期间的第一次点击暂由一小段[启动脚本](site/src/boot.js)处理。
+构建时，Dioxus 把首页渲染成静态 HTML。页面打开后，Rust 编译出的 WebAssembly 接管播放器、立绘、时钟和日历。[启动模块](startup/src/lib.rs)随首页一起下载，主模块就绪前也能播放音乐、记住立绘点击。
 
 使用 Rust 1.100.1 和下列工具即可复现本地构建。无需 Node.js 或原站仓库。安装 Binaryen 后，脚本会自动调用 `wasm-opt` 压缩 WASM。
 

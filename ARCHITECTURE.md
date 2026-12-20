@@ -35,7 +35,7 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 | `site/src/content.rs` | 默认读取已发布的首页快照。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
 | `static/styles/` | 基于原站 0c220e6 的首页 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
-| `site/src/boot.js` | 临时接住播放手势和表情点击，Rust 接管后移除监听。除这段手写桥接外，浏览器 JS 由 wasm-bindgen 生成 |
+| `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
 | `browser/src/date.rs` | 按访客本地时间更新时钟和月历，手机日历到视口附近再填充 |
@@ -51,8 +51,6 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 ## 迁移原则
 
 站点组件、内容转换、状态管理和交互优先用 Rust 实现。保留 Markdown、CSS、字体和媒体。为每个手写脚本记录用途、移除条件和验证办法。由 wasm-bindgen 生成的加载代码只随构建产物分发。
-
-下一次播放器实验将尝试移除 `boot.js`。验收时人为延迟 WASM，检查首次点击能否立即出声、切换表情是否漏点、加载失败时能否继续操作。未通过前保留现有实现。
 
 后续评论区使用 Rust 客户端对接现有 Waline 服务，沿用原路径。图表优先在构建时渲染，遇到不兼容的 Mermaid 语法时，先核对原文和图意，再调整对应 Markdown。
 
