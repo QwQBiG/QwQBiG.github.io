@@ -915,8 +915,7 @@ html[data-home-return-motion] #navCard[data-home] .nav-link[data-home] span[data
 #home-cards:has(> #navCard.nav-card-layout-change) > :not(#navCard) {
   opacity: 0;
   scale: .97;
-  visibility: hidden;
-  transition: opacity .25s cubic-bezier(.4,0,.2,1), scale .25s cubic-bezier(.4,0,.2,1), visibility .25s;
+  transition: opacity .25s cubic-bezier(.4,0,.2,1), scale .25s cubic-bezier(.4,0,.2,1);
 }
 [data-ready="failed"] .music-bar[hidden],
 [data-ready="failed"] .portrait-expression-button[hidden] {

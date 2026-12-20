@@ -121,12 +121,25 @@ fn ring(reduced: &MediaQueryList) {
     });
 }
 
+// Nested hover transitions can keep a link clickable after its card fades.
+fn set_siblings_inert(inert: bool) {
+    let cards = by_id("home-cards").children();
+    for i in 0..cards.length() {
+        if let Some(card) = cards.item(i)
+            && card.id() != "navCard"
+        {
+            let _ = card.toggle_attribute_with_force("inert", inert);
+        }
+    }
+}
+
 fn reset_nav() {
     let nav = by_id("navCard");
     let _ = nav
         .class_list()
         .remove_2("nav-card-layout-change", "gpu-accelerated");
     let _ = nav.remove_attribute("aria-busy");
+    set_siblings_inert(false);
     let _ = by_id("home-cards")
         .style()
         .remove_property("--home-nav-slot-height");
@@ -202,6 +215,7 @@ fn navigation(reduced: MediaQueryList) {
                 &format!("{}px", nav.offset_height()),
             );
         }
+        set_siblings_inert(true);
         let _ = nav.set_attribute("aria-busy", "true");
         let _ = nav
             .class_list()
