@@ -24,6 +24,7 @@ site/src/articles.rs + listing.rs + reader.rs └─ dist/cs/**/index.html
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
 reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
+comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
 static/              → dist/{fonts,generated,music,diagrams}
 ```
 
@@ -37,6 +38,8 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
 | `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
+| `reading-browser/src/` | 文章导航、代码搜索、目录、图表交互和讨论区的按需加载 |
+| `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
 | `browser/src/date.rs` | 按访客本地时间更新时钟和月历，手机日历到视口附近再填充 |
@@ -61,15 +64,17 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 - **输入与输出**　`content.rs` 只把白名单元数据写入快照，正文另从本地公开 Markdown 或经过检查的样本读取。刷新快照不会复制文章。每次构建都记录实际生成的路径，切回样本构建时清除上次多出的正文。缺正文或内容不受支持时保留线上链接。
 - **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。现有 12 处 Mermaid 图使用 11 份从原站导出的静态 SVG，由源文本指纹匹配。修改或增加图表后需核对 SVG 并更新 `figures.rs`，否则该篇继续打开原站。浏览器无需执行 Mermaid。
-- **导航**　阅读区共用一份带版本的 CSS 和一个 WASM 入口。预取和点击通过 Asyncband singleflight 合并。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
+- **导航**　阅读区共用基础样式和阅读入口，讨论区按需加载。预取和点击通过 Asyncband singleflight 合并。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
 - **操作**　手机与桌面共用同一份目录。搜索只在需要时创建匹配高亮。表格、代码和长公式可独立滚动。无脚本时仍能阅读正文、跳到章节、查看原图、沿系列翻页。
-- **评论**　接近评论区再匿名读取原路径下的 Waline 公开评论。一级评论每页 8 条，回复默认折叠，每次再显示 5 条。网络错误可以重试。预览只读，登录、写入和审核留在原站。
+- **评论**　距评论区 900 像素内加载独立的 CSS、绑定与 WASM，三个文件和阅读模块共用版本。样式和模块就绪后接管静态链接。距列表 500 像素内读取原路径下的 Waline 评论，每页 8 条一级评论。服务一次返回该页的子回复，展开时每次创建 5 条回复的 DOM。折叠状态跟随缓存的正文节点，未展示的数据由以线程节点为键的 WeakMap 保管。
+- **身份**　使用 Waline 的登录界面。移动端请求新标签页，桌面端请求弹窗。只接受来自指定 Waline 源和当前登录窗口的消息。沿用 `WALINE_USER`，选中记住登录时使用本地存储，其他情况优先保存在当前标签页。登录变化时刷新列表，旧会话的读取结果不可覆盖新会话。
+- **写入**　正文路径沿用末尾斜线。回复同时传直接父评论 `pid`、一级评论 `rid` 和被回复者 `at`。写入不合并、不自动重发。浏览器仅向配置的 Waline API 发送登录凭证，禁止请求跟随重定向。审核功能在 Waline 后台。
 
 ## 迁移原则
 
 页面、事件处理、状态和加载失败处理使用 Rust。保留 Markdown、CSS、字体和媒体。构建脚本用 wasm-bindgen 生成浏览器绑定。原生构建端将 web 目标的默认初始化函数改为模块自动调用，并把首页启动 WASM 编为 data URL。该步骤依赖固定的 CLI 输出格式，升级工具时要重验。页面仍需要浏览器执行生成的 JS。
 
-评论写入迁移前仍需单独验收登录回调、身份、草稿与上传。
+评论编辑器的预览显示原文与本地图片，服务端按 Markdown 处理。一次可选一张不超过 128,000 字节的 PNG、JPEG 或 WebP。列表只输出文本和允许的内嵌图片。样式或模块失败时保留原站同一路径入口。
 
 ## 已确定的技术选型
 
@@ -91,7 +96,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
 2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
-3. **阅读系统**。技术文章和系列阅读已接入。接下来验证真机阅读、长列表内存与评论写入。
+3. **阅读系统**。技术文章和系列阅读已接入。下一步用真机和隔离服务验证 OAuth 跳转、软键盘、真实写入和长时间阅读的内存占用。
 4. **画廊与其他页面**。按页面拆分 WASM 入口，验证手势、缓存和低内存设备。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

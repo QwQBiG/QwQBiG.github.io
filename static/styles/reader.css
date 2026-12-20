@@ -466,3 +466,18 @@
   [data-reader] .toc-chapter > a { margin-inline-end: 44px; }
   [data-reader] .toc-chapter summary { width: 44px; height: 44px; }
 }
+
+/* Preserve a usable route to the thread before the optional module loads. */
+#waline { scroll-margin-top: 6rem; }
+#waline [hidden] { display: none !important; }
+#waline [data-discussion-fallback] {
+  display: inline-block;
+  padding: .3rem .65rem;
+  border: 1px solid rgb(232 74 122 / 25%);
+  border-radius: .6rem;
+  background: #fff6fa;
+  color: #ad365d;
+  font: .875rem/1.5 var(--site-sans);
+}
+/* A direct link can reach the end of the document before the editor exists. */
+#waline:target:has(> [data-composer][hidden]) { min-height: min(65vh, 32rem); }

@@ -34,7 +34,11 @@ cargo install static-web-server --version 2.44.4 --locked
 
 ## 阅读技术文章
 
-打开[文章列表](http://127.0.0.1:4391/cs/)，试试在 [Rust 与 Axum](http://127.0.0.1:4391/cs/posts/rustseries/rustbasics/) 的代码里找 `cargo`，或在 [C++ 系列](http://127.0.0.1:4391/cs/posts/cppseries/) 连续切换文章再后退。正文、代码、目录和系列链接都在静态 HTML 里。浏览器加载阅读模块后，可以折叠代码、搜索、放大图表、查看公开评论。登录和发言仍在原站完成。
+打开[文章列表](http://127.0.0.1:4391/cs/)，试试在 [Rust 与 Axum](http://127.0.0.1:4391/cs/posts/rustseries/rustbasics/) 的代码里找 `cargo`，或在 [C++ 系列](http://127.0.0.1:4391/cs/posts/cppseries/) 连续切换文章再后退。正文、代码、目录和系列链接都在静态 HTML 里。浏览器加载阅读模块后，可以折叠代码、搜索和放大图表。
+
+滚到[评论区](http://127.0.0.1:4391/cs/posts/webcommentssection/#waline)附近才会下载评论模块。读者可以在 Waline 的登录页完成登录，再回到文章里发言、回复或附图。手机上点输入框会展开底部编辑器。文字草稿按文章和回复对象分开保存在当前标签页，图片刷新后需重新选择。
+
+**本地预览连接原站 Waline 服务。** 发表评论和点赞会影响线上数据。做写入回归时请拦截请求并使用模拟响应，具体场景见[验证记录](docs/verification.md)。
 
 默认构建使用[公开索引](site/reading.yaml)和 [10 份 Markdown 样本](site/samples/)。索引包含 43 篇文章和 8 个系列，缺少正文的链接会打开原站。要在本机阅读全部 51 页，把原站仓库放在旁边，按下面的第一条命令构建。已有预览服务会直接读到新页面。
 

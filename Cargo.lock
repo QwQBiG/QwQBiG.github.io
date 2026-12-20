@@ -146,6 +146,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "comments-browser"
+version = "0.1.0"
+dependencies = [
+ "asyncband",
+ "js-sys",
+ "ui",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "const_format"
 version = "0.2.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"

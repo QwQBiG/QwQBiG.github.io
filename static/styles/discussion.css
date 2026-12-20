@@ -1,4 +1,4 @@
-/* Anonymous Waline reader. The original article remains the write surface. */
+/* Loaded with the optional discussion module. */
 #waline {
   font: 14px/1.65 var(--site-sans);
   color: #2d3436;
@@ -56,8 +56,7 @@
   font-size: .825rem;
 }
 #waline .discussion-action,
-#waline .comment-thread-toggle,
-#waline > a {
+#waline .comment-thread-toggle {
   width: fit-content;
   padding: .3rem .65rem;
   border: 1px solid rgb(232 74 122 / 25%);
@@ -68,7 +67,7 @@
   line-height: 1.5;
   font-size: .875rem;
 }
-#waline > a { display: inline-block; }
+
 #waline .comment-thread-toggle { margin-top: .8rem; }
 #waline .wl-thread[open] > summary .thread-show,
 #waline .wl-thread:not([open]) > summary .thread-hide { display: none; }
@@ -79,8 +78,8 @@
   padding: .25rem 0;
   background: transparent;
 }
-#waline button[aria-pressed=true], #waline button:hover { color: #cc245d; }
-#waline [aria-busy=true] button { opacity: .65; pointer-events: none; }
+#waline [data-discussion] button:is([aria-pressed=true], :hover) { color: #cc245d; }
+#waline [data-discussion][aria-busy=true] button { opacity: .65; pointer-events: none; }
 @media (max-width: 640px) {
   #waline .wl-card { --inset: .75rem; }
   #waline .wl-head { gap: .25rem .4rem; }
@@ -143,3 +142,14 @@
     transform: translateY(-50%);
   }
 }
+
+#waline .discussion-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .7rem;
+}
+#waline .discussion-tools button[aria-pressed=true] { background: #ffe0ee; }
+#waline .discussion-error { color: #9c3050; }
+#waline .discussion-tools button:disabled { opacity: .65; }
