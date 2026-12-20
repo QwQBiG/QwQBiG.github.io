@@ -911,10 +911,12 @@ html[data-home-return-motion] #navCard[data-home] .nav-link[data-home] span[data
   z-index: 9999;
   transform: translateZ(0);
 }
-#home-cards:has(> #navCard.nav-card-layout-change) > div:not(#navCard, .home-stats-slot) {
+/* Keep each card's layout transform while the navigation bar takes over. */
+#home-cards:has(> #navCard.nav-card-layout-change) > :not(#navCard) {
   opacity: 0;
-  transform: scale(.97);
-  transition: opacity .25s cubic-bezier(.4,0,.2,1), transform .25s cubic-bezier(.4,0,.2,1);
+  scale: .97;
+  visibility: hidden;
+  transition: opacity .25s cubic-bezier(.4,0,.2,1), scale .25s cubic-bezier(.4,0,.2,1), visibility .25s;
 }
 [data-ready="failed"] .music-bar[hidden],
 [data-ready="failed"] .portrait-expression-button[hidden] {

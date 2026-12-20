@@ -8,7 +8,7 @@ use std::{
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{
     DeviceOrientationEvent, Element, HtmlAnchorElement, HtmlElement, MediaQueryList, MouseEvent,
-    PointerEvent,
+    PageTransitionEvent, PointerEvent,
 };
 
 use ui::{angle, query, relative};
@@ -134,10 +134,19 @@ fn reset_nav() {
 
 fn navigation(reduced: MediaQueryList) {
     let destination = Rc::new(RefCell::new(None::<String>));
+    let visit = Rc::new(Cell::new(0_u32));
     let pending = destination.clone();
-    listen(&window(), "pageshow", move |_| {
-        pending.borrow_mut().take();
-        reset_nav();
+    let restored = visit.clone();
+    listen(&window(), "pageshow", move |event| {
+        // Initial pageshow can arrive after a reader has already clicked a link.
+        if event
+            .dyn_ref::<PageTransitionEvent>()
+            .is_some_and(|e| e.persisted())
+        {
+            restored.set(restored.get().wrapping_add(1));
+            pending.borrow_mut().take();
+            reset_nav();
+        }
     });
     listen(&document(), "click", move |ev| {
         let Some(click) = ev.dyn_ref::<MouseEvent>() else {
@@ -197,9 +206,14 @@ fn navigation(reduced: MediaQueryList) {
         let _ = nav
             .class_list()
             .add_2("nav-card-layout-change", "gpu-accelerated");
+        // A cached page may resume timers scheduled on a previous visit.
+        let id = visit.get();
+        let current = visit.clone();
         let pending = destination.clone();
         let go = Closure::once_into_js(move || {
-            if let Some(url) = pending.borrow_mut().take() {
+            if current.get() == id
+                && let Some(url) = pending.borrow_mut().take()
+            {
                 let _ = window().location().set_href(&url);
             }
         });
@@ -210,7 +224,12 @@ fn navigation(reduced: MediaQueryList) {
         };
         let _ = window()
             .set_timeout_with_callback_and_timeout_and_arguments_0(go.unchecked_ref(), delay);
-        let restore = Closure::once_into_js(reset_nav);
+        let current = visit.clone();
+        let restore = Closure::once_into_js(move || {
+            if current.get() == id {
+                reset_nav();
+            }
+        });
         let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(
             restore.unchecked_ref(),
             delay + 3000,
