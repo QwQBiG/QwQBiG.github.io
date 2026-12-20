@@ -2,11 +2,11 @@
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊和技术文章。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊、四季阅读日历和技术文章。首页首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态数据只在构建时参与渲染。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
@@ -15,15 +15,17 @@
 ## 从内容到页面
 
 ```text
-site/{home,reading}.yaml + samples/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
+site/{home,reading,poems}.yaml + samples/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
                                               │
 site/src/home.rs + cards.rs + startup         ├─ dist/index.html
 site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
+site/src/calendar.rs + calendar_index.rs      ├─ dist/calendar/index.html
 site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
 site/src/articles.rs + listing.rs + reader.rs └─ dist/cs/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
+calendar-browser/ + ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
 gallery-browser/ + ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
 reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
@@ -34,12 +36,14 @@ static/              → dist/{fonts,generated,music,diagrams}
 | --- | --- |
 | `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页、计时器、画廊和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
 | `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
+| `site/src/calendar.rs`、`calendar_index.rs` | 渲染山水插图、日历和阅读栏，按发表时间合并文章与诗摘 |
+| `calendar-browser/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
 | `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
 | `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
 | `reading-browser/src/` | 文章导航、代码搜索、目录、图表交互和讨论区的按需加载 |
@@ -63,6 +67,14 @@ static/              → dist/{fonts,generated,music,diagrams}
 Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直接读取当前值。模式链接只决定当前标签页打开哪个表盘。跨标签页用 storage 事件，刷新或从历史缓存恢复时读取 `iqwqi.focus-timer.v1`，兼容旧的单计时器存档。浏览器按来源隔离数据，本地预览不能直接读取线上存档。
 
 静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示重试和原站入口。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
+
+## 四季阅读日历
+
+日历页内嵌公开作品索引。文章链接取自本次构建的阅读目录，诗歌只收录路径、标题、日期和公开摘句。发布日期按原站使用的东八区计算，排除系列目录、草稿和隐藏内容。同一时刻的作品按原路径排序，避免构建方式改变每日诗句。切换日期和翻页无需再次请求索引。
+
+`/calendar/` 跟随访客当地日期，`#YYYY-MM-DD` 固定某一天。日期运算复用 Chrono 的 `NaiveDate`，定时器只负责唤醒到下一个本地午夜。页面隐藏时取消唤醒，恢复时重新读取时间。日历按月日查找当天或往年作品，空白日根据距 1970 年元旦的天数轮换诗摘。
+
+阅读栏使用浏览器原生滚动吸附。通过 `history.state.calendarReading` 保存日期和链接，在同一条历史记录中恢复位置。关闭脚本时立即显示原站日历与阅读链接，模块未就绪时等待五秒再显示。首页保留普通链接，不下载日历专用模块。
 
 ## 画廊
 
@@ -108,6 +120,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
 3. **阅读系统**。技术文章和系列阅读已接入。下一步用真机和隔离服务验证 OAuth 跳转、软键盘、真实写入和长时间阅读的内存占用。
 4. **画廊**。照片墙、入场、拖动和预览已接入。仍需核验手机浏览器回收图片后的重解码和低内存设备的手势表现。
-5. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+5. **四季阅读日历**。日历已接入，诗歌全文仍由原站提供。
+6. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

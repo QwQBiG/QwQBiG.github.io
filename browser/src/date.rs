@@ -10,7 +10,7 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const CALENDAR: &str = "https://iqwqi.win/calendar/";
+const CALENDAR: &str = "/calendar/";
 const TIMER: &str = "/timer/";
 
 // Months since January 0001. Calendar arithmetic never crosses a DST boundary.
@@ -530,7 +530,7 @@ mod tests {
         assert_eq!(month(2025, 12).cell(32), Some((month(2026, 1), 1)));
         assert_eq!(Month(0).cell(0), None);
         assert_eq!(Month::LAST.cell(32), None);
-        assert_eq!(Month(0).href(1), "https://iqwqi.win/calendar/#0001-01-01");
+        assert_eq!(Month(0).href(1), "/calendar/#0001-01-01");
     }
 
     #[test]

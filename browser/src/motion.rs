@@ -184,7 +184,10 @@ fn navigation(reduced: MediaQueryList) {
             return;
         };
         let local = link.get_attribute("href").filter(|path| {
-            path.starts_with("/timer/") || path.starts_with("/cs/") || path == "/gallery/"
+            path.starts_with("/timer/")
+                || path.starts_with("/cs/")
+                || path == "/gallery/"
+                || path.starts_with("/calendar/")
         });
         if !link.target().is_empty()
             || !(local.is_some() || link.href().starts_with("https://iqwqi.win/"))
@@ -193,7 +196,7 @@ fn navigation(reduced: MediaQueryList) {
         }
         if let Some(path) = local {
             // Overlap the document request with the existing exit animation.
-            // The same HTML serves every timer hash. No prefetch on mere scroll.
+            // The same HTML serves every timer mode and calendar date. No prefetch on mere scroll.
             let doc = document();
             if doc.get_element_by_id("destination-prefetch").is_none()
                 && let Ok(hint) = doc.create_element("link")

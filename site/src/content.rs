@@ -20,6 +20,8 @@ struct Metadata {
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
+    excerpt: Option<String>,
+    #[serde(default)]
     tags: Vec<String>,
     #[serde(default)]
     categories: Vec<String>,
@@ -71,11 +73,13 @@ pub fn snapshot() -> Result<HomeData> {
 }
 
 pub fn update_snapshot(dir: &Path) -> Result<()> {
-    let (published, catalog) = scan(dir, false)?;
+    let (published, catalog, poems) = scan(dir, false)?;
     let metadata = serde_saphyr::to_string(&catalog)?;
+    let verses = serde_saphyr::to_string(&poems)?;
+    let homepage = serde_saphyr::to_string(&published)?;
+    fs::write(POEMS, verses).context("cannot update site/poems.yaml")?;
     fs::write(CATALOG, metadata).context("cannot update site/reading.yaml")?;
-    fs::write(SNAPSHOT, serde_saphyr::to_string(&published)?)
-        .context("cannot update site/home.yaml")
+    fs::write(SNAPSHOT, homepage).context("cannot update site/home.yaml")
 }
 
 pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -125,6 +129,23 @@ pub struct Record {
     pub body: Option<String>,
 }
 
+const POEMS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/poems.yaml");
+
+/// The same public metadata available in the original calendar. Never publish bodies.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Poem {
+    pub path: String,
+    pub title: String,
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verse: Option<String>,
+}
+
+pub fn poems() -> Result<Vec<Poem>> {
+    serde_saphyr::from_str(&fs::read_to_string(POEMS)?).context("invalid site/poems.yaml")
+}
+
 pub fn examples() -> Result<Vec<Record>> {
     let mut records: Vec<Record> = serde_saphyr::from_str(&fs::read_to_string(CATALOG)?)?;
     for record in &mut records {
@@ -149,7 +170,8 @@ pub fn examples() -> Result<Vec<Record>> {
     Ok(records)
 }
 
-pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>)> {
+pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, Vec<Poem>)> {
+    let mut poetry = Vec::new();
     let mut catalog = Vec::new();
     let mut all = BTreeSet::new();
     let mut technical = BTreeMap::<String, (String, usize)>::new();
@@ -202,6 +224,16 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>)>
                 }
                 posts += 1;
             } else {
+                poetry.push(Poem {
+                    path: format!("/{link}/"),
+                    title: meta.title.clone(),
+                    date: meta.date.clone(),
+                    verse: meta
+                        .excerpt
+                        .as_deref()
+                        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+                        .filter(|s| !s.is_empty()),
+                });
                 poems += 1;
             }
             let mut seen = BTreeSet::new();
@@ -280,6 +312,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>)>
             latest,
         },
         catalog,
+        poetry,
     ))
 }
 
@@ -298,7 +331,13 @@ mod tests {
             ("cs/posts/index.md", 3, "categories: [合集]"),
             ("cs/hidden.md", 4, "hidden: true\ntags: [Unlisted]"),
             ("cs/private.md", 5, "draft: true\ntags: [Unpublished]"),
-            ("poetry/song.md", 1, "tags: [诗歌]"),
+            (
+                "poetry/song.md",
+                1,
+                "tags: [诗歌]\nexcerpt: '  a    verse '",
+            ),
+            ("poetry/hidden.md", 5, "hidden: true\nexcerpt: Unlisted"),
+            ("poetry/draft.md", 5, "draft: true\nexcerpt: Unpublished"),
         ] {
             fs::write(
                 root.join(file),
@@ -309,7 +348,10 @@ mod tests {
         }
         let result = scan(&root, false);
         fs::remove_dir_all(&root)?;
-        let (home, catalog) = result?;
+        let (home, catalog, poems) = result?;
+        assert_eq!(poems.len(), 1);
+        assert_eq!(poems[0].verse.as_deref(), Some("a verse"));
+        assert!(!serde_saphyr::to_string(&poems)?.contains("BodyOnly"));
         assert_eq!(catalog.len(), 2);
         assert!(catalog.iter().all(|item| item.body.is_none()));
         let yaml = serde_saphyr::to_string(&home)?;

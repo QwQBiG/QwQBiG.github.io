@@ -1,5 +1,7 @@
 mod articles;
 mod assets;
+mod calendar;
+mod calendar_index;
 mod cards;
 mod content;
 mod diagram;
@@ -59,12 +61,16 @@ fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let (mut data, catalog) = match args.as_slice() {
-        [] => (content::snapshot()?, content::examples()?),
+    let (mut data, catalog, poems) = match args.as_slice() {
+        [] => (
+            content::snapshot()?,
+            content::examples()?,
+            content::poems()?,
+        ),
         [dir] if !dir.as_encoded_bytes().starts_with(b"-") => content::scan(Path::new(dir), true)?,
         [flag, dir] if flag == "--update-snapshot" => {
             content::update_snapshot(Path::new(dir))?;
-            println!("Updated site/home.yaml and site/reading.yaml");
+            println!("Updated site/home.yaml, site/reading.yaml and site/poems.yaml");
             return Ok(());
         }
         _ => bail!("usage: homepage [CONTENT_DIR | --update-snapshot CONTENT_DIR]"),
@@ -76,7 +82,19 @@ fn main() -> Result<()> {
     let gallery_pkg = assets::publish(&input, output, "gallery")?;
     let timer_pkg = assets::publish(&input, output, "timer")?;
     let reading_pkg = assets::publish(&input, output, "reading")?;
-    articles::publish(catalog, &mut data, &reading_pkg)?;
+    let calendar_pkg = assets::publish(&input, output, "calendar")?;
+    let posts = articles::publish(catalog, &mut data, &reading_pkg)?;
+    let index = calendar_index::encode(&posts, &poems)?;
+    let calendar = dioxus_ssr::render_element(calendar::page(&calendar_pkg, &index));
+    fs::create_dir_all("dist/calendar")?;
+    fs::write(
+        "dist/calendar/index.html",
+        format!(
+            r#"<!DOCTYPE html>
+<html lang="en" data-theme="light" style="color-scheme:only light">{calendar}</html>
+"#
+        ),
+    )?;
     let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
     let wall = dioxus_ssr::render_element(gallery::page(&gallery_pkg));
     fs::create_dir_all("dist/gallery")?;
@@ -152,6 +170,8 @@ mod tests {
         assert!(html.contains("href=\"/timer/\""));
         assert!(html.contains("href=\"/gallery/\""));
         assert!(!html.contains("gallery_bg.wasm"));
+        assert!(html.contains("href=\"/calendar/\""));
+        assert!(!html.contains("calendar_bg.wasm"));
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);

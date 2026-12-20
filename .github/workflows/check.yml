@@ -36,9 +36,19 @@ jobs:
           echo keep > target/keep
           ./build.sh check
           reader=dist/cs/posts/rustseries/rustbasics/index.html
-          for entry in home timer gallery reading; do
+          for entry in home timer gallery calendar reading; do
             page=dist/index.html
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
+            if [ "$entry" = calendar ]; then
+              page=dist/calendar/index.html
+              css="pkg/$(head -n 1 dist/pkg/calendar.versions)/calendar.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq 'href="/calendar/"' dist/index.html
+              grep -Fq 'id="calendar-index"' "$page"
+              grep -Fq '"kind":"poem"' "$page"
+              grep -Fq '"url":"/cs/posts/rustseries/rustbasics/"' "$page"
+            fi
             if [ "$entry" = gallery ]; then
               page=dist/gallery/index.html
               css="pkg/$(head -n 1 dist/pkg/gallery.versions)/gallery.css"
@@ -82,8 +92,8 @@ jobs:
             exit 1
           fi
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
-          sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/cs/index.html "$reader" \
-            site/home.yaml site/reading.yaml > "$RUNNER_TEMP/before.sha256"
+          sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
+            site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
         run: |
