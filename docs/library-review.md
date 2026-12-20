@@ -39,7 +39,7 @@
 
 文章预取与点击导航同时读取同一资源时，用 [singleflight::Group::work](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/singleflight/mod.rs#L18-L43) 共享结果。请求完成后由原有缓存策略决定是否复用。快速切换文章时，只有当前页面可以更新视图。
 
-评论列表单独分组。请求键包含服务、原路径、分页、排序、登录状态版本和数据版本。共享解析后的 `Rc<Result<…>>`，让等待者收到相同的失败结果，重试交给用户。保留[原来的超时与取消逻辑](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/waline-api.ts#L19-L67)。单个视图离开时，其他等待者仍应能收到结果。发布、点赞和审核始终独立执行。
+评论列表单独分组。请求键包含服务、原路径、分页、排序、登录状态版本和数据版本。共享解析后的 `Result<JsValue, String>`，让等待者收到相同的失败结果，重试交给用户。沿用[原站的请求限时思路](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/waline-api.ts#L19-L67)。请求在 12 秒后超时。单个视图离开时，其他等待者仍能收到结果。发布、点赞和审核始终独立执行。
 
 验收时分别模拟预取后立即点击、连续切换三篇文章、切换排序和退出登录。核对同键并发读取只发一次，旧响应无法覆盖新页面，不同身份之间不共享结果。
 

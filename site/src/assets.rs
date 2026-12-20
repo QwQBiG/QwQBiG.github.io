@@ -54,16 +54,27 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         (js.as_str(), glue.as_bytes()),
         (wasm.as_str(), binary.as_slice()),
     ];
-    let css;
+    let (css, comments, binary_comments);
     if name == "reading" {
         css = [
             crate::reader::CSS,
             include_str!("../../static/styles/listing.css"),
-            include_str!("../../static/styles/discussion.css"),
             include_str!("../../static/styles/diagram.css"),
         ]
         .join("\n");
         pair.push(("reading.css", css.as_bytes()));
+        // Navigation checks reading.css to decide whether it can reuse this
+        // document. Keep the optional discussion module under the same key.
+        comments = automatic(&fs::read_to_string(input.join("comments.js"))?)?;
+        binary_comments = fs::read(input.join("comments_bg.wasm"))?;
+        let style = concat!(
+            include_str!("../../static/styles/discussion.css"),
+            "\n",
+            include_str!("../../static/styles/composer.css")
+        );
+        pair.push(("comments.js", comments.as_bytes()));
+        pair.push(("comments_bg.wasm", &binary_comments));
+        pair.push(("comments.css", style.as_bytes()));
     }
     let id = version(&pair);
     let dir = output.join(&id);
@@ -115,6 +126,34 @@ mod tests {
         assert_ne!(key(b"a", b"bc"), key(b"z", b"bc"));
         assert_ne!(key(b"a", b"bc"), key(b"a", b"b"));
         assert_ne!(key(b"a", b"bc"), key(b"ab", b"c"));
+    }
+
+    #[test]
+    fn optional_discussion_files_share_the_reader_revision() -> Result<()> {
+        let root = std::env::current_exe()?.with_extension("reader-test");
+        let output = root.join("pkg");
+        fs::create_dir_all(&root)?;
+        for entry in ["reading", "comments"] {
+            fs::write(
+                root.join(format!("{entry}.js")),
+                "binding\nexport { initSync, __wbg_init as default };",
+            )?;
+            fs::write(root.join(format!("{entry}_bg.wasm")), [0])?;
+        }
+        let first = publish(&root, &output, "reading")?;
+        fs::write(root.join("comments_bg.wasm"), [1])?;
+        let second = publish(&root, &output, "reading")?;
+        assert_ne!(first, second);
+        for (index, url) in [first, second].iter().enumerate() {
+            let dir = root.join(url.trim_start_matches('/'));
+            assert_eq!(fs::read(dir.join("comments_bg.wasm"))?, [index as u8]);
+            assert!(
+                fs::read_to_string(dir.join("comments.js"))?.ends_with("await __wbg_init();\n")
+            );
+            assert!(fs::read_to_string(dir.join("comments.css"))?.contains(".wl-card"));
+            assert!(!fs::read_to_string(dir.join("reading.css"))?.contains(".wl-card"));
+        }
+        Ok(())
     }
 
     #[test]

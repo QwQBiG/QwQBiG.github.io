@@ -16,7 +16,7 @@ thread_local! {
 pub fn cancel_other_pages(next: &str) {
     ACTIVE.with_borrow(|reads| {
         for (key, request) in reads {
-            if key.starts_with("/cs/") && key != next {
+            if key != next {
                 request.abort();
             }
         }
@@ -34,10 +34,9 @@ pub async fn read(url: String) -> Result<String, JsValue> {
             let timeout_controller = controller.clone();
             let timeout = Closure::once(move || timeout_controller.abort());
             let browser = window();
-            let delay = if url.starts_with('/') { 5_000 } else { 10_000 };
             let id = browser.set_timeout_with_callback_and_timeout_and_arguments_0(
                 timeout.as_ref().unchecked_ref(),
-                delay,
+                5_000,
             )?;
             ACTIVE.with_borrow_mut(|requests| requests.insert(url.clone(), controller));
             let result = async {

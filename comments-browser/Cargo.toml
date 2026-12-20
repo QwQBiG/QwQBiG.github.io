@@ -1,0 +1,26 @@
+[package]
+name = "comments-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ui = { path = "../ui" }
+asyncband = { version = "=0.8.1", features = ["singleflight"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+  "Window", "Document", "Element", "Event", "EventTarget", "Node", "NodeList", "Location",
+  "Url", "MessageEvent", "Storage", "StorageEvent", "Navigator", "HtmlElement", "HtmlInputElement",
+  "HtmlTextAreaElement", "HtmlDialogElement", "HtmlImageElement", "HtmlLinkElement", "StyleSheet", "CssStyleSheet", "CssRuleList",
+  "DomTokenList", "CssStyleDeclaration", "FileList", "File", "Blob", "FileReader", "VisualViewport",
+  "MouseEvent", "KeyboardEvent", "MediaQueryList", "FocusOptions", "DomRect", "ScrollIntoViewOptions",
+  "ScrollLogicalPosition", "ClipboardEvent", "DragEvent", "DataTransfer", "ResizeObserver",
+  "IntersectionObserver", "IntersectionObserverInit", "IntersectionObserverEntry", "Headers",
+  "RequestInit", "RequestCredentials", "RequestRedirect", "RequestCache", "Response",
+  "AbortController", "AbortSignal",
+] }

@@ -6,6 +6,7 @@ use crate::cards::{
 use dioxus::prelude::*;
 
 mod code;
+mod composer;
 mod contents;
 
 pub const CSS: &str = concat!(
@@ -58,7 +59,7 @@ pub(crate) fn head(
                 }
             }
             link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/reading_bg.wasm" }
-            script { "type": "module", src: "{pkg}/reading.js" }
+            script { id: "reader-module", "type": "module", src: "{pkg}/reading.js" }
         }
     }
 }
@@ -91,8 +92,9 @@ pub fn page(post: &Article, pkg: &str, css: &str) -> Element {
                             }
                             div { class: "{GLASS} mt-8",
                                 div { id: "waline", "data-path": "{post.path}",
+                                    {composer::view()}
                                     div { "data-discussion": "" }
-                                    a { href: "https://iqwqi.win{post.path}#waline", "Join the discussion" }
+                                    a { "data-discussion-fallback": "", href: "https://iqwqi.win{post.path}#waline", "Join the discussion" }
                                 }
                             }
                         }
@@ -343,6 +345,9 @@ mod tests {
         assert!(html.contains("data-path=\"/cs/posts/example/two/\""));
         assert!(html.contains("href=\"https://iqwqi.win/cs/posts/example/two/#waline\""));
         assert!(html.contains("/pkg/test/reading.js"));
+        assert!(html.contains("data-composer"));
+        assert!(html.contains("data-discussion-fallback"));
+        assert!(!html.contains("comments.js") && !html.contains("comments_bg.wasm"));
         for unrelated in [
             "code-search-overlay",
             "timer.js",
