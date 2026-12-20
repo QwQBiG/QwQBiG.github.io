@@ -1,7 +1,6 @@
 //! Match the chronological public index, independent of the reader build mode.
 use crate::{articles::Post, content::Poem};
 use anyhow::{Result, ensure};
-use chrono::{DateTime, FixedOffset};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -13,7 +12,7 @@ struct Work<'a> {
     title: &'a str,
     url: Cow<'a, str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    verse: Option<&'a str>,
+    verse: Option<String>,
 }
 
 pub fn encode(posts: &[Post], poems: &[Poem]) -> Result<String> {
@@ -31,10 +30,9 @@ pub fn encode(posts: &[Post], poems: &[Poem]) -> Result<String> {
             },
         ));
     }
-    let shanghai = FixedOffset::east_opt(8 * 3600).unwrap();
     for poem in poems {
         ensure!(poem.path.starts_with("/poetry/"), "unexpected poetry path");
-        let when = DateTime::parse_from_rfc3339(&poem.date)?.with_timezone(&shanghai);
+        let when = crate::poetry::when(poem);
         works.push((
             when,
             &poem.path,
@@ -42,8 +40,8 @@ pub fn encode(posts: &[Post], poems: &[Poem]) -> Result<String> {
                 date: when.format("%Y-%m-%d").to_string(),
                 kind: "poem",
                 title: &poem.title,
-                url: Cow::Owned(format!("https://iqwqi.win{}", poem.path)),
-                verse: poem.verse.as_deref(),
+                url: Cow::Owned(crate::poetry::href(poem)),
+                verse: poem.verse(),
             },
         ));
     }
@@ -66,8 +64,9 @@ mod tests {
         let poem = |name: &str, date: &str| Poem {
             path: format!("/poetry/{name}/"),
             title: name.to_owned(),
-            date: date.to_owned(),
-            verse: Some("</script> & <a>".into()),
+            date: date.parse().unwrap(),
+            excerpt: Some("</script> & <a>".into()),
+            ..Poem::default()
         };
         let encoded = encode(
             &[],

@@ -1,0 +1,126 @@
+/* Reading page from MyWeb 0c220e6, scoped to the poem card. */
+.poetry-reader { max-width: 56rem; }
+.poetry-article header { text-align: center; margin-bottom: 3rem; }
+.poetry-article h1 {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  letter-spacing: .05em;
+}
+.poem-details { font-size: 1rem; line-height: 1.5rem; }
+.poem-details a { padding: .125rem .5rem; }
+.poem-details a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.poem-tags { margin-top: 1rem; }
+.poem-tags a { padding-inline: .5rem; }
+@media (max-width: 639.98px) {
+  .poetry-article { overflow-wrap: anywhere; }
+}
+
+.poetry-article {
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif;
+}
+
+.poetry-content {
+  -webkit-user-select: text;
+  user-select: text;
+  text-align: center;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.poetry-content h1,
+.poetry-content h2,
+.poetry-content h3 {
+  display: none;
+}
+
+.poetry-content p {
+  text-align: center;
+  line-height: 2.4;
+  margin-bottom: 1.5rem;
+  color: var(--text-primary);
+  font-size: 1.125rem;
+}
+
+.poetry-content p:last-child {
+  margin-bottom: 0;
+}
+
+.poetry-content strong {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.poetry-content em {
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.poetry-content hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--border-color) 20%,
+    var(--border-color) 80%,
+    transparent
+  );
+  margin: 2rem auto;
+  width: 50%;
+}
+
+.poetry-content ul,
+.poetry-content ol {
+  padding-left: 1.5rem;
+  margin: 1rem 0;
+  text-align: left;
+}
+
+.poetry-content li {
+  line-height: 2;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.poetry-content blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 1.5rem;
+  margin: 1.5rem 0;
+  color: var(--text-secondary);
+  font-style: italic;
+  background: rgba(var(--primary-rgb), 0.03);
+  padding: 1rem 1.5rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  text-align: left;
+}
+
+.poetry-content pre {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 1rem 1.5rem;
+  overflow-x: auto;
+  font-family: var(--site-mono);
+  font-size: 0.875rem;
+  line-height: 1.8;
+  text-align: left;
+}
+
+.poetry-content code {
+  font-family: inherit;
+}
+
+.poetry-content div.poetry-long {
+  text-align: left;
+  text-indent: 2em;
+  line-height: 2.4;
+  margin-bottom: 1.5rem;
+  color: var(--text-primary);
+  font-size: 1.125rem;
+  max-width: 100%;
+}
+
+.poetry-content div.poetry-long:last-child {
+  margin-bottom: 0;
+}

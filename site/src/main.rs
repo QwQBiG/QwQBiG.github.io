@@ -11,6 +11,7 @@ mod home;
 mod listing;
 mod markdown;
 mod math;
+mod poetry;
 mod reader;
 mod timer;
 
@@ -84,6 +85,7 @@ fn main() -> Result<()> {
     let reading_pkg = assets::publish(&input, output, "reading")?;
     let calendar_pkg = assets::publish(&input, output, "calendar")?;
     let posts = articles::publish(catalog, &mut data, &reading_pkg)?;
+    poetry::publish(&poems, &mut data, &reading_pkg)?;
     let index = calendar_index::encode(&posts, &poems)?;
     let calendar = dioxus_ssr::render_element(calendar::page(&calendar_pkg, &index));
     fs::create_dir_all("dist/calendar")?;
@@ -176,6 +178,7 @@ mod tests {
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
         assert!(html.contains("href=\"/cs/\""));
+        assert!(html.matches("href=\"/poetry/\"").count() >= 2);
         assert!(html.contains("portrait-smile.webp"));
         assert!(html.contains("<audio"));
         assert!(html.contains("&#60;test-tag&#62;"));

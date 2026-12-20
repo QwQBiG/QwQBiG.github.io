@@ -143,6 +143,7 @@ impl Wrappers {
                 || matches!(
                     line,
                     r#"<div class="comparison-table">"#
+                        | r#"<div class="poetry-long">"#
                         | r#"<div style="min-width: 32rem;">"#
                         | r#"<div style="min-width:32rem;">"#
                 )

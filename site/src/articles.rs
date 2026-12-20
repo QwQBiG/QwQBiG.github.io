@@ -113,31 +113,43 @@ impl Post {
 }
 
 // Paths are URL-encoded. Decode only after checking the directory boundary.
-fn destination(path: &str) -> Result<PathBuf> {
-    let suffix = path
-        .strip_prefix("/cs/")
-        .context("unexpected reading path")?;
-    ensure!(
-        suffix.is_empty() || suffix.ends_with('/'),
-        "expected directory URL"
-    );
-    let mut dir = PathBuf::from("dist/cs");
-    for part in suffix.trim_end_matches('/').split_terminator('/') {
+pub(crate) fn directory(root: &Path, suffix: &str) -> Result<PathBuf> {
+    ensure!(!root.is_symlink(), "unexpected symlink {}", root.display());
+    let mut dir = root.to_path_buf();
+    if suffix.is_empty() {
+        return Ok(dir);
+    }
+    for part in suffix
+        .strip_suffix('/')
+        .context("expected directory URL")?
+        .split('/')
+    {
         let component = percent_decode_str(part).decode_utf8()?;
         ensure!(
             !component.is_empty()
                 && component
                     .chars()
                     .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_')),
-            "invalid slug in {path}"
+            "invalid slug in {suffix}"
         );
         dir.push(component.as_ref());
-        ensure!(!dir.is_symlink(), "unexpected symlink in {path}");
+        ensure!(!dir.is_symlink(), "unexpected symlink in {suffix}");
     }
-    Ok(dir.join("index.html"))
+    Ok(dir)
 }
 
-fn render(path: &str, page: Element) -> Result<()> {
+fn destination(path: &str) -> Result<PathBuf> {
+    let (root, suffix) = path
+        .strip_prefix("/cs/")
+        .map(|s| ("dist/cs", s))
+        .or_else(|| path.strip_prefix("/poetry/").map(|s| ("dist/poetry", s)))
+        .context("unexpected reading path")?;
+    let file = directory(Path::new(root), suffix)?.join("index.html");
+    ensure!(!file.is_symlink(), "unexpected symlink in {path}");
+    Ok(file)
+}
+
+pub(crate) fn render(path: &str, page: Element) -> Result<()> {
     let file = destination(path)?;
     fs::create_dir_all(file.parent().unwrap())?;
     let html = dioxus_ssr::render_element(page);
@@ -159,6 +171,7 @@ pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<V
     let mut pages = BTreeSet::new();
     let mut catalog = Vec::new();
     for record in records {
+        ensure!(record.path.starts_with("/cs/"), "invalid article path");
         let when = DateTime::parse_from_rfc3339(&record.date)?
             .with_timezone(&FixedOffset::east_opt(28800).unwrap());
         let href = if record.body.as_deref().is_some_and(markdown::supported) {
@@ -197,10 +210,28 @@ pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<V
         }
     }
     render("/cs/", listing::page(&catalog, pkg, &css))?;
-    // A previous full preview may include articles subsequently unpublished.
-    let manifest = "dist/pkg/reading.routes";
-    for path in fs::read_to_string(manifest).unwrap_or_default().lines() {
-        if !pages.contains(path) && path.starts_with("/cs/posts/") {
+    finish_routes("dist/pkg/reading.routes", &pages, &["/cs/posts/"])?;
+    println!(
+        "{} of {} reading routes built locally",
+        pages.len(),
+        catalog.len()
+    );
+    Ok(catalog)
+}
+
+// Remove only pages emitted by this reader in a previous build.
+pub(crate) fn finish_routes(
+    manifest: &str,
+    pages: &BTreeSet<String>,
+    prefixes: &[&str],
+) -> Result<()> {
+    let previous = match fs::read_to_string(manifest) {
+        Ok(previous) => previous,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+    for path in previous.lines() {
+        if !pages.contains(path) && prefixes.iter().any(|prefix| path.starts_with(prefix)) {
             let file = destination(path)?;
             if file.is_file() {
                 fs::remove_file(file)?;
@@ -211,12 +242,7 @@ pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<V
         manifest,
         pages.iter().cloned().collect::<Vec<_>>().join("\n"),
     )?;
-    println!(
-        "{} of {} reading routes built locally",
-        pages.len(),
-        catalog.len()
-    );
-    Ok(catalog)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -226,6 +252,9 @@ mod tests {
     fn urls_stay_in_the_reading_tree() {
         for bad in [
             "/timer/",
+            "/poetry/posts/%2e%2e/",
+            "/poetry/genres/a%2Fb/",
+            "/poetry//",
             "/cs/../",
             "/cs/posts/%2Ftmp/",
             "/cs/posts/%2E%2E/",
