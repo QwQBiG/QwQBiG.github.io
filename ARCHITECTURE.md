@@ -58,7 +58,9 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 
 ## 已确定的技术选型
 
-以下分工用于后续迁移。当前首页的依赖见 [site](site/Cargo.toml) 和 [browser](browser/Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
+迁移以下功能时直接采用表中的选型。开发新功能时，异步任务协调优先复用 [Apache Asyncband](https://github.com/apache/asyncband)，通用库、开发工具和工程实践优先从 [FastLabs](https://github.com/fast) 选取。上游已有合适实现时，站点只负责业务逻辑和浏览器适配。
+
+当前首页的依赖见 [site](site/Cargo.toml) 和 [browser](browser/Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
 
 | 模块 | 选型 | 职责 |
 | --- | --- | --- |
