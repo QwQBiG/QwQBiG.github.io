@@ -2,11 +2,11 @@
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器和技术文章。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊和技术文章。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态数据只在构建时参与渲染。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
@@ -19,10 +19,12 @@ site/{home,reading}.yaml + samples/ 或 CONTENT_DIR/{cs,poetry} → site/src/con
                                               │
 site/src/home.rs + cards.rs + startup         ├─ dist/index.html
 site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
+site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
 site/src/articles.rs + listing.rs + reader.rs └─ dist/cs/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
+gallery-browser/ + ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
 reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
 static/              → dist/{fonts,generated,music,diagrams}
@@ -32,12 +34,14 @@ static/              → dist/{fonts,generated,music,diagrams}
 | --- | --- |
 | `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页、计时器和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 基于原站 0c220e6 的首页、计时器、画廊和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
 | `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
+| `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
+| `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
 | `reading-browser/src/` | 文章导航、代码搜索、目录、图表交互和讨论区的按需加载 |
 | `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
@@ -59,6 +63,12 @@ static/              → dist/{fonts,generated,music,diagrams}
 Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直接读取当前值。模式链接只决定当前标签页打开哪个表盘。跨标签页用 storage 事件，刷新或从历史缓存恢复时读取 `iqwqi.focus-timer.v1`，兼容旧的单计时器存档。浏览器按来源隔离数据，本地预览不能直接读取线上存档。
 
 静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示重试和原站入口。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
+
+## 画廊
+
+- **定位**　每个相框保留原站的 `photo-wall-{id}` 存储键和相对坐标。数据只在当前来源可见，本机预览无法读取线上域名的存档。无效记录按单张回退到椭圆上的默认位置。尺寸改变时由 CSS 按旋转后的边界约束位置。
+- **入场**　时间线由外层卡片控制，内层负责悬浮和抓起。前两张有可用画面或已用尽候选时一起放行，最多等约 1.6 秒，已等待模块的时间计入其中。其余卡片使用同一时间线。缺图时以清单内嵌的小图垫底。模块未到时 CSS 也能展开，晚到时不重播。
+- **加载**　浏览器先选择墙面缩略图。后台高清图任务在写入 `srcset` 和 `src` 前领取许可，下载及解码共用名额，12 秒超时释放。主动预览优先，借用墙上的高清节点，关闭时归还。旋屏后核对 `currentSrc` 和任务身份再显示。浏览器自身的响应式换图和用户主动选图不计入两个后台名额。
 
 ## 阅读系统
 
@@ -97,6 +107,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
 2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
 3. **阅读系统**。技术文章和系列阅读已接入。下一步用真机和隔离服务验证 OAuth 跳转、软键盘、真实写入和长时间阅读的内存占用。
-4. **画廊与其他页面**。按页面拆分 WASM 入口，验证手势、缓存和低内存设备。多个入口有共同需求时再提取共享库。
+4. **画廊**。照片墙、入场、拖动和预览已接入。仍需核验手机浏览器回收图片后的重解码和低内存设备的手势表现。
+5. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

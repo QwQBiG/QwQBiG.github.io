@@ -4,6 +4,7 @@ mod cards;
 mod content;
 mod diagram;
 mod figures;
+mod gallery;
 mod home;
 mod listing;
 mod markdown;
@@ -72,10 +73,21 @@ fn main() -> Result<()> {
     let output = Path::new("dist/pkg");
     let startup = assets::startup(&input)?;
     let home_pkg = assets::publish(&input, output, "home")?;
+    let gallery_pkg = assets::publish(&input, output, "gallery")?;
     let timer_pkg = assets::publish(&input, output, "timer")?;
     let reading_pkg = assets::publish(&input, output, "reading")?;
     articles::publish(catalog, &mut data, &reading_pkg)?;
     let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
+    let wall = dioxus_ssr::render_element(gallery::page(&gallery_pkg));
+    fs::create_dir_all("dist/gallery")?;
+    fs::write(
+        "dist/gallery/index.html",
+        format!(
+            r#"<!DOCTYPE html>
+<html lang="en" data-theme="light" data-gallery-pending style="color-scheme:only light">{wall}</html>
+"#
+        ),
+    )?;
     let dial = dioxus_ssr::render_element(timer::page(&timer_pkg));
     fs::create_dir_all("dist/timer")?;
     fs::write(
@@ -138,6 +150,8 @@ mod tests {
             "",
         ));
         assert!(html.contains("href=\"/timer/\""));
+        assert!(html.contains("href=\"/gallery/\""));
+        assert!(!html.contains("gallery_bg.wasm"));
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);

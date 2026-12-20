@@ -135,7 +135,7 @@ fn gallery() -> Element {
             class: "order-8 desktop:order-none desktop:col-start-2 desktop:row-start-1 desktop:place-self-center desktop:self-start desktop:translate-y-4",
             "data-home": "",
             a {
-                href: "https://iqwqi.win/gallery/",
+                href: "/gallery/",
                 class: "block",
                 "data-home": "",
                 {glass("w-full max-w-[60vw] desktop:w-64 rounded-2xl", false, false, rsx! {
