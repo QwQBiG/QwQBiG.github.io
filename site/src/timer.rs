@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 const TIMER_CSS: &str = concat!(
     include_str!("../../static/styles/fonts.css"),
     include_str!("../../static/styles/timer-shell.css"),
+    include_str!("../../static/styles/floating-nav.css"),
     include_str!("../../static/styles/timer.css"),
 );
 
@@ -25,7 +26,7 @@ pub fn page(pkg: &str) -> Element {
             style { dangerous_inner_html: TIMER_CSS }
         }
         body { class: "site-page-shell gradient-bg",
-            {floating_nav()}
+            {floating_nav("")}
             main { class: "timer-page",
                 form {
                     class: "timer-card", "aria-labelledby": "timer-heading",
@@ -49,7 +50,7 @@ pub fn page(pkg: &str) -> Element {
     }
 }
 
-fn floating_nav() -> Element {
+pub(crate) fn floating_nav(active: &str) -> Element {
     let links = rsx! {
         div { class: "nav-container",
             a { href: "/#home-return-motion", "data-home-return-link": "", "aria-label": "Home",
@@ -60,7 +61,9 @@ fn floating_nav() -> Element {
             nav { class: "nav-links", "aria-label": "Site",
                 for (path, label, icon) in NAV_LINKS {
                     a {
-                        href: "https://iqwqi.win/{path}/", class: "nav-link-item plain-action",
+                        href: crate::cards::nav_url(path),
+                        class: if active == path { "nav-link-item plain-action is-active" } else { "nav-link-item plain-action" },
+                        "aria-current": if active == path { "page" },
                         title: "{label}", "aria-label": "{label}",
                         svg {
                             "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor",

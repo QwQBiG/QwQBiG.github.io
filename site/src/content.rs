@@ -1,4 +1,4 @@
-//! Only front matter crosses the content boundary. Article bodies never enter the WASM.
+//! Public metadata is shared between the homepage and reader. The snapshot excludes article bodies.
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, FixedOffset, SecondsFormat};
 use icu_collator::Collator;
@@ -23,6 +23,10 @@ struct Metadata {
     tags: Vec<String>,
     #[serde(default)]
     categories: Vec<String>,
+    #[serde(default)]
+    series: Vec<String>,
+    #[serde(default)]
+    weight: i32,
     #[serde(default)]
     draft: bool,
     #[serde(default)]
@@ -67,12 +71,14 @@ pub fn snapshot() -> Result<HomeData> {
 }
 
 pub fn update_snapshot(dir: &Path) -> Result<()> {
-    let published = load(dir)?;
+    let (published, catalog) = scan(dir, false)?;
+    let metadata = serde_saphyr::to_string(&catalog)?;
+    fs::write(CATALOG, metadata).context("cannot update site/reading.yaml")?;
     fs::write(SNAPSHOT, serde_saphyr::to_string(&published)?)
         .context("cannot update site/home.yaml")
 }
 
-const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'_')
     .remove(b'.')
@@ -93,17 +99,58 @@ fn slug(path: &Path) -> String {
         .join("/")
 }
 
-fn read(path: &Path) -> Result<Metadata> {
-    let source = fs::read_to_string(path)?.replace("\r\n", "\n");
-    let yaml = source
+fn read(source: &str) -> Result<(Metadata, &str)> {
+    let (yaml, body) = source
         .trim_start_matches('\u{feff}')
         .strip_prefix("---\n")
-        .and_then(|v| v.split_once("\n---").map(|(front, _)| front))
+        .and_then(|v| v.split_once("\n---"))
         .context("missing front matter")?;
-    Ok(serde_saphyr::from_str(yaml)?)
+    Ok((serde_saphyr::from_str(yaml)?, body.trim_start_matches('\n')))
 }
 
-pub fn load(dir: &Path) -> Result<HomeData> {
+const CATALOG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/reading.yaml");
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Record {
+    pub path: String,
+    pub title: String,
+    pub description: String,
+    pub date: String,
+    pub tags: Vec<String>,
+    pub series: Vec<String>,
+    pub weight: i32,
+    pub collection: bool,
+    #[serde(skip)]
+    pub body: Option<String>,
+}
+
+pub fn examples() -> Result<Vec<Record>> {
+    let mut records: Vec<Record> = serde_saphyr::from_str(&fs::read_to_string(CATALOG)?)?;
+    for record in &mut records {
+        if let Some(key) = record
+            .path
+            .strip_prefix("/cs/posts/")
+            .and_then(|p| p.strip_suffix('/'))
+            && key.split('/').all(|s| {
+                !s.is_empty()
+                    && s.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            })
+        {
+            let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("samples")
+                .join(format!("{key}.md"));
+            if sample.is_file() {
+                record.body = Some(fs::read_to_string(sample)?);
+            }
+        }
+    }
+    Ok(records)
+}
+
+pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>)> {
+    let mut catalog = Vec::new();
     let mut all = BTreeSet::new();
     let mut technical = BTreeMap::<String, (String, usize)>::new();
     let mut recent: Option<(DateTime<FixedOffset>, String, Metadata)> = None;
@@ -115,7 +162,8 @@ pub fn load(dir: &Path) -> Result<HomeData> {
             if !entry.file_type().is_file() || path.extension().is_none_or(|v| v != "md") {
                 continue;
             }
-            let meta = read(path).with_context(|| path.display().to_string())?;
+            let source = fs::read_to_string(path)?.replace("\r\n", "\n");
+            let (meta, body) = read(&source).with_context(|| path.display().to_string())?;
             if meta.draft || meta.hidden {
                 continue;
             }
@@ -124,14 +172,34 @@ pub fn load(dir: &Path) -> Result<HomeData> {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_lowercase();
-            if section == "cs"
-                && (matches!(index.as_str(), "index" | "_index")
-                    || meta.categories.iter().any(|s| s == "合集"))
-            {
-                series += 1;
-                continue;
-            }
+            let mut link = slug(path.strip_prefix(dir)?);
             if section == "cs" {
+                if matches!(index.as_str(), "index" | "_index") {
+                    link.truncate(link.len() - index.len() - 1);
+                }
+                let collection = matches!(index.as_str(), "index" | "_index")
+                    || meta.categories.iter().any(|s| s == "合集");
+                let mut labels = BTreeSet::new();
+                catalog.push(Record {
+                    path: format!("/{link}/"),
+                    title: meta.title.clone(),
+                    description: meta.description.clone().unwrap_or_default(),
+                    date: meta.date.clone(),
+                    tags: meta
+                        .tags
+                        .iter()
+                        .map(|s| s.trim().nfc().collect::<String>())
+                        .filter(|s| !s.is_empty() && labels.insert(s.to_lowercase()))
+                        .collect(),
+                    series: meta.series.clone(),
+                    collection,
+                    weight: meta.weight,
+                    body: include_bodies.then(|| body.to_owned()),
+                });
+                if collection {
+                    series += 1;
+                    continue;
+                }
                 posts += 1;
             } else {
                 poems += 1;
@@ -157,7 +225,6 @@ pub fn load(dir: &Path) -> Result<HomeData> {
             }
             let when = DateTime::parse_from_rfc3339(&meta.date)
                 .with_context(|| path.display().to_string())?;
-            let link = slug(path.strip_prefix(dir)?);
             if recent
                 .as_ref()
                 .is_none_or(|(d, url, _)| when > *d || (when == *d && link < *url))
@@ -203,14 +270,17 @@ pub fn load(dir: &Path) -> Result<HomeData> {
             .format("%b %-d, %Y")
             .to_string(),
     });
-    Ok(HomeData {
-        posts,
-        poems,
-        series,
-        tags: all.len(),
-        popular,
-        latest,
-    })
+    Ok((
+        HomeData {
+            posts,
+            poems,
+            series,
+            tags: all.len(),
+            popular,
+            latest,
+        },
+        catalog,
+    ))
 }
 
 #[cfg(test)]
@@ -237,9 +307,12 @@ mod tests {
                 ),
             )?;
         }
-        let result = load(&root);
+        let result = scan(&root, false);
         fs::remove_dir_all(&root)?;
-        let yaml = serde_saphyr::to_string(&result?)?;
+        let (home, catalog) = result?;
+        assert_eq!(catalog.len(), 2);
+        assert!(catalog.iter().all(|item| item.body.is_none()));
+        let yaml = serde_saphyr::to_string(&home)?;
         for private in ["Unlisted", "Unpublished", "BodyOnly", "myweb-home-test-"] {
             assert!(!yaml.contains(private));
         }

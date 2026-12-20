@@ -1,0 +1,145 @@
+/* Anonymous Waline reader. The original article remains the write surface. */
+#waline {
+  font: 14px/1.65 var(--site-sans);
+  color: #2d3436;
+  overflow-wrap: anywhere;
+}
+#waline, #waline [data-discussion] { scroll-margin-top: 6rem; }
+#waline [data-discussion]:not(:empty) { margin-bottom: 1.2rem; }
+#waline .discussion-head,
+#waline .discussion-pages,
+#waline .wl-head,
+#waline .wl-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .75rem;
+}
+#waline .discussion-head { justify-content: space-between; }
+#waline .discussion-pages { justify-content: center; }
+#waline .wl-count { font: 700 1.15rem/1.6 var(--site-sans); }
+#waline .wl-nick { color: #d23569; }
+#waline .wl-time { color: #716a78; font-size: .8rem; }
+#waline .wl-badge {
+  font-size: .75rem;
+  color: #96365e;
+  background: #fff0f5;
+  border: 1px solid #f9d2e1;
+  border-radius: .4rem;
+  padding-inline: .4rem;
+}
+#waline .wl-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+#waline .wl-card {
+  --inset: 1.25rem;
+  padding: var(--inset);
+  border-radius: 16px;
+  border: 1px solid rgb(232 74 122 / 15%);
+  box-shadow: 0 4px 20px rgb(232 74 122 / 6%);
+  background: rgb(255 255 255 / 70%);
+  margin-block: 1rem;
+}
+#waline .wl-thread .wl-card { margin: .75rem 0 0; }
+#waline .wl-content { margin-top: .6rem; white-space: pre-wrap; }
+#waline .wl-image {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  margin-top: .6rem;
+  object-fit: contain;
+  border-radius: .5rem;
+}
+#waline .comment-reply-reference {
+  padding-inline: .65rem;
+  margin-block: .5rem;
+  border-inline-start: 3px solid #ffabc6;
+  color: #934665;
+  font-size: .825rem;
+}
+#waline .discussion-action,
+#waline .comment-thread-toggle,
+#waline > a {
+  width: fit-content;
+  padding: .3rem .65rem;
+  border: 1px solid rgb(232 74 122 / 25%);
+  border-radius: .6rem;
+  background: #fff6fa;
+  cursor: pointer;
+  color: #ad365d;
+  line-height: 1.5;
+  font-size: .875rem;
+}
+#waline > a { display: inline-block; }
+#waline .comment-thread-toggle { margin-top: .8rem; }
+#waline .wl-thread[open] > summary .thread-show,
+#waline .wl-thread:not([open]) > summary .thread-hide { display: none; }
+#waline .discussion-status { padding-block: 1rem; text-align: center; }
+#waline .wl-sort button {
+  color: #706678;
+  border: none;
+  padding: .25rem 0;
+  background: transparent;
+}
+#waline button[aria-pressed=true], #waline button:hover { color: #cc245d; }
+#waline [aria-busy=true] button { opacity: .65; pointer-events: none; }
+@media (max-width: 640px) {
+  #waline .wl-card { --inset: .75rem; }
+  #waline .wl-head { gap: .25rem .4rem; }
+  #waline .wl-avatar { width: 30px; height: 30px; }
+  #waline .wl-thread .wl-card {
+    padding: .75rem 0 0;
+    border: none;
+    border-top: 1px solid rgb(232 74 122 / 16%);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+#waline .wl-card { scroll-margin-top: 6rem; }
+#waline .wl-card:target { border-color: #e780a2; }
+#waline .comment-fold-button { margin-top: .65rem; }
+#waline .comment-content-folded {
+  max-height: 14rem;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+}
+#waline .comment-reply-reference {
+  display: block;
+  background: rgb(232 74 122 / 5%);
+  border-radius: 0 .4rem .4rem 0;
+  padding-block: .25rem;
+}
+#waline .comment-reply-reference strong { display: block; }
+#waline .comment-reply-reference span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#waline .comment-thread-toggle {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+#waline .comment-thread-toggle::-webkit-details-marker { display: none; }
+#waline .comment-thread-toggle::before {
+  content: '';
+  width: .45em;
+  height: .45em;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+#waline .wl-thread[open] > summary::before { transform: rotate(45deg); }
+@media (pointer: coarse) {
+  #waline :is(.comment-fold-button, .comment-thread-toggle) { position: relative; }
+  #waline :is(.comment-fold-button, .comment-thread-toggle)::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, 44px);
+    transform: translateY(-50%);
+  }
+}

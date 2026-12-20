@@ -46,18 +46,29 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
     let js = format!("{name}.js");
     let wasm = format!("{name}_bg.wasm");
     let mut glue = fs::read_to_string(input.join(&js))?;
-    if name == "timer" {
+    if matches!(name, "timer" | "reading") {
         glue = automatic(&glue)?;
     }
     let binary = fs::read(input.join(&wasm))?;
-    let pair = [
+    let mut pair = vec![
         (js.as_str(), glue.as_bytes()),
         (wasm.as_str(), binary.as_slice()),
     ];
+    let css;
+    if name == "reading" {
+        css = [
+            crate::reader::CSS,
+            include_str!("../../static/styles/listing.css"),
+            include_str!("../../static/styles/discussion.css"),
+            include_str!("../../static/styles/diagram.css"),
+        ]
+        .join("\n");
+        pair.push(("reading.css", css.as_bytes()));
+    }
     let id = version(&pair);
     let dir = output.join(&id);
     fs::create_dir_all(&dir)?;
-    for (file, bytes) in pair {
+    for (file, bytes) in &pair {
         fs::write(dir.join(file), bytes)?;
     }
 
@@ -80,7 +91,7 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
             if stale.is_symlink() {
                 continue;
             }
-            for (file, _) in pair {
+            for (file, _) in &pair {
                 let path = stale.join(file);
                 if path.is_file() {
                     fs::remove_file(path)?;

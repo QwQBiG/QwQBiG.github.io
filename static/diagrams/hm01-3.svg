@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="510" height="1562" viewBox="-8 -8 510 1562">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<rect width="289.28125" height="1260" x="204.38671875" y="143" rx="0" ry="0" fill="#fff5f7" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(301.02734375, 143)">
+<text x="0" y="19" fill="#333333" textLength="96" lengthAdjust="spacingAndGlyphs">数据处理流程</text>
+</g>
+<rect width="184.38671875" height="1546" x="0" y="0" rx="0" ry="0" fill="#faf5fb" stroke="#9c27b0" stroke-width="3px"/>
+<g transform="translate(44.193359375, 0)">
+<text x="0" y="19" fill="#333333" textLength="96" lengthAdjust="spacingAndGlyphs">网络传输总览</text>
+</g>
+<path d="M85.305,69L82.588,75.167C79.87,81.333,74.435,93.667,71.718,106C69,118.333,69,130.667,69,175.783C69,220.9,69,298.8,69,337.75L69,376.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M69,426L69,467.833C69,509.667,69,593.333,69,646.617C69,699.9,69,722.8,69,734.25L69,745.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M69,795L69,807.333C69,819.667,69,844.333,69,897.617C69,950.9,69,1032.8,69,1073.75L69,1114.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M69,1164L69,1203.833C69,1243.667,69,1323.333,69,1369.333C69,1415.333,69,1427.667,71.735,1439.213C74.47,1450.759,79.941,1461.517,82.676,1466.896L85.411,1472.276" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M349.027,640L349.027,646.167C349.027,652.333,349.027,664.667,349.027,676.117C349.027,687.567,349.027,698.133,349.027,703.417L349.027,708.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M349.027,832L349.027,838.167C349.027,844.333,349.027,856.667,349.027,868.117C349.027,879.567,349.027,890.133,349.027,895.417L349.027,900.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M107.678,69L111.232,75.167C114.785,81.333,121.893,93.667,125.446,106C129,118.333,129,130.667,148.394,159.838C167.787,189.01,206.574,235.02,225.968,258.025L245.361,281.03" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M349.027,1378L349.027,1382.167C349.027,1386.333,349.027,1394.667,312.356,1405C275.685,1415.333,202.342,1427.667,162.936,1439.213C123.53,1450.759,118.059,1461.517,115.324,1466.896L112.589,1472.276" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<g transform="translate(69, 106)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">发送</text>
+</g>
+</g>
+<g transform="translate(69, 677)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">路由</text>
+</g>
+</g>
+<g transform="translate(69, 869)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">路由</text>
+</g>
+</g>
+<g transform="translate(69, 1440)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">接收</text>
+</g>
+</g>
+<g transform="translate(129, 106)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">封装</text>
+</g>
+</g>
+<g transform="translate(129, 1440)">
+<g transform="translate(-24, -12)">
+<rect x="0" y="4" width="48" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">解封装</text>
+</g>
+</g>
+<g transform="translate(238.77734375, 160)">
+<rect width="200.5" height="472" x="8" y="8" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6" stroke-width="2px"/>
+<g transform="translate(44.25, 8)">
+<text x="0" y="19" fill="#333333" textLength="128" lengthAdjust="spacingAndGlyphs">发送方：数据封装</text>
+</g>
+<path d="M108.25,101L108.25,105.167C108.25,109.333,108.25,117.667,108.25,125.117C108.25,132.567,108.25,139.133,108.25,142.417L108.25,145.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M108.25,219L108.25,223.167C108.25,227.333,108.25,235.667,108.25,243.117C108.25,250.567,108.25,257.133,108.25,260.417L108.25,263.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M108.25,337L108.25,341.167C108.25,345.333,108.25,353.667,108.25,361.117C108.25,368.567,108.25,375.133,108.25,378.417L108.25,381.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(108.25, 67)">
+<rect width="84" height="68" x="-42" y="-34" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6" stroke-width="2px"/>
+<g transform="translate(-32, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="8" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">应用层</text>
+<text x="0" y="47.44" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">原始数据</text>
+</g>
+</g>
+<g transform="translate(108.25, 185)">
+<rect width="130.5" height="68" x="-65.25" y="-34" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-55.25, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="31.25" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">传输层</text>
+<text x="0" y="47.44" fill="#333333" textLength="110.5" lengthAdjust="spacingAndGlyphs">+ TCP/UDP头部</text>
+</g>
+</g>
+<g transform="translate(108.25, 303)">
+<rect width="78.59375" height="68" x="-39.296875" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-29.296875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="5.3" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">网络层</text>
+<text x="0" y="47.44" fill="#333333" textLength="58.59" lengthAdjust="spacingAndGlyphs">+ IP头部</text>
+</g>
+</g>
+<g transform="translate(108.25, 421)">
+<rect width="95.578125" height="68" x="-47.7890625" y="-34" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-37.7890625, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="13.78" y="19" fill="#ffffff" textLength="48" lengthAdjust="spacingAndGlyphs">链路层</text>
+<text x="0" y="47.44" fill="#ffffff" textLength="75.58" lengthAdjust="spacingAndGlyphs">+ MAC头部</text>
+</g>
+</g>
+</g>
+<g transform="translate(230.02734375, 706)">
+<rect width="218" height="118" x="8" y="8" rx="0" ry="0" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(85, 8)">
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">数据传输</text>
+</g>
+<g transform="translate(117, 67)">
+<rect width="148" height="68" x="-74" y="-34" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-64, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="40" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">数据帧</text>
+<text x="0" y="47.44" fill="#333333" textLength="128" lengthAdjust="spacingAndGlyphs">通过物理介质传输</text>
+</g>
+</g>
+</g>
+<g transform="translate(229.38671875, 898)">
+<rect width="219.28125" height="472" x="8" y="8" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(45.640625, 8)">
+<text x="0" y="19" fill="#333333" textLength="144" lengthAdjust="spacingAndGlyphs">接收方：数据解封装</text>
+</g>
+<path d="M117.641,101L117.641,105.167C117.641,109.333,117.641,117.667,117.641,125.117C117.641,132.567,117.641,139.133,117.641,142.417L117.641,145.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M117.641,219L117.641,223.167C117.641,227.333,117.641,235.667,117.641,243.117C117.641,250.567,117.641,257.133,117.641,260.417L117.641,263.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M117.641,337L117.641,341.167C117.641,345.333,117.641,353.667,117.641,361.117C117.641,368.567,117.641,375.133,117.641,378.417L117.641,381.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(117.640625, 67)">
+<rect width="114.359375" height="68" x="-57.1796875" y="-34" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-47.1796875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="23.17" y="19" fill="#ffffff" textLength="48" lengthAdjust="spacingAndGlyphs">链路层</text>
+<text x="0" y="47.44" fill="#ffffff" textLength="94.36" lengthAdjust="spacingAndGlyphs">去除MAC头部</text>
+</g>
+</g>
+<g transform="translate(117.640625, 185)">
+<rect width="97.375" height="68" x="-48.6875" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-38.6875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="14.69" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">网络层</text>
+<text x="0" y="47.44" fill="#333333" textLength="77.37" lengthAdjust="spacingAndGlyphs">去除IP头部</text>
+</g>
+</g>
+<g transform="translate(117.640625, 303)">
+<rect width="149.28125" height="68" x="-74.640625" y="-34" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-64.640625, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="40.64" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">传输层</text>
+<text x="0" y="47.44" fill="#333333" textLength="129.28" lengthAdjust="spacingAndGlyphs">去除TCP/UDP头部</text>
+</g>
+</g>
+<g transform="translate(117.640625, 421)">
+<rect width="84" height="68" x="-42" y="-34" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6" stroke-width="2px"/>
+<g transform="translate(-32, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="8" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">应用层</text>
+<text x="0" y="47.44" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">原始数据</text>
+</g>
+</g>
+</g>
+<g transform="translate(69, 404)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">路由器</text>
+</g>
+</g>
+<g transform="translate(95, 47)">
+<rect width="63.9375" height="44" x="-31.96875" y="-22" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="3px"/>
+<g transform="translate(-21.96875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="43.94" lengthAdjust="spacingAndGlyphs">PC机A</text>
+</g>
+</g>
+<g transform="translate(69, 773)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#f3e5f5" stroke="#ba68c8" stroke-width="2px"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">互联网</text>
+</g>
+</g>
+<g transform="translate(69, 1142)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">路由器</text>
+</g>
+</g>
+<g transform="translate(99, 1499)">
+<rect width="63.546875" height="44" x="-31.7734375" y="-22" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="3px"/>
+<g transform="translate(-21.7734375, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="43.55" lengthAdjust="spacingAndGlyphs">PC机B</text>
+</g>
+</g>
+</svg>

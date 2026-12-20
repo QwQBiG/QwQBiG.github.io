@@ -1,6 +1,6 @@
 # MyWeb-Rust
 
-我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。目前能独立构建首页和计时器。点首页的时钟进入计时器，点左上角的头像返回。其他页面仍然打开原站。
+我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，沿着系列读下一篇，也可以点时钟打开计时器。还没迁移的页面继续打开原站。
 
 [手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -8,7 +8,7 @@
 
 ## 本地预览
 
-Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击。两页的交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
+Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击。页面交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
 
 使用 Rust 1.100.1 和下列工具即可复现本地构建。无需 Node.js 或原站仓库。安装 Binaryen 后，脚本会自动调用 `wasm-opt` 压缩 WASM。
 
@@ -32,7 +32,13 @@ cargo install static-web-server --version 2.44.4 --locked
 
 每条命令都会在构建结束后清理自己的临时文件。下次编译会花更多时间。静态托管只需要 `dist/`，从域名根路径提供文件，并支持 `application/wasm`、压缩和音频分段请求。
 
-## 更新首页数据
+## 阅读技术文章
+
+打开[文章列表](http://127.0.0.1:4391/cs/)，试试在 [Rust 与 Axum](http://127.0.0.1:4391/cs/posts/rustseries/rustbasics/) 的代码里找 `cargo`，或在 [C++ 系列](http://127.0.0.1:4391/cs/posts/cppseries/) 连续切换文章再后退。正文、代码、目录和系列链接都在静态 HTML 里。浏览器加载阅读模块后，可以折叠代码、搜索、放大图表、查看公开评论。登录和发言仍在原站完成。
+
+默认构建使用[公开索引](site/reading.yaml)和 [10 份 Markdown 样本](site/samples/)。索引包含 43 篇文章和 8 个系列，缺少正文的链接会打开原站。要在本机阅读全部 51 页，把原站仓库放在旁边，按下面的第一条命令构建。已有预览服务会直接读到新页面。
+
+## 更新公开数据
 
 默认读取 [site/home.yaml](site/home.yaml)，里面只有公开统计、热门标签和最新作品摘要。要使用本地 Markdown，请把 `CONTENT_DIR` 指向包含 `cs/` 和 `poetry/` 的目录。
 
@@ -42,7 +48,7 @@ CONTENT_DIR=../MyWeb/src/content ./build.sh
 
 # 更新公开快照，提交前核对差异
 CONTENT_DIR=../MyWeb/src/content ./build.sh snapshot
-git diff -- site/home.yaml
+git diff -- site/home.yaml site/reading.yaml
 ```
 
 ## 致谢
@@ -51,4 +57,4 @@ git diff -- site/home.yaml
 
 ## 资源与许可
 
-首页和计时器沿用[原站](https://github.com/QwQBiG/QwQBiG.github.io)的设计、图片和音频。[原站与样式许可](docs/licenses/)及[字体来源和许可](static/fonts/licenses/)随仓库保留。
+页面沿用[原站](https://github.com/QwQBiG/QwQBiG.github.io)的设计、图片和音频。[原站与样式许可](docs/licenses/)及[字体来源和许可](static/fonts/licenses/)随仓库保留。

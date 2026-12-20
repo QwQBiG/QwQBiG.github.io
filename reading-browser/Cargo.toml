@@ -1,0 +1,25 @@
+[package]
+name = "reading-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ui = { path = "../ui" }
+asyncband = { version = "=0.8.1", features = ["singleflight"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+  "Window", "Document", "Node", "NodeList", "Element", "HtmlElement", "HtmlAnchorElement",
+  "HtmlInputElement", "HtmlTextAreaElement", "HtmlDialogElement", "HtmlDetailsElement",
+  "PointerEvent", "WheelEvent", "MouseEvent", "Event", "EventTarget", "InputEvent", "KeyboardEvent", "Navigator",
+  "Location", "History", "Url", "DomParser", "SupportedType", "Response", "AbortController",
+  "AbortSignal", "RequestInit", "RequestCredentials", "IntersectionObserverInit","IntersectionObserver", "IntersectionObserverEntry",
+  "ScrollRestoration", "DomTokenList", "CssStyleDeclaration", "FocusOptions", "Selection",
+  "ScrollToOptions", "ScrollLogicalPosition", "ScrollIntoViewOptions", "ScrollBehavior",
+  "ResizeObserver", "TreeWalker", "Text", "Clipboard", "VisualViewport", "DomRect", "HtmlCollection",
+] }
