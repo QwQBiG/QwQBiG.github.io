@@ -49,7 +49,7 @@ pub fn page(pkg: &str, index: &str) -> Element {
                     " or browse "
                     a { href: "/cs/", "posts" }
                     " and "
-                    a { href: "https://iqwqi.win/poetry/", "poems" }
+                    a { href: "/poetry/", "poems" }
                     "."
                 }
             }
@@ -187,11 +187,7 @@ mod tests {
             assert!(html.contains(&format!("/pkg/{file}\"")));
         }
         let fallback = html.split_once("class=\"calendar-unavailable\"").unwrap().1;
-        for url in [
-            "/cs/",
-            "https://iqwqi.win/calendar/",
-            "https://iqwqi.win/poetry/",
-        ] {
+        for url in ["/cs/", "https://iqwqi.win/calendar/", "/poetry/"] {
             assert!(fallback.contains(&format!("href=\"{url}\"")));
         }
     }

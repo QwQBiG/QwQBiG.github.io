@@ -1,5 +1,6 @@
 //! Progressive enhancement for the server-rendered reader. Only the document
 //! and the viewport own listeners. A restored article keeps its actual nodes.
+mod poetry;
 mod search;
 mod toc;
 
@@ -222,6 +223,7 @@ pub fn install() {
                 .toggle_with_force("has-selection", selected);
         }
     });
+    poetry::install();
     search::install();
     toc::install();
 }
@@ -240,4 +242,5 @@ pub fn mount() {
     }
     toc::mount();
     search::mount();
+    poetry::mount();
 }

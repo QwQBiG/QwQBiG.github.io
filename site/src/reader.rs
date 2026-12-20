@@ -17,7 +17,7 @@ pub const CSS: &str = concat!(
     include_str!("../../static/styles/reader.css"),
 );
 pub const SHELL: &str = "site-page-shell min-h-[100dvh] min-h-screen flex flex-col transition-colors duration-300 gradient-bg";
-const GLASS: &str = "glass-container relative overflow-hidden bg-white/40 backdrop-blur-xl border border-white/60 rounded-[2rem] px-4 py-8 sm:px-8 md:p-12";
+pub(crate) const GLASS: &str = "glass-container relative overflow-hidden bg-white/40 backdrop-blur-xl border border-white/60 rounded-[2rem] px-4 py-8 sm:px-8 md:p-12";
 
 pub(crate) fn head(
     title: &str,
@@ -44,7 +44,7 @@ pub(crate) fn head(
             link { rel: "canonical", href: "{canonical}" }
             meta { "property": "og:title", content: "{name}" }
             meta { "property": "og:description", content: "{description}" }
-            meta { "property": "og:type", content: if path == "/cs/" { "website" } else { "article" } }
+            meta { "property": "og:type", content: if path.contains("/posts/") { "article" } else { "website" } }
             meta { "property": "og:url", content: "{canonical}" }
             meta { "property": "og:image", content: "https://iqwqi.win/ZhenXun.png" }
             meta { name: "twitter:card", content: "summary_large_image" }
@@ -60,6 +60,18 @@ pub(crate) fn head(
             }
             link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/reading_bg.wasm" }
             script { id: "reader-module", "type": "module", src: "{pkg}/reading.js" }
+        }
+    }
+}
+
+pub(crate) fn discussion(path: &str) -> Element {
+    rsx! {
+        div { class: "{GLASS} mt-8",
+            div { id: "waline", "data-path": "{path}",
+                {composer::view()}
+                div { "data-discussion": "" }
+                a { "data-discussion-fallback": "", href: "https://iqwqi.win{path}#waline", "Join the discussion" }
+            }
         }
     }
 }
@@ -90,13 +102,7 @@ pub fn page(post: &Article, pkg: &str, css: &str) -> Element {
                                     {adjacent(index, &post.entries)}
                                 }
                             }
-                            div { class: "{GLASS} mt-8",
-                                div { id: "waline", "data-path": "{post.path}",
-                                    {composer::view()}
-                                    div { "data-discussion": "" }
-                                    a { "data-discussion-fallback": "", href: "https://iqwqi.win{post.path}#waline", "Join the discussion" }
-                                }
-                            }
+                            {discussion(&post.path)}
                         }
                         aside { class: "lg:col-span-3",
                             div { class: "article-sidebar sticky top-24 space-y-6",

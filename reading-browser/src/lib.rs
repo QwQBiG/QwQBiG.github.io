@@ -8,6 +8,7 @@ use wasm_bindgen::prelude::*;
 
 fn mount() {
     controls::mount();
+    navigation::mount();
     diagram::mount();
     discussion::mount();
 }

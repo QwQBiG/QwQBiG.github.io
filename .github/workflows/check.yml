@@ -34,7 +34,26 @@ jobs:
         run: |
           mkdir -p target
           echo keep > target/keep
+          mkdir -p dist/pkg dist/poetry/{posts/old,genres/old,other}
+          touch dist/poetry/{posts/old,genres/old,other}/index.html
+          printf '%s\n' /poetry/posts/old/ /poetry/genres/old/ /poetry/other/ > dist/pkg/poetry.routes
           ./build.sh check
+          test ! -e dist/poetry/posts/old/index.html
+          test ! -e dist/poetry/genres/old/index.html
+          test -e dist/poetry/other/index.html
+          poem=dist/poetry/posts/folder-01/st000_前言/index.html
+          genre=dist/poetry/genres/古诗/index.html
+          grep -Fq 'href="/poetry/"' dist/index.html
+          grep -Fq 'id="poem-query"' dist/poetry/index.html
+          grep -Fq 'class="poem pinned"' "$genre"
+          thread=/poetry/posts/folder-01/st000_%E5%89%8D%E8%A8%80/
+          grep -Fq "\"url\":\"$thread\"" dist/calendar/index.html
+          grep -Fq "data-path=\"$thread\"" "$poem"
+          grep -Fq '半瓶子醋' "$poem"
+          for page in dist/poetry/index.html "$genre" "$poem"; do
+            grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
+            grep -Fq 'data-reader' "$page"
+          done
           reader=dist/cs/posts/rustseries/rustbasics/index.html
           for entry in home timer gallery calendar reading; do
             page=dist/index.html
@@ -93,7 +112,7 @@ jobs:
           fi
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
-            site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
+            dist/poetry/index.html "$genre" "$poem" site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
         run: |

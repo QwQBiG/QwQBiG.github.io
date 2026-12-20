@@ -114,8 +114,8 @@ pub fn latest_link(data: &HomeData) -> Element {
 }
 
 pub fn nav_url(path: &str) -> String {
-    if path == "cs" {
-        "/cs/".into()
+    if matches!(path, "cs" | "poetry") {
+        format!("/{path}/")
     } else {
         format!("https://iqwqi.win/{path}/")
     }

@@ -173,10 +173,11 @@ fn link_target(event: Event) -> Option<String> {
         .get_attribute("href")
 }
 
-// Keep one speculative document at a time. Poem and unpublished local routes
-// point at the original site and must not trigger cross-origin speculation.
+// Keep one speculative document at a time, limited to local reading pages.
 fn prefetch(event: Event) {
-    let Some(path) = link_target(event).filter(|p| p.starts_with("/cs/")) else {
+    let Some(path) =
+        link_target(event).filter(|p| p.starts_with("/cs/") || p.starts_with("/poetry/posts/"))
+    else {
         return;
     };
     let doc = document();

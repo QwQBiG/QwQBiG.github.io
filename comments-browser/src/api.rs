@@ -28,7 +28,9 @@ pub fn get(object: &JsValue, key: &str) -> JsValue {
 }
 
 fn valid_path(path: &str) -> bool {
-    path.starts_with("/cs/posts/")
+    ["/cs/posts/", "/poetry/posts/"]
+        .iter()
+        .any(|prefix| path.starts_with(prefix) && path.len() > prefix.len())
         && path.ends_with('/')
         && !path.contains(['?', '#', '\\'])
         && !path.contains("//")
@@ -110,11 +112,20 @@ async fn send(url: &str, method: &str, body: Option<Object>) -> Result<JsValue, 
     }
 }
 
-pub async fn list(path: &str, page: u32, sort: &str) -> Result<JsValue, String> {
-    if !valid_path(path) {
+// The original Waline client uses decodeURI on the encoded canonical path.
+// Use the same thread key for listing and posting, including Chinese slugs.
+fn thread(path: &str) -> Result<String, String> {
+    let path: String = js_sys::decode_uri(path)
+        .map_err(|_| "Unknown article.")?
+        .into();
+    if !valid_path(&path) {
         return Err("Unknown article.".into());
     }
-    let path = js_sys::encode_uri_component(path);
+    Ok(path)
+}
+
+pub async fn list(path: &str, page: u32, sort: &str) -> Result<JsValue, String> {
+    let path = js_sys::encode_uri_component(&thread(path)?);
     let url = format!("{ENDPOINT}?path={path}&pageSize=8&page={page}&lang=en-US&sortBy={sort}");
     let key = (url.clone(), session::revision(), CHANGES.get());
     READS
@@ -128,7 +139,8 @@ pub async fn post(
     body: &str,
     reply: Option<(u32, u32, &str)>,
 ) -> Result<String, String> {
-    if !valid_path(path) || body.trim().is_empty() {
+    let path = thread(path)?;
+    if body.trim().is_empty() {
         return Err("Check the article and comment before posting.".into());
     }
     let user = session::user().ok_or("Sign in to post a comment.")?;
@@ -139,7 +151,7 @@ pub async fn post(
     };
     for (key, value) in [
         ("comment", body),
-        ("url", path),
+        ("url", path.as_str()),
         ("nick", &user.nick),
         ("mail", &user.email),
         ("link", &user.url),
@@ -183,12 +195,16 @@ mod tests {
         for path in [
             "/cs/posts/rustseries/rustbasics/",
             "/cs/posts/随笔/",
+            "/poetry/posts/folder-01/st000_前言/",
             "/cs/posts/rustseries/",
         ] {
             assert!(valid_path(path));
         }
         for path in [
             "/cs/",
+            "/poetry/posts/",
+            "/poetry/genres/词/",
+            "/poetry/posts/../",
             "/cs/posts//",
             "/cs/posts/../",
             "/cs/posts/x?next=/",

@@ -186,6 +186,7 @@ fn navigation(reduced: MediaQueryList) {
         let local = link.get_attribute("href").filter(|path| {
             path.starts_with("/timer/")
                 || path.starts_with("/cs/")
+                || path.starts_with("/poetry/")
                 || path == "/gallery/"
                 || path.starts_with("/calendar/")
         });

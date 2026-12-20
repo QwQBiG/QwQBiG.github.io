@@ -24,6 +24,12 @@ struct Metadata {
     #[serde(default)]
     tags: Vec<String>,
     #[serde(default)]
+    genre: String,
+    #[serde(default)]
+    mood: Vec<String>,
+    #[serde(default)]
+    pin: bool,
+    #[serde(default)]
     categories: Vec<String>,
     #[serde(default)]
     series: Vec<String>,
@@ -131,19 +137,51 @@ pub struct Record {
 
 const POEMS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/poems.yaml");
 
-/// The same public metadata available in the original calendar. Never publish bodies.
-#[derive(Deserialize, Serialize)]
+/// Only reviewed metadata belongs in the public snapshot.
+#[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Poem {
     pub path: String,
     pub title: String,
-    pub date: String,
+    pub date: DateTime<FixedOffset>,
+    pub genre: String,
+    pub tags: Vec<String>,
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mood: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pin: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub verse: Option<String>,
+    pub excerpt: Option<String>,
+    #[serde(skip)]
+    pub body: Option<String>,
+}
+
+impl Poem {
+    pub fn verse(&self) -> Option<String> {
+        self.excerpt
+            .as_deref()
+            .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|s| !s.is_empty())
+    }
 }
 
 pub fn poems() -> Result<Vec<Poem>> {
-    serde_saphyr::from_str(&fs::read_to_string(POEMS)?).context("invalid site/poems.yaml")
+    let mut poems: Vec<Poem> =
+        serde_saphyr::from_str(&fs::read_to_string(POEMS)?).context("invalid site/poems.yaml")?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("poems");
+    for poem in &mut poems {
+        let key = poem
+            .path
+            .strip_prefix("/poetry/posts/")
+            .context("unexpected poem URL")?;
+        let sample = crate::articles::directory(&root, key)?.with_extension("md");
+        ensure!(!sample.is_symlink(), "unexpected poem symlink");
+        if sample.is_file() {
+            poem.body = Some(fs::read_to_string(sample)?);
+        }
+    }
+    Ok(poems)
 }
 
 pub fn examples() -> Result<Vec<Record>> {
@@ -194,6 +232,15 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_lowercase();
+            let when = DateTime::parse_from_rfc3339(&meta.date)
+                .with_context(|| path.display().to_string())?;
+            let mut labels = BTreeSet::new();
+            let tags = meta
+                .tags
+                .iter()
+                .map(|s| s.trim().nfc().collect::<String>())
+                .filter(|s| !s.is_empty() && labels.insert(s.to_lowercase()))
+                .collect();
             let mut link = slug(path.strip_prefix(dir)?);
             if section == "cs" {
                 if matches!(index.as_str(), "index" | "_index") {
@@ -201,18 +248,12 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 }
                 let collection = matches!(index.as_str(), "index" | "_index")
                     || meta.categories.iter().any(|s| s == "合集");
-                let mut labels = BTreeSet::new();
                 catalog.push(Record {
                     path: format!("/{link}/"),
                     title: meta.title.clone(),
                     description: meta.description.clone().unwrap_or_default(),
                     date: meta.date.clone(),
-                    tags: meta
-                        .tags
-                        .iter()
-                        .map(|s| s.trim().nfc().collect::<String>())
-                        .filter(|s| !s.is_empty() && labels.insert(s.to_lowercase()))
-                        .collect(),
+                    tags,
                     series: meta.series.clone(),
                     collection,
                     weight: meta.weight,
@@ -227,12 +268,18 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 poetry.push(Poem {
                     path: format!("/{link}/"),
                     title: meta.title.clone(),
-                    date: meta.date.clone(),
-                    verse: meta
-                        .excerpt
-                        .as_deref()
-                        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
-                        .filter(|s| !s.is_empty()),
+                    date: when,
+                    genre: if meta.genre.trim().is_empty() {
+                        "其他".into()
+                    } else {
+                        meta.genre.trim().to_owned()
+                    },
+                    tags,
+                    description: meta.description.clone().unwrap_or_default(),
+                    mood: meta.mood.clone(),
+                    pin: meta.pin,
+                    excerpt: meta.excerpt.clone(),
+                    body: include_bodies.then(|| body.to_owned()),
                 });
                 poems += 1;
             }
@@ -255,8 +302,6 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                     }
                 }
             }
-            let when = DateTime::parse_from_rfc3339(&meta.date)
-                .with_context(|| path.display().to_string())?;
             if recent
                 .as_ref()
                 .is_none_or(|(d, url, _)| when > *d || (when == *d && link < *url))
@@ -350,7 +395,7 @@ mod tests {
         fs::remove_dir_all(&root)?;
         let (home, catalog, poems) = result?;
         assert_eq!(poems.len(), 1);
-        assert_eq!(poems[0].verse.as_deref(), Some("a verse"));
+        assert_eq!(poems[0].verse().as_deref(), Some("a verse"));
         assert!(!serde_saphyr::to_string(&poems)?.contains("BodyOnly"));
         assert_eq!(catalog.len(), 2);
         assert!(catalog.iter().all(|item| item.body.is_none()));

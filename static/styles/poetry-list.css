@@ -1,0 +1,121 @@
+.browse-header h1 .result-count {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: .8rem;
+  padding: .15rem .6rem;
+  background: #9972c421;
+  border-radius: 1rem;
+  color: #74538b;
+  font: 600 .92rem/1.5 var(--font-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+
+.poem-search {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding-left: 1rem;
+  border: 1px solid #fff;
+  border-radius: 2rem;
+  color: #785486;
+  background: #ffffffb0;
+  box-shadow: 0 5px 15px -9px #70427b50;
+}
+.poem-search:focus-within { border-color: #ad76bf; box-shadow: 0 0 0 3px #b474c922; }
+.poem-search input {
+  min-width: 0;
+  flex: 1;
+  height: 2.65rem;
+  font-size: 1rem;
+  color: #49384e;
+  background: transparent;
+  outline: none;
+  caret-color: currentColor;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.poem-search input::placeholder { color: #806c88; }
+.poem-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.poem-search button { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: 50%; }
+.poem-search button[hidden] { display: none; }
+.poem-search button:hover { background: #fffe; color: #983a65; }
+
+.poetry-index .genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-bottom: 1.35rem;
+}
+.poetry-index .genres a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  border-radius: 2rem;
+  min-height: 2.55rem;
+  padding: .38rem 1rem;
+  color: #62465f;
+  font-size: .91rem;
+  font-weight: 550;
+  background: #ffffff73;
+  border: 1px solid #fff9;
+}
+.poetry-index .genres a[aria-current], .poetry-index .genres a:hover { background: #ffffffed; color: #96375f; }
+.poetry-index .genres a[aria-current] { box-shadow: 0 5px 12px -6px #8e547362; }
+.poetry-index .genres small { font-size: .8em; font-variant-numeric: tabular-nums; }
+.poetry-index .themes { margin-bottom: 1rem; color: #684b64; }
+.poetry-index .poem {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: 1.15rem 1.35rem 1.35rem;
+  border: 1px solid #fffc;
+  border-radius: 1.35rem;
+  background: linear-gradient(130deg, #ffffffe0, #fff5fb80);
+  box-shadow: inset 0 1px 0 #fff9, 0 16px 34px -26px #6c416952;
+  scroll-margin-top: 6rem;
+  overflow-wrap: anywhere;
+}
+.poetry-index .pinned { background: linear-gradient(130deg, #fffaf1ed, #fff2f8be 58%, #ece5ffdd); }
+.poetry-index .landscape {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 65%;
+  max-width: 15rem;
+  max-height: calc(100% - 3.05rem);
+  border-bottom-right-radius: inherit;
+  z-index: -1;
+  opacity: .77;
+}
+.poetry-index .poem-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  color: #765b72;
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
+}
+.poetry-index .pin { display: inline-flex; align-items: center; gap: .3rem; font-weight: 650; color: #973454; }
+.poetry-index .pin svg { width: .875rem; height: .875rem; }
+.poetry-index .genre { margin-left: auto; padding: .125rem .65rem; border-radius: 1rem; background: #b289cf21; color: #79498b; }
+.poetry-index .poem h2, .poetry-index .poem p { font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif; }
+.poetry-index .poem h2 { margin-block: .6rem .45rem; color: #45344d; font-weight: 700; font-size: 1.27rem; line-height: 1.5; text-wrap: pretty; line-break: strict; }
+.poetry-index .poem p { font-size: .97rem; line-height: 1.8; white-space: pre-line; color: #574658; }
+.poetry-index .poem small { color: #765b72; }
+.poetry-index .poem:is(:hover,:focus-visible) h2 { color: #a73968; }
+#no-poems { padding: 1rem; text-align: center; color: #54435e; }
+@media (max-width: 639px) {
+  .poetry-index .genres { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+  .poetry-index .genres a { padding: .4rem .15rem; gap: .35rem; font-size: clamp(.78rem, 3.6vw, .9rem); }
+  .poetry-index .poem { padding: 1rem 1.1rem 1.2rem; }
+  .poetry-index .poem h2 { font-size: 1.18rem; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .poetry-index .poem, .poetry-index .genres a { transition: transform .3s, box-shadow .3s, background-color .2s; }
+  .poetry-index .poem h2 { transition: color .18s; }
+  .poetry-index .poem:hover { transform: translateY(-4px); box-shadow: 0 18px 28px -17px #a35a8259; }
+  .poetry-index .genres a:hover { transform: translateY(-2px); }
+}

@@ -2,11 +2,11 @@
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊、四季阅读日历和技术文章。首页首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊、四季阅读日历、诗集和技术文章。首页首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、各体裁和公开作品路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态数据只在构建时参与渲染。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
@@ -15,13 +15,14 @@
 ## 从内容到页面
 
 ```text
-site/{home,reading,poems}.yaml + samples/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
+site/{home,reading,poems}.yaml + samples/ + poems/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
                                               │
 site/src/home.rs + cards.rs + startup         ├─ dist/index.html
 site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
 site/src/calendar.rs + calendar_index.rs      ├─ dist/calendar/index.html
 site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
-site/src/articles.rs + listing.rs + reader.rs └─ dist/cs/**/index.html
+site/src/articles.rs + listing.rs + reader.rs ├─ dist/cs/**/index.html
+site/src/poetry.rs + poetry/ + reader.rs     └─ dist/poetry/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
@@ -36,7 +37,7 @@ static/              → dist/{fonts,generated,music,diagrams}
 | --- | --- |
 | `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
@@ -46,7 +47,8 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `calendar-browser/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
 | `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
 | `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
-| `reading-browser/src/` | 文章导航、代码搜索、目录、图表交互和讨论区的按需加载 |
+| `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
+| `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互和讨论区的按需加载 |
 | `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
@@ -86,6 +88,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 - **输入与输出**　`content.rs` 只把白名单元数据写入快照，正文另从本地公开 Markdown 或经过检查的样本读取。刷新快照不会复制文章。每次构建都记录实际生成的路径，切回样本构建时清除上次多出的正文。缺正文或内容不受支持时保留线上链接。
 - **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。现有 12 处 Mermaid 图使用 11 份从原站导出的静态 SVG，由源文本指纹匹配。修改或增加图表后需核对 SVG 并更新 `figures.rs`，否则该篇继续打开原站。浏览器无需执行 Mermaid。
+- **诗歌**　构建时复用文章的页面外壳与讨论区。诗摘保留换行，日历单独折叠空白。诗集按需建立标题和诗摘索引，只在前两张卡片可见并停留时预取。筛选词存入各自的历史记录。Waline 请求沿用原客户端解码一次后的路径，规范链接保留 URL 编码。
 - **导航**　阅读区共用基础样式和阅读入口，讨论区按需加载。预取和点击通过 Asyncband singleflight 合并。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
 - **操作**　手机与桌面共用同一份目录。搜索只在需要时创建匹配高亮。表格、代码和长公式可独立滚动。无脚本时仍能阅读正文、跳到章节、查看原图、沿系列翻页。
 - **评论**　距评论区 900 像素内加载独立的 CSS、绑定与 WASM，三个文件和阅读模块共用版本。样式和模块就绪后接管静态链接。距列表 500 像素内读取原路径下的 Waline 评论，每页 8 条一级评论。服务一次返回该页的子回复，展开时每次创建 5 条回复的 DOM。折叠状态跟随缓存的正文节点，未展示的数据由以线程节点为键的 WeakMap 保管。
@@ -120,7 +123,8 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
 3. **阅读系统**。技术文章和系列阅读已接入。下一步用真机和隔离服务验证 OAuth 跳转、软键盘、真实写入和长时间阅读的内存占用。
 4. **画廊**。照片墙、入场、拖动和预览已接入。仍需核验手机浏览器回收图片后的重解码和低内存设备的手势表现。
-5. **四季阅读日历**。日历已接入，诗歌全文仍由原站提供。
-6. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+5. **四季阅读日历**。日历已接入，作品链接指向本次生成的阅读页面。
+6. **诗集**。已接入总览、体裁和诗歌正文。标签聚合页仍在原站。
+7. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

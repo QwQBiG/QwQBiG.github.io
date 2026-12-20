@@ -63,6 +63,8 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         css = [
             crate::reader::CSS,
             include_str!("../../static/styles/listing.css"),
+            include_str!("../../static/styles/poetry-list.css"),
+            include_str!("../../static/styles/poetry.css"),
             include_str!("../../static/styles/diagram.css"),
         ]
         .join("\n");
