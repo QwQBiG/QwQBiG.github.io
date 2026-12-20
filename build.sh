@@ -65,8 +65,13 @@ if [ "$mode" = check ]; then
   cargo test --locked --workspace
 fi
 
-# Finish both compilations before writing to the directory being served.
-cargo build --locked --target wasm32-unknown-unknown -p home-browser --profile web
+# Panic locations in WASM must not contain a home directory or random run ID.
+# Use Cargo's encoded flags so checkout paths can contain spaces.
+sep=$(printf '\037')
+flags=${CARGO_ENCODED_RUSTFLAGS-$(printf '%s' "${RUSTFLAGS:-}" | tr ' ' '\037')}
+sources="${CARGO_HOME:-$HOME/.cargo}/registry/src"
+flags="${flags:+$flags$sep}--remap-path-prefix=$PWD=/site$sep--remap-path-prefix=$sources=/cargo/registry/src"
+CARGO_ENCODED_RUSTFLAGS="$flags" cargo build --locked --target wasm32-unknown-unknown -p home-browser --profile web
 wasm-bindgen --target web --remove-name-section --remove-producers-section \
   --no-typescript --out-name home --out-dir "$work/pkg" \
   "$CARGO_TARGET_DIR/wasm32-unknown-unknown/web/home_browser.wasm"

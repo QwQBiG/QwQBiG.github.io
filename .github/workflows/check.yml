@@ -38,6 +38,10 @@ jobs:
           test -s dist/index.html
           test -s dist/pkg/home.js
           test -s dist/pkg/home_bg.wasm
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' dist/pkg/home_bg.wasm; then
+            echo 'A local build path leaked into WebAssembly.'
+            exit 1
+          fi
           sha256sum dist/index.html site/home.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
