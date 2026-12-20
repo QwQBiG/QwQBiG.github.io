@@ -56,13 +56,21 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 
 后续评论区使用 Rust 客户端对接现有 Waline 服务，沿用原路径。图表优先在构建时渲染，遇到不兼容的 Mermaid 语法时，先核对原文和图意，再调整对应 Markdown。
 
-## 并发与缓存
+## 已确定的技术选型
 
-首页继续用浏览器原生音频、缓存和图片解码。构建时优先解决音频版本号与文件同步，以及 JS 和 WASM 成组更新。画廊迁移时，对照简单队列与 Asyncband 的 `semaphore` 和 `completion`，让超时补图也遵守后台并发限制，用户主动点开的图片优先。文章和评论先测重复读取，再决定是否引入 `singleflight`。
+以下分工用于后续迁移。当前首页的依赖见 [site](site/Cargo.toml) 和 [browser](browser/Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
 
-[画廊加载与静态资源版本](docs/library-review.md)记录了原站七张图片的超时模拟、Rust/WASM 隔离实验、FastLabs 候选库和接入条件。这些候选库尚未加入站点依赖。
+| 模块 | 选型 | 职责 |
+| --- | --- | --- |
+| 画廊 | Asyncband `semaphore`、`completion` | 预热与超时补图共享两个后台名额。主动点开的图片优先，同一高清图的解码结果供多个视图复用 |
+| 文章与评论 | Asyncband `singleflight` | 合并同时发生的相同读取。导航和评论各自管理请求的取消、超时与结果写回 |
+| 计时器与播放器 | Asyncband `watch` | 在同一页面内同步最新状态。用户手势、到点提示和跨标签页同步仍由浏览器事件驱动 |
+| 资源版本 | Hashcrew `xxh3_128` | 为最终的 JS 和 WASM 生成同一个目录版本。音频继续沿用原站的 SHA-256 版本规则 |
+| 构建诊断 | Fastrace | 按需开启原生构建追踪，分别观察内容解析、渲染、索引和资源复制 |
 
-## 后续决策
+[技术选型与实验](docs/library-review.md)记录了各模块的实现约束、原站对照数据和验收方法。[贡献指南](CONTRIBUTING.md)已采纳 FastLabs Rust Style 的异步测试建议。
+
+## 迁移顺序
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
 2. **计时器**。用纯 Rust 状态机实现三种模式，浏览器模块对接时钟、存储和音频。验证旧存储格式、后台恢复、跨标签页冲突和切换布局。

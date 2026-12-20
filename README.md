@@ -2,7 +2,7 @@
 
 我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。目前可以独立构建首页，文章、诗歌和其他链接仍然打开原站。
 
-[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [首页实测](docs/verification.md) · [画廊与缓存选型](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
+[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [首页实测](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
 ![桌面首页，中央立绘周围是导航、日历、最新文章和音乐播放器](docs/desktop.png)
 
@@ -43,6 +43,12 @@ CONTENT_DIR=../MyWeb/src/content ./build.sh snapshot
 git diff -- site/home.yaml
 ```
 
-## 来源
+## 致谢
+
+感谢 [Apache Asyncband](https://github.com/apache/asyncband) 社区在我提交的 [`completion`](https://github.com/apache/asyncband/pull/240) 和 [`watch`](https://github.com/apache/asyncband/pull/233) 两个 PR 里的讨论和审阅。这次重写博客，画廊会用 `completion` 让预热和放大预览共享同一次高清图解码，计时器会用 `watch` 让表盘和数字同步更新。
+
+也感谢 [FastLabs](https://github.com/fast) 的维护者和贡献者。[Rust Style](https://github.com/fast/rust-style) 中用可控时钟测试异步行为的建议，已经写进了本项目的[贡献指南](CONTRIBUTING.md)。后续会用 [Hashcrew](https://github.com/fast/hashcrew) 给 JS 和 WASM 生成统一的版本号，用 [Fastrace](https://github.com/fast/fastrace) 找出全站构建中最耗时的步骤。
+
+## 资源与许可
 
 首页沿用[原站](https://github.com/QwQBiG/QwQBiG.github.io)的设计、图片和音频。[原站与样式许可](docs/licenses/)及[字体来源和许可](static/fonts/licenses/)随仓库保留。
