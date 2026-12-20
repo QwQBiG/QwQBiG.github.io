@@ -1,5 +1,5 @@
 mod date;
-mod dom;
+use ui as dom;
 mod motion;
 mod music;
 mod portrait;

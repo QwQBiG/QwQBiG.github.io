@@ -2,6 +2,7 @@ mod assets;
 mod cards;
 mod content;
 mod home;
+mod timer;
 
 use anyhow::{Context, Result, bail};
 use dioxus::prelude::*;
@@ -64,7 +65,18 @@ fn main() -> Result<()> {
     let output = Path::new("dist/pkg");
     let startup = assets::startup(&input)?;
     let home_pkg = assets::publish(&input, output, "home")?;
+    let timer_pkg = assets::publish(&input, output, "timer")?;
     let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
+    let dial = dioxus_ssr::render_element(timer::page(&timer_pkg));
+    fs::create_dir_all("dist/timer")?;
+    fs::write(
+        "dist/timer/index.html",
+        format!(
+            r#"<!DOCTYPE html>
+<html lang="en" data-theme="light" style="color-scheme:only light">{dial}</html>
+"#
+        ),
+    )?;
     fs::write(
         "dist/index.html",
         format!(
@@ -116,6 +128,7 @@ mod tests {
             "/pkg",
             "",
         ));
+        assert!(html.contains("href=\"/timer/\""));
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);

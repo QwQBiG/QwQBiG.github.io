@@ -1,6 +1,44 @@
 use crate::content::HomeData;
 use dioxus::prelude::*;
 
+pub(crate) const NAV_LINKS: [(&str, &str, &str); 7] = [
+    (
+        "cs",
+        "Posts",
+        "M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10",
+    ),
+    (
+        "series",
+        "Series",
+        "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5",
+    ),
+    (
+        "tags",
+        "Tags",
+        "M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z",
+    ),
+    (
+        "archives",
+        "Archives",
+        "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
+    ),
+    (
+        "poetry",
+        "Poetry",
+        "M4 4h5a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4a2 2 0 0 0-2 2V6a2 2 0 0 1 2-2ZM20 4h-5a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h5a2 2 0 0 1 2 2V6a2 2 0 0 0-2-2Z",
+    ),
+    (
+        "friends",
+        "Friends",
+        "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.72 1.71m2.72 6.36a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.71-1.71",
+    ),
+    (
+        "search",
+        "Search",
+        "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
+    ),
+];
+
 pub fn glass(extra: &str, spacious: bool, timer: bool, children: Element) -> Element {
     let pad = if spacious { "p-6 md:p-8" } else { "p-4 md:p-5" };
     let class = format!(
@@ -14,7 +52,7 @@ pub fn glass(extra: &str, spacious: bool, timer: bool, children: Element) -> Ele
         div { class:"relative z-[999] h-full pointer-events-auto", "data-glass":"", {children} }
     };
     if timer {
-        rsx! { a { href:"https://iqwqi.win/timer/", "aria-label":"Open timer", title:"Open timer", "data-tilt":"true", "data-glass":"", style:"transform:perspective(1200px)", class, {layers} } }
+        rsx! { a { href:"/timer/", "aria-label":"Open timer", title:"Open timer", "data-tilt":"true", "data-glass":"", style:"transform:perspective(1200px)", class, {layers} } }
     } else {
         rsx! { div { "data-tilt":"true", "data-glass":"", style:"transform:perspective(1200px)", class, {layers} } }
     }
