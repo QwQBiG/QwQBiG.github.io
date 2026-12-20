@@ -97,7 +97,7 @@ pub(super) fn calendar() -> Element {
                                 }
                             }
                             a {
-                                href: "https://iqwqi.win/calendar/",
+                                href: "/calendar/",
                                 id: "calendar-month-year",
                                 "aria-live": "polite",
                                 class: "calendar-title text-xs md:text-sm font-semibold tracking-wide text-center flex-1 px-1", "Calendar"

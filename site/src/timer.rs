@@ -69,7 +69,14 @@ pub(crate) fn floating_nav(active: &str) -> Element {
                             "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor",
                             "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
                             "stroke-width": if path == "poetry" { "1.8" } else { "2" },
-                            path { d: "{icon}" }
+                            // Paint the two pages of the Poetry icon separately, including the shared spine.
+                            if path == "poetry" {
+                                for stroke in icon.split_inclusive('Z') {
+                                    path { d: "{stroke}" }
+                                }
+                            } else {
+                                path { d: "{icon}" }
+                            }
                         }
                     }
                 }

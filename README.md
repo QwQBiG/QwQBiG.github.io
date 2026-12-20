@@ -1,6 +1,6 @@
 # MyWeb-Rust
 
-我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，沿着系列读下一篇，点时钟打开计时器，或点照片进入画廊。还没迁移的页面继续打开原站。
+我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，沿着系列读下一篇，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。还没迁移的页面继续打开原站。
 
 [手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -32,6 +32,12 @@ cargo install static-web-server --version 2.44.4 --locked
 
 每条命令都会在构建结束后清理自己的临时文件。下次编译会花更多时间。静态托管只需要 `dist/`，从域名根路径提供文件，并支持 `application/wasm`、压缩和音频分段请求。
 
+## 四季阅读日历
+
+点首页月历里的日期，或直接打开[同一天的九篇文章](http://127.0.0.1:4391/calendar/#2026-03-05)。点月份可以跳到其他年份，按方向键逐日或逐周移动。手机上左右滑动下方的阅读栏就能换篇，读完返回会停在原来的位置。
+
+[日历](http://127.0.0.1:4391/calendar/)跟随本地日期。当天没有新作时，先看往年同日的作品，再从[公开诗摘](site/poems.yaml)里选一句。诗歌全文仍在原站。
+
 ## 画廊
 
 打开[画廊](http://127.0.0.1:4391/gallery/)，七张照片会从中心依次展开。拖动照片后，同一浏览器下次会把它送回你摆好的位置。点击照片放大，左右滑动或按方向键翻页，按 Esc 关闭。系统开启“减少动态效果”时会直接显示照片墙。
@@ -58,7 +64,7 @@ CONTENT_DIR=../MyWeb/src/content ./build.sh
 
 # 更新公开快照，提交前核对差异
 CONTENT_DIR=../MyWeb/src/content ./build.sh snapshot
-git diff -- site/home.yaml site/reading.yaml
+git diff -- site/home.yaml site/reading.yaml site/poems.yaml
 ```
 
 ## 致谢

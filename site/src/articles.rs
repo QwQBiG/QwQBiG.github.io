@@ -151,7 +151,7 @@ fn render(path: &str, page: Element) -> Result<()> {
     )?;
     Ok(())
 }
-pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<()> {
+pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<Vec<Post>> {
     ensure!(
         !Path::new("dist/cs").is_symlink(),
         "refusing to write through a symlink"
@@ -216,7 +216,7 @@ pub fn publish(records: Vec<Record>, home: &mut HomeData, pkg: &str) -> Result<(
         pages.len(),
         catalog.len()
     );
-    Ok(())
+    Ok(catalog)
 }
 
 #[cfg(test)]
