@@ -1,14 +1,14 @@
 # MyWeb-Rust
 
-我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。目前可以独立构建首页，文章、诗歌和其他链接仍然打开原站。
+我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。目前能独立构建首页和计时器。点首页的时钟进入计时器，点左上角的头像返回。其他页面仍然打开原站。
 
-[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [首页实测](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
+[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
 ![桌面首页，中央立绘周围是导航、日历、最新文章和音乐播放器](docs/desktop.png)
 
-## 运行首页
+## 本地预览
 
-构建时，Dioxus 把首页渲染成静态 HTML。页面打开后，Rust 编译出的 WebAssembly 接管播放器、立绘、时钟和日历。下载期间的第一次点击暂由一小段[启动脚本](site/src/boot.js)处理。
+Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击。两页的交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
 
 使用 Rust 1.100.1 和下列工具即可复现本地构建。无需 Node.js 或原站仓库。安装 Binaryen 后，脚本会自动调用 `wasm-opt` 压缩 WASM。
 
@@ -20,7 +20,9 @@ cargo install static-web-server --version 2.44.4 --locked
 ./preview.sh
 ```
 
-打开 [127.0.0.1:4391](http://127.0.0.1:4391/)。端口被占用时可用 `PORT=4393 ./preview.sh`。预览服务运行时，修改代码后执行 `./build.sh`，刷新页面即可。
+打开 [127.0.0.1:4391](http://127.0.0.1:4391/)。也可以直接打开[倒计时](http://127.0.0.1:4391/timer/)、[秒表](http://127.0.0.1:4391/timer/#stopwatch)或[毫秒计时](http://127.0.0.1:4391/timer/#precision)。三个模式可以同时运行，各自暂停和重置。
+
+端口被占用时可用 `PORT=4393 ./preview.sh`。预览服务运行时，修改代码后执行 `./build.sh`，刷新页面即可。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -49,4 +51,4 @@ git diff -- site/home.yaml
 
 ## 资源与许可
 
-首页沿用[原站](https://github.com/QwQBiG/QwQBiG.github.io)的设计、图片和音频。[原站与样式许可](docs/licenses/)及[字体来源和许可](static/fonts/licenses/)随仓库保留。
+首页和计时器沿用[原站](https://github.com/QwQBiG/QwQBiG.github.io)的设计、图片和音频。[原站与样式许可](docs/licenses/)及[字体来源和许可](static/fonts/licenses/)随仓库保留。

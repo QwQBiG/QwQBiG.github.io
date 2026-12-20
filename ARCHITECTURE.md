@@ -1,13 +1,13 @@
-# MyWeb-Rust · 首页实验
+# MyWeb-Rust · 首页和计时器
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页和计时器。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出首页。单页先使用渲染库直接输出一个静态入口，避免引入常驻服务、另造路由器或开发通用站点生成器。整站迁移前另验 dx 的静态路由导出。
-2. 浏览器只接收静态文档、CSS、媒体及首页交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/` 和 `/timer/` 两个静态入口，避免引入常驻服务、另造路由器或开发通用站点生成器。整站迁移前另验 dx 的静态路由导出。
+2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态数据只在构建时参与渲染。未来文章、诗歌与索引接入同一个 Rust 内容模型，保留历史链接、评论路径及 Markdown。
 5. 取消动效偏好、键盘操作、手机首触、无脚本导航列入验收。桌面和窄屏按原站截图与节点位置对照。冷启动区分文档出现、立绘就绪和交互绑定就绪。
@@ -15,27 +15,26 @@
 ## 从内容到页面
 
 ```text
-site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,music}
-               │                                        │
-       site/src/content.rs                              │
-               │ HomeData                               │
-               ▼                                        │
-  site/src/home.rs + home/ + cards.rs                   │
-               │ Dioxus RSX                             │
-               ▼                                        ▼
-   site/src/main.rs ──► dist/index.html       dist/{fonts,generated,music}
-                              │
-                       绑定已有 DOM
-                              │
-  browser/src/lib.rs ─► dist/pkg/{home.js,home_bg.wasm}
+site/home.yaml 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
+                                              │
+site/src/home.rs + cards.rs + startup         ├─ dist/index.html
+site/src/timer.rs + cards.rs                  └─ dist/timer/index.html
+
+browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
+timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
+static/              → dist/{fonts,generated,music}
 ```
 
 | 模块 | 责任和边界 |
 | --- | --- |
 | `site/src/content.rs` | 默认读取已发布的首页快照。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
-| `site/src/boot.js` | 临时接住播放手势和表情点击，Rust 接管后移除监听。除这段手写桥接外，浏览器 JS 由 wasm-bindgen 生成 |
+| `static/styles/` | 基于原站 0c220e6 的首页和计时器 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
+| `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
+| `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
+| `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
+| `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
 | `browser/src/date.rs` | 按访客本地时间更新时钟和月历，手机日历到视口附近再填充 |
@@ -46,13 +45,19 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 
 首页内联 CSS，同时预加载字体、首张立绘和交互模块。浏览器先排版，再在原节点上绑定 Rust 事件。内联减少一次网络等待，代价是再次访问时无法独立缓存这部分 CSS。扩展到多个页面后，优先拆出可共享、带内容指纹的样式。
 
-播放器第一次播放需要利用当下的用户手势，等 WASM 下载完成后再播放可能丢失授权。因此启动桥接直接调用原生播放。表情按钮则暂存点击次数，模块就绪后处理。关闭脚本或模块加载失败时保留首图和普通链接，允许直接进入计时器或日历，并显示原生音频控件。
+播放器第一次播放需要利用当下的用户手势，等 WASM 下载完成后再播放可能丢失授权。启动模块在点击回调里直接调用原生播放，始终复用同一个 audio 元素。表情按钮则暂存点击次数，模块就绪后处理。关闭脚本或模块加载失败时保留首图和普通链接，允许直接进入计时器或日历，并显示原生音频控件。
+
+## 计时器
+
+三个表盘独立保存。倒计时保存截止时间，秒表与毫秒计时保存累计时长和本次开始时间。前台以 performance.now() 计算间隔，回到前台后重新对齐本地时间。普通表盘在数字变化时更新，只有可见且运行中的毫秒表盘逐帧刷新。后台保留倒计时的截止提醒，浏览器冻结页面时无法保证准点出声。
+
+Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直接读取当前值。模式链接只决定当前标签页打开哪个表盘。跨标签页用 storage 事件，刷新或从历史缓存恢复时读取 `iqwqi.focus-timer.v1`，兼容旧的单计时器存档。浏览器按来源隔离数据，本地预览不能直接读取线上存档。
+
+静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示重试和原站入口。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
 
 ## 迁移原则
 
-站点组件、内容转换、状态管理和交互优先用 Rust 实现。保留 Markdown、CSS、字体和媒体。为每个手写脚本记录用途、移除条件和验证办法。由 wasm-bindgen 生成的加载代码只随构建产物分发。
-
-下一次播放器实验将尝试移除 `boot.js`。验收时人为延迟 WASM，检查首次点击能否立即出声、切换表情是否漏点、加载失败时能否继续操作。未通过前保留现有实现。
+页面、事件处理、状态和加载失败处理使用 Rust。保留 Markdown、CSS、字体和媒体。构建脚本用 wasm-bindgen 生成浏览器绑定。原生构建端将 web 目标的默认初始化函数改为模块自动调用，并把首页启动 WASM 编为 data URL。该步骤依赖固定的 CLI 输出格式，升级工具时要重验。页面仍需要浏览器执行生成的 JS。
 
 后续评论区使用 Rust 客户端对接现有 Waline 服务，沿用原路径。图表优先在构建时渲染，遇到不兼容的 Mermaid 语法时，先核对原文和图意，再调整对应 Markdown。
 
@@ -60,7 +65,7 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 
 迁移以下功能时直接采用表中的选型。开发新功能时，异步任务协调优先复用 [Apache Asyncband](https://github.com/apache/asyncband)，通用库、开发工具和工程实践优先从 [FastLabs](https://github.com/fast) 选取。上游已有合适实现时，站点只负责业务逻辑和浏览器适配。
 
-当前首页的依赖见 [site](site/Cargo.toml) 和 [browser](browser/Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
+构建与运行模块见 [Cargo 工作区](Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
 
 | 模块 | 选型 | 职责 |
 | --- | --- | --- |
@@ -75,7 +80,7 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 ## 迁移顺序
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
-2. **计时器**。用纯 Rust 状态机实现三种模式，浏览器模块对接时钟、存储和音频。验证旧存储格式、后台恢复、跨标签页冲突和切换布局。
+2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
 3. **阅读系统**。把首页数据层扩展成作品索引，按真实文章核对 HTML、链接、公式、代码与评论路径，再决定如何导出动态路由。文章不应加载首页交互包。跨页面测试涵盖焦点、滚动、连续切换和搜索恢复。
 4. **画廊与其他页面**。按页面拆分 WASM 入口，验证手势、缓存和低内存设备。多个入口有共同需求时再提取共享库。
 

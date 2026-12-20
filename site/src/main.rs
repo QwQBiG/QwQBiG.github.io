@@ -1,8 +1,10 @@
+mod assets;
 mod cards;
 mod content;
 mod home;
+mod timer;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use dioxus::prelude::*;
 use std::{env, fs, path::Path};
 
@@ -14,7 +16,7 @@ const HOME_CSS: &str = concat!(
     include_str!("../../static/styles/fonts.css")
 );
 
-fn page(data: &content::HomeData) -> Element {
+fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
     rsx! {
             head {
                 meta { charset: "utf-8" }
@@ -33,16 +35,16 @@ fn page(data: &content::HomeData) -> Element {
                 for font in ["home-sans", "home-serif", "home-serif-italic"] {
                     link { rel:"preload", "as":"font", "type":"font/woff2", href:"/fonts/{font}.woff2", "crossorigin":"anonymous" }
                 }
-                link { rel:"modulepreload", href:"/pkg/home.js" }
-                link { rel:"preload","as":"fetch","type":"application/wasm","crossorigin":"anonymous", href:"/pkg/home_bg.wasm" }
+                link { id: "home-module", rel:"preload", "as":"script", href:"{pkg}/home.js" }
+                link { rel:"preload","as":"fetch","type":"application/wasm","crossorigin":"anonymous", href:"{pkg}/home_bg.wasm" }
                 style { dangerous_inner_html: HOME_CSS }
-                style { id: "passive-mode", media: "(scripting: none)",
+                style { id: "passive-mode", media: "all",
                     dangerous_inner_html: include_str!("../../static/styles/passive.css")
                 }
             }
             body { class: "gradient-bg", "data-home": "",
                 {home::home(data)}
-                script { dangerous_inner_html: include_str!("boot.js") }
+                script { "type": "module", dangerous_inner_html: startup }
             }
     }
 }
@@ -59,8 +61,22 @@ fn main() -> Result<()> {
         }
         _ => bail!("usage: homepage [CONTENT_DIR | --update-snapshot CONTENT_DIR]"),
     };
-    let markup = dioxus_ssr::render_element(page(&data));
-    fs::create_dir_all("dist")?;
+    let input = std::path::PathBuf::from(env::var_os("SITE_PKG").context("Build with ./build.sh")?);
+    let output = Path::new("dist/pkg");
+    let startup = assets::startup(&input)?;
+    let home_pkg = assets::publish(&input, output, "home")?;
+    let timer_pkg = assets::publish(&input, output, "timer")?;
+    let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
+    let dial = dioxus_ssr::render_element(timer::page(&timer_pkg));
+    fs::create_dir_all("dist/timer")?;
+    fs::write(
+        "dist/timer/index.html",
+        format!(
+            r#"<!DOCTYPE html>
+<html lang="en" data-theme="light" style="color-scheme:only light">{dial}</html>
+"#
+        ),
+    )?;
     fs::write(
         "dist/index.html",
         format!(
@@ -85,7 +101,7 @@ mod tests {
         assert!(data.posts + data.poems > 0);
         assert!(post.href.starts_with("https://iqwqi.win/"));
         assert!(data.popular.len() <= 8);
-        let html = dioxus_ssr::render_element(page(&data));
+        let html = dioxus_ssr::render_element(page(&data, "/pkg", ""));
         assert!(html.contains(&post.href));
         for tag in &data.popular {
             assert!(tag.href.starts_with("https://iqwqi.win/tags/"));
@@ -96,18 +112,25 @@ mod tests {
 
     #[test]
     fn html_has_links_and_media_before_wasm_and_escapes_metadata() {
-        let html = dioxus_ssr::render_element(page(&content::HomeData {
-            posts: 1,
-            series: 0,
-            poems: 0,
-            tags: 1,
-            latest: None,
-            popular: vec![content::Tag {
-                label: "<test-tag>".into(),
-                count: 1,
-                href: "/tags/example/".into(),
-            }],
-        }));
+        let html = dioxus_ssr::render_element(page(
+            &content::HomeData {
+                posts: 1,
+                series: 0,
+                poems: 0,
+                tags: 1,
+                latest: None,
+                popular: vec![content::Tag {
+                    label: "<test-tag>".into(),
+                    count: 1,
+                    href: "/tags/example/".into(),
+                }],
+            },
+            "/pkg",
+            "",
+        ));
+        assert!(html.contains("href=\"/timer/\""));
+        assert!(html.contains("id=\"home-module\""));
+        assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
         assert!(html.contains("https://iqwqi.win/cs/"));
         assert!(html.contains("portrait-smile.webp"));

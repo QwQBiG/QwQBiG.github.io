@@ -11,7 +11,7 @@ const MONTHS: [&str; 12] = [
 ];
 const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const CALENDAR: &str = "https://iqwqi.win/calendar/";
-const TIMER: &str = "https://iqwqi.win/timer/";
+const TIMER: &str = "/timer/";
 
 // Months since January 0001. Calendar arithmetic never crosses a DST boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

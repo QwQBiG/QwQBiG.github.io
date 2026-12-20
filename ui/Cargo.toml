@@ -1,0 +1,12 @@
+[package]
+name = "ui"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "0.3", features = [
+  "CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget",
+  "HtmlElement", "MediaQueryList", "MouseEvent", "NodeList", "PointerEvent", "Window",
+] }

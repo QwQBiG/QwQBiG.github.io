@@ -11,24 +11,8 @@ use web_sys::{
     PointerEvent,
 };
 
-fn query(rule: &str) -> MediaQueryList {
-    window().match_media(rule).unwrap().unwrap()
-}
+use ui::{angle, query, relative};
 
-fn relative(el: &HtmlElement, x: i32, y: i32) -> (f64, f64) {
-    let r = el.get_bounding_client_rect();
-    let axis = |v: i32, origin: f64, length: f64| {
-        (2.0 * (v as f64 - origin) / length.max(1.0) - 1.0).clamp(-1.0, 1.0)
-    };
-    (axis(x, r.left(), r.width()), axis(y, r.top(), r.height()))
-}
-
-// Avoid pulling a general floating point formatter into the client.
-fn angle(v: f64) -> String {
-    let n = (v * 100.).round() as i32;
-    let sign = if n < 0 { "-" } else { "" };
-    format!("{sign}{}.{:02}deg", n.abs() / 100, n.abs() % 100)
-}
 struct Ring {
     el: HtmlElement,
     touch: bool,
@@ -137,55 +121,6 @@ fn ring(reduced: &MediaQueryList) {
     });
 }
 
-fn tilt(card: HtmlElement, reduced: MediaQueryList) {
-    let Some(glare) = card.query_selector(".glare").unwrap() else {
-        return;
-    };
-    let glare: HtmlElement = glare.unchecked_into();
-    let sample = Rc::new(Cell::new(None));
-    for event in ["pointerenter", "pointermove"] {
-        let next = sample.clone();
-        let el = card.clone();
-        let reflection = glare.clone();
-        let reduced = reduced.clone();
-        listen(&card, event, move |ev| {
-            let p: PointerEvent = ev.unchecked_into();
-            if p.pointer_type() == "touch" || reduced.matches() {
-                return;
-            }
-            if next.replace(Some((p.client_x(), p.client_y()))).is_some() {
-                return;
-            }
-            let (next, el, reflection) = (next.clone(), el.clone(), reflection.clone());
-            let frame = Closure::once_into_js(move || {
-                let Some((x, y)) = next.take() else {
-                    return;
-                };
-                let (u, v) = relative(&el, x, y);
-                let rot = format!(
-                    "perspective(1200px) rotateX({}) rotateY({}) scale(1.02)",
-                    angle(-10. * v),
-                    angle(10. * u)
-                );
-                let _ = el.style().set_property("transform", &rot);
-                let (gx, gy) = (((u + 1.) * 50.) as i32, ((v + 1.) * 50.) as i32);
-                let _=reflection.style().set_property("background",&format!("radial-gradient(circle at {gx}% {gy}%,#ffffff99,#ffffff4d 25%,#ffffff1f 50%,transparent 70%)"));
-                let _ = reflection.style().set_property("opacity", "1");
-            });
-            let _ = window().request_animation_frame(frame.unchecked_ref());
-        });
-    }
-    for event in ["pointerleave", "pointercancel", "change"] {
-        let (next, el, reflection) = (sample.clone(), card.clone(), glare.clone());
-        let target: &web_sys::EventTarget = if event == "change" { &reduced } else { &card };
-        listen(target, event, move |_| {
-            next.take();
-            let _ = el.style().set_property("transform", "perspective(1200px)");
-            let _ = reflection.style().remove_property("opacity");
-        });
-    }
-}
-
 fn reset_nav() {
     let nav = by_id("navCard");
     let _ = nav
@@ -226,8 +161,24 @@ fn navigation(reduced: MediaQueryList) {
         else {
             return;
         };
-        if !link.target().is_empty() || !link.href().starts_with("https://iqwqi.win/") {
+        let timer = link
+            .get_attribute("href")
+            .is_some_and(|path| path.starts_with("/timer/"));
+        if !link.target().is_empty() || !(timer || link.href().starts_with("https://iqwqi.win/")) {
             return;
+        }
+        if timer {
+            // Overlap the document request with the existing exit animation.
+            // The same HTML serves every timer hash. No prefetch on mere scroll.
+            let doc = document();
+            if doc.get_element_by_id("timer-prefetch").is_none()
+                && let Ok(hint) = doc.create_element("link")
+            {
+                hint.set_id("timer-prefetch");
+                let _ = hint.set_attribute("rel", "prefetch");
+                let _ = hint.set_attribute("href", "/timer/");
+                let _ = doc.body().unwrap().append_child(&hint);
+            }
         }
         click.prevent_default();
         if destination.borrow_mut().replace(link.href()).is_some() {
@@ -265,15 +216,44 @@ fn navigation(reduced: MediaQueryList) {
     });
 }
 
-pub fn mount() {
-    let reduced = query("(prefers-reduced-motion: reduce)");
-    ring(&reduced);
-    if let Ok(cards) = document().query_selector_all("[data-tilt=true]") {
-        for i in 0..cards.length() {
-            if let Some(card) = cards.item(i) {
-                tilt(card.unchecked_into(), reduced.clone());
-            }
+// The incoming timer link sets the hash before this document exists. Keep
+// the compact first frame from startup, then restore the resting card once.
+fn return_home(reduced: &MediaQueryList) {
+    let root = document().document_element().unwrap();
+    if !root.has_attribute("data-home-return-motion") {
+        return;
+    }
+    if let Ok(history) = window().history() {
+        let url = window().location().href().unwrap_or_default();
+        if let Some(clean) = url.strip_suffix("#home-return-motion") {
+            let _ = history.replace_state_with_url(
+                &history.state().unwrap_or_default(),
+                "",
+                Some(clean),
+            );
         }
     }
+    if reduced.matches() {
+        let _ = root.remove_attribute("data-home-return-motion");
+        return;
+    }
+    let frame = Closure::once_into_js(move || {
+        let restore = Closure::once_into_js(move || {
+            let nav = by_id("navCard");
+            let _ = nav.set_attribute("data-home-return-reset", "");
+            let _ = root.remove_attribute("data-home-return-motion");
+            let _ = nav.offset_width();
+            let _ = nav.remove_attribute("data-home-return-reset");
+        });
+        let _ = window().request_animation_frame(restore.unchecked_ref());
+    });
+    let _ = window().request_animation_frame(frame.unchecked_ref());
+}
+
+pub fn mount() {
+    let reduced = query("(prefers-reduced-motion: reduce)");
+    return_home(&reduced);
+    ring(&reduced);
+    ui::tilt_cards();
     navigation(reduced);
 }

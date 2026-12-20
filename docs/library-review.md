@@ -31,13 +31,9 @@
 
 **音频**　[原站](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/components/widgets/MusicWidget.astro#L6-L17)对每种编码分别计算 SHA-256，取十六进制前 12 位。[Rust 首页](../site/src/home/widgets.rs)暂时手写这两个值。实算 MP3 为 `e2b3de65066e`，AAC 为 `c1872a1531e4`，目前均匹配。以后同名换歌若漏改版本，[播放器](../browser/src/music.rs)仍可能读到旧缓存。迁移时在原生构建阶段按原规则生成，验证未改的格式仍命中缓存、只更新一种格式时只变一个 URL。
 
-**模块**　[HTML 预加载](../site/src/main.rs)与[启动脚本](../site/src/boot.js)使用固定 URL。生成的 JS 按 `new URL('home_bg.wasm', import.meta.url)` 定位 WASM，只给 JS 加查询参数不会把版本传给 WASM。
+**模块**　[静态构建端](../site/src/assets.rs)用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `Xxh3_128` 依次读取绑定文件和 WASM 的名称、长度和最终字节。任一文件改变，两者的 URL 一起切换到 `/pkg/<version>/`。首页和计时器分别计算版本，启动模块直接嵌入首页。哈希只用于缓存版本。
 
-在 wasm-bindgen 和可选的 wasm-opt 完成后，原生构建端启用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `xxhash` 功能。先读 JS，再读 WASM，用 `xxh3_128` 对两个文件的名称、长度和内容计算一个共同的缓存标识。用同一份清单生成两处预加载和一次动态导入。将两个文件放在 `/pkg/<version>/` 下，保留它们的相对文件名。
-
-- 相同输入应复用 URL。只改 JS 或只改 WASM 都应切换整组 URL。首访两个文件各下载一次。
-- 发布前用旧 HTML 访问新产物，验证上一个版本仍可用。限制保留的版本数，防止 `dist/` 随发布增长。测试模块不可用时的原生播放和普通链接。
-- Hashcrew 的输出只用于区分缓存版本。发布包的完整性校验单独处理。
+连续构建复用 dist 时，每页保留当前和上一个版本。新建工作区不会自动带回旧文件，正式部署前需单独验证旧 HTML。构建测试覆盖重复输入、单独修改 JS 或 WASM、旧文件清理和无关文件保护。
 
 ## 文章导航与评论读取
 
@@ -49,7 +45,7 @@
 
 ## 计时器与播放器
 
-用 [watch](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/watch/mod.rs#L18-L39) 在同一页面内分发最新状态。表盘与数字订阅计时模式、截止时间和暂停状态，播放按钮与曲目信息订阅当前播放状态。新订阅者先读取当前值，再等待变化。
+[计时器](../timer-browser/src/lib.rs)使用 [watch](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/watch/mod.rs#L18-L39) 在同一页面内分发最新状态。控件订阅模式、截止时间和暂停状态，表盘每次刷新按当前时间计算数字。播放器目前仍由原生媒体事件同步，后续再接入播放状态订阅。
 
 `watch` 会合并中间更新。每次点击和到点提示单独处理，播放仍在用户手势中启动。计时器保留[单调时钟和恢复逻辑](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/focus-timer.ts#L33-L45)、`iqwqi.focus-timer.v1` 和跨标签页存储事件。浏览器继续使用原生时钟。[Fastant](https://github.com/fast/fastant/blob/08e79814d392d4f5c2cd7662ce1485f57f684db5/src/lib.rs#L49-L82) 的硬件计数器加速仅适用于 Linux x86 系列平台。
 

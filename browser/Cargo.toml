@@ -8,6 +8,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+ui = { path = "../ui" }
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
@@ -18,6 +19,6 @@ web-sys = { version = "0.3", features = [
   "NodeList", "DomTokenList", "ResizeObserver", "Navigator", "CacheStorage", "Cache",
   "Request", "RequestInit", "RequestCache", "Response", "Headers", "Blob", "Url",
   "AbortController", "AbortSignal", "PageTransitionEvent", "HtmlImageElement", "MediaQueryList",
-  "MouseEvent", "PointerEvent", "HtmlSourceElement", "HtmlCollection", "Location",
+  "MouseEvent", "PointerEvent", "HtmlSourceElement", "HtmlCollection", "Location", "History",
   "HtmlAnchorElement", "DomRect", "DeviceOrientationEvent", "Performance", "console",
 ] }

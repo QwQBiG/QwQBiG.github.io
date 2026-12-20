@@ -35,14 +35,24 @@ jobs:
           mkdir -p target
           echo keep > target/keep
           ./build.sh check
-          test -s dist/index.html
-          test -s dist/pkg/home.js
-          test -s dist/pkg/home_bg.wasm
-          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' dist/pkg/home_bg.wasm; then
-            echo 'A local build path leaked into WebAssembly.'
-            exit 1
-          fi
-          sha256sum dist/index.html site/home.yaml > "$RUNNER_TEMP/before.sha256"
+          for entry in home timer; do
+            page=dist/index.html
+            if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
+            test -s "$page"
+            version=$(head -n 1 "dist/pkg/$entry.versions")
+            pair="pkg/$version/$entry"
+            for file in "$pair.js" "${pair}_bg.wasm"; do
+              test -s "dist/$file"
+              grep -Fq "/$file" "$page"
+            done
+            if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/${pair}_bg.wasm"; then
+              echo "A local build path leaked into $entry."
+              exit 1
+            fi
+          done
+          grep -Fq 'data:application/wasm;base64,' dist/index.html
+          grep -Fq 'href="/timer/"' dist/index.html
+          sha256sum dist/index.html dist/timer/index.html site/home.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
         run: |

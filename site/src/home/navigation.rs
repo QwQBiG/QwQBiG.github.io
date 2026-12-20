@@ -1,4 +1,4 @@
-use crate::cards::glass;
+use crate::cards::{NAV_LINKS, glass};
 use dioxus::prelude::*;
 
 pub(super) fn navigation() -> Element {
@@ -65,173 +65,21 @@ pub(super) fn navigation() -> Element {
                         nav {
                             class: "nav-links flex flex-col gap-2",
                             "data-home": "",
-                            a {
-                                href: "https://iqwqi.win/cs/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
+                            for (path,label,icon) in NAV_LINKS {
+                                a {
+                                    href: "https://iqwqi.win/{path}/",
+                                    class: "nav-link plain-action font-['Home_Sans']",
                                     "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10",
-                                        "data-home": "",
+                                    svg {
+                                        class: "w-4 h-4 flex-shrink-0", "fill": "none", "stroke": "currentColor",
+                                        "viewBox": "0 0 24 24", "data-home": "",
+                                        path {
+                                            "stroke-linecap": "round", "stroke-linejoin": "round",
+                                            "stroke-width": if path == "poetry" { "1.8" } else { "2" },
+                                            d: "{icon}", "data-home": "",
+                                        }
                                     }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Posts"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/series/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Series"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/tags/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Tags"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/archives/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Archives"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/poetry/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "1.8",
-                                        d: "M4 4h5a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4a2 2 0 0 0-2 2V6a2 2 0 0 1 2-2Z",
-                                        "data-home": "",
-                                    }
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "1.8",
-                                        d: "M20 4h-5a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h5a2 2 0 0 1 2 2V6a2 2 0 0 0-2-2Z",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Poetry"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/friends/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "aria-label": "Friends",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.72 1.71m2.72 6.36a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.71-1.71",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Friends"
-                                }
-                            }
-                            a {
-                                href: "https://iqwqi.win/search/",
-                                class: "nav-link plain-action font-['Home_Sans']",
-                                "data-home": "",
-                                svg {
-                                    class: "w-4 h-4 flex-shrink-0",
-                                    "fill": "none",
-                                    "stroke": "currentColor",
-                                    "viewBox": "0 0 24 24",
-                                    "data-home": "",
-                                    path {
-                                        "stroke-linecap": "round",
-                                        "stroke-linejoin": "round",
-                                        "stroke-width": "2",
-                                        d: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
-                                        "data-home": "",
-                                    }
-                                }
-                                span {
-                                    "data-home": "",
-                                    "Search"
+                                    span { "data-home": "", "{label}" }
                                 }
                             }
                         }

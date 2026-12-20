@@ -61,7 +61,7 @@ fi
 if [ "$mode" = check ]; then
   cargo fmt --all -- --check
   cargo clippy --locked --workspace --all-targets -- -D warnings
-  cargo clippy --locked -p home-browser --target wasm32-unknown-unknown -- -D warnings
+  cargo clippy --locked -p home-browser -p timer-browser -p startup -p ui --target wasm32-unknown-unknown -- -D warnings
   cargo test --locked --workspace
 fi
 
@@ -71,14 +71,25 @@ sep=$(printf '\037')
 flags=${CARGO_ENCODED_RUSTFLAGS-$(printf '%s' "${RUSTFLAGS:-}" | tr ' ' '\037')}
 sources="${CARGO_HOME:-$HOME/.cargo}/registry/src"
 flags="${flags:+$flags$sep}--remap-path-prefix=$PWD=/site$sep--remap-path-prefix=$sources=/cargo/registry/src"
-CARGO_ENCODED_RUSTFLAGS="$flags" cargo build --locked --target wasm32-unknown-unknown -p home-browser --profile web
-wasm-bindgen --target web --remove-name-section --remove-producers-section \
-  --no-typescript --out-name home --out-dir "$work/pkg" \
-  "$CARGO_TARGET_DIR/wasm32-unknown-unknown/web/home_browser.wasm"
-if command -v wasm-opt >/dev/null 2>&1; then
-  wasm-opt -Oz "$work/pkg/home_bg.wasm" -o "$work/pkg/home_bg.wasm"
-fi
+CARGO_ENCODED_RUSTFLAGS="$flags" cargo build --locked --target wasm32-unknown-unknown \
+  -p startup -p home-browser -p timer-browser --profile web
+
+export SITE_PKG="$work/pkg"
+bind_browser_module() {
+  entry=$1
+  crate=$2
+  shift 2
+  wasm-bindgen "$@" --remove-name-section --remove-producers-section \
+    --no-typescript --out-name "$entry" --out-dir "$SITE_PKG" \
+    "$CARGO_TARGET_DIR/wasm32-unknown-unknown/web/$crate.wasm"
+  if command -v wasm-opt >/dev/null 2>&1; then
+    wasm-opt -Oz "$SITE_PKG/${entry}_bg.wasm" -o "$SITE_PKG/${entry}_bg.wasm"
+  fi
+}
+bind_browser_module startup startup --target web
+bind_browser_module home home_browser --target no-modules --no-modules-global startHome
+bind_browser_module timer timer_browser --target web
 set --
 if [ -n "${CONTENT_DIR:-}" ]; then set -- "$CONTENT_DIR"; fi
 cargo run --locked -p homepage -- "$@"
-cp -R "$work/pkg" static/fonts static/generated static/music dist/
+cp -R static/fonts static/generated static/music dist/
