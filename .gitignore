@@ -3,3 +3,7 @@
 /dist/
 /.checks/
 .DS_Store
+
+.env
+.env.*
+!.env.example

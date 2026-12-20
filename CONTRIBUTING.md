@@ -44,3 +44,13 @@ Report emulated devices as emulated. For a performance claim, include the baseli
 Open a draft against `main` and fill in **Changes** and **Verification**. Use `Closes #123` when the pull request finishes the issue, or `Refs #123` for a partial step. Link follow-up work and call out any untested behavior that matters to the change.
 
 Mark the pull request ready when the latest revision has been checked. Follow the repository's required reviews and checks. After merge, confirm the issue state and the checks on `main`, then remove only the merged working branch.
+
+## Keep build artifacts short-lived
+
+Run `./build.sh` for a preview update, `./build.sh check` for verification and `./preview.sh` to build and serve. Refresh the snapshot with `CONTENT_DIR=path/to/content ./build.sh snapshot`. Use these entry points for local work and CI. Direct Cargo commands skip the cleanup.
+
+- Check the available space and output directory before compiling. The script prints both. Group related checks in one run so they can share compiled dependencies.
+- Each run owns one `target/run.*` directory. The exit handler removes it after success, failure, HUP, INT or TERM. Local development builds omit debug symbols and incremental output. Each new run recompiles dependencies.
+- Keep `dist/` for the preview. Preserve the Rust toolchain, shared Cargo registry and other jobs' files. A project-local `.tools/cargo` installation reuses the registry index and compressed downloads and unpacks sources inside the temporary directory.
+- After a run, check `du -sh target dist` if the preview exists. The run directory printed at startup should be gone. If a power loss or SIGKILL prevented cleanup, identify the exact directory from the log and confirm no process is using it before running `cargo clean --target-dir "$PWD/target/run.EXAMPLE"` with the actual directory name. Never clear the entire target directory or Cargo home to recover a single run.
+- Keep new build steps inside the same cleanup boundary. Check a normal run, an invalid input and a handled interrupt. Verify that unrelated files survive and that the preview works without temporary files.
