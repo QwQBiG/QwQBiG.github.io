@@ -2,7 +2,7 @@
 
 我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。目前可以独立构建首页，文章、诗歌和其他链接仍然打开原站。
 
-[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [首页实测](docs/verification.md) · [贡献指南](CONTRIBUTING.md)
+[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [首页实测](docs/verification.md) · [画廊与缓存选型](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
 ![桌面首页，中央立绘周围是导航、日历、最新文章和音乐播放器](docs/desktop.png)
 

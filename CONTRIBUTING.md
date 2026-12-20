@@ -39,6 +39,8 @@ Use the relevant checks from the README and record the results. A passing build 
 
 Report emulated devices as emulated. For a performance claim, include the baseline, environment, number of runs and measured result. Remove personal details from logs, URLs and screenshots.
 
+For timing and cancellation tests, control the clock and the order in which requests finish. Assert what the reader can observe, including late results after navigation. This follows the [FastLabs testing guidelines](https://github.com/fast/rust-style/blob/62f25302383a7dfe7bff451702f98fe82fbfeef1/README.md#L206-L210). Keep simulated scheduling results separate from device and network measurements.
+
 ### 4. Review and merge
 
 Open a draft against `main` and fill in **Changes** and **Verification**. Use `Closes #123` when the pull request finishes the issue, or `Refs #123` for a partial step. Link follow-up work and call out any untested behavior that matters to the change.

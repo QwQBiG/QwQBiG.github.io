@@ -56,6 +56,12 @@ site/home.yaml 或 CONTENT_DIR/{cs,poetry}   static/{styles,fonts,generated,musi
 
 后续评论区使用 Rust 客户端对接现有 Waline 服务，沿用原路径。图表优先在构建时渲染，遇到不兼容的 Mermaid 语法时，先核对原文和图意，再调整对应 Markdown。
 
+## 并发与缓存
+
+首页继续用浏览器原生音频、缓存和图片解码。构建时优先解决音频版本号与文件同步，以及 JS 和 WASM 成组更新。画廊迁移时，对照简单队列与 Asyncband 的 `semaphore` 和 `completion`，让超时补图也遵守后台并发限制，用户主动点开的图片优先。文章和评论先测重复读取，再决定是否引入 `singleflight`。
+
+[画廊加载与静态资源版本](docs/library-review.md)记录了原站七张图片的超时模拟、Rust/WASM 隔离实验、FastLabs 候选库和接入条件。这些候选库尚未加入站点依赖。
+
 ## 后续决策
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
