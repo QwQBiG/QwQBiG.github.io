@@ -1,0 +1,150 @@
+{
+  "astro": [
+    {
+      "fcp": 436,
+      "portrait": 453,
+      "ready": 437,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 428,
+      "portrait": 431,
+      "ready": 431,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 436,
+      "portrait": 439,
+      "ready": 439,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 440,
+      "portrait": 444,
+      "ready": 444,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 436,
+      "portrait": 443,
+      "ready": 443,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 440,
+      "portrait": 445,
+      "ready": 445,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 432,
+      "portrait": 438,
+      "ready": 437,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 436,
+      "portrait": 442,
+      "ready": 442,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    },
+    {
+      "fcp": 432,
+      "portrait": 436,
+      "ready": 436,
+      "cls": 0,
+      "script": 19954,
+      "wasm": 0
+    }
+  ],
+  "rust": [
+    {
+      "fcp": 328,
+      "portrait": 450,
+      "ready": 476,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 340,
+      "portrait": 468,
+      "ready": 493,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 328,
+      "portrait": 468,
+      "ready": 468,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 324,
+      "portrait": 449,
+      "ready": 472,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 328,
+      "portrait": 450,
+      "ready": 476,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 324,
+      "portrait": 444,
+      "ready": 468,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 320,
+      "portrait": 446,
+      "ready": 473,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 324,
+      "portrait": 444,
+      "ready": 468,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    },
+    {
+      "fcp": 320,
+      "portrait": 467,
+      "ready": 466,
+      "cls": 0,
+      "script": 56576,
+      "wasm": 46561
+    }
+  ]
+}
