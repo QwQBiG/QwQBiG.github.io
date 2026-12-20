@@ -45,9 +45,7 @@ git diff -- site/home.yaml
 
 ## 致谢
 
-感谢 [Apache Asyncband](https://github.com/apache/asyncband) 社区在我提交的 [`completion`](https://github.com/apache/asyncband/pull/240) 和 [`watch`](https://github.com/apache/asyncband/pull/233) 两个 PR 里的讨论和审阅。这次重写博客，画廊会用 `completion` 让预热和放大预览共享同一次高清图解码，计时器会用 `watch` 让表盘和数字同步更新。
-
-也感谢 [FastLabs](https://github.com/fast) 的维护者和贡献者。[Rust Style](https://github.com/fast/rust-style) 中用可控时钟测试异步行为的建议，已经写进了本项目的[贡献指南](CONTRIBUTING.md)。后续会用 [Hashcrew](https://github.com/fast/hashcrew) 给 JS 和 WASM 生成统一的版本号，用 [Fastrace](https://github.com/fast/fastrace) 找出全站构建中最耗时的步骤。
+感谢 [Apache Asyncband](https://github.com/apache/asyncband) 和 [FastLabs](https://github.com/fast) 的维护者与贡献者。
 
 ## 资源与许可
 
