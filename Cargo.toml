@@ -1,5 +1,5 @@
 [workspace]
-members = ["site", "startup", "ui", "browser", "timer-browser", "reading-browser", "comments-browser"]
+members = ["site", "startup", "ui", "browser", "timer-browser", "reading-browser", "comments-browser", "gallery-browser"]
 resolver = "3"
 
 [workspace.package]

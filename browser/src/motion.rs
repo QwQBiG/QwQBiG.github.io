@@ -183,9 +183,9 @@ fn navigation(reduced: MediaQueryList) {
         else {
             return;
         };
-        let local = link
-            .get_attribute("href")
-            .filter(|path| path.starts_with("/timer/") || path.starts_with("/cs/"));
+        let local = link.get_attribute("href").filter(|path| {
+            path.starts_with("/timer/") || path.starts_with("/cs/") || path == "/gallery/"
+        });
         if !link.target().is_empty()
             || !(local.is_some() || link.href().starts_with("https://iqwqi.win/"))
         {

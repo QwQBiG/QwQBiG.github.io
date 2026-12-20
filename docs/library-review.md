@@ -18,6 +18,8 @@
 
 这是脚本层的任务数。浏览器如何调度网络和解码、真机上多久能看清图片，仍须单独测量。原站[已经共享同一图片的解码结果](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/gallery-images.ts#L33-L81)，迁移时应保留。
 
+[Rust 版调度器](../gallery-browser/src/images.rs)已接入同一批图片。拦住高清图的响应，分别让缩略图正常加载、超时或全部失败，点击前都只有两张高清图开始请求。点击第七张时，它可以马上发起请求。实测条件见[画廊验证](verification.md#画廊)。
+
 ### Rust 版的调度规则
 
 1. 首屏缩略图和入场动效照常开始。正常预热、失败补图和超时补图共用两个后台名额。优先补没有任何可用画面的卡片。先向 [Semaphore](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/semaphore/mod.rs#L201-L213) 申请许可，再设置 `srcset` 和 `src`，在解码结束或失败后释放。为卡死的任务安排超时与清理。

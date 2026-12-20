@@ -36,9 +36,18 @@ jobs:
           echo keep > target/keep
           ./build.sh check
           reader=dist/cs/posts/rustseries/rustbasics/index.html
-          for entry in home timer reading; do
+          for entry in home timer gallery reading; do
             page=dist/index.html
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
+            if [ "$entry" = gallery ]; then
+              page=dist/gallery/index.html
+              css="pkg/$(head -n 1 dist/pkg/gallery.versions)/gallery.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq 'href="/gallery/"' dist/index.html
+              grep -Fq 'data-photo-wall' "$page"
+              diff -qr static/generated/gallery dist/generated/gallery
+            fi
             if [ "$entry" = reading ]; then
               page=$reader
               css="pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css"
@@ -73,7 +82,7 @@ jobs:
             exit 1
           fi
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
-          sha256sum dist/index.html dist/timer/index.html dist/cs/index.html "$reader" \
+          sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/cs/index.html "$reader" \
             site/home.yaml site/reading.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
