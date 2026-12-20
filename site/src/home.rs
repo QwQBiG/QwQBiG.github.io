@@ -61,7 +61,7 @@ fn welcome() -> Element {
                             class: "flex flex-wrap gap-3",
                             "data-home": "",
                             a {
-                                href: "https://iqwqi.win/cs/",
+                                href: "/cs/",
                                 class: "group inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-br from-purple-500/90 to-pink-500/90 text-white rounded-2xl font-medium text-sm tracking-wide hover:shadow-xl hover:shadow-purple-300/30 transition-all duration-300 hover:-translate-y-0.5 font-['Home_Sans'] backdrop-blur-sm border border-white/20",
                                 "data-home": "",
                                 span {

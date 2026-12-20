@@ -1,7 +1,14 @@
+mod articles;
 mod assets;
 mod cards;
 mod content;
+mod diagram;
+mod figures;
 mod home;
+mod listing;
+mod markdown;
+mod math;
+mod reader;
 mod timer;
 
 use anyhow::{Context, Result, bail};
@@ -51,12 +58,12 @@ fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let data = match args.as_slice() {
-        [] => content::snapshot()?,
-        [dir] if !dir.as_encoded_bytes().starts_with(b"-") => content::load(Path::new(dir))?,
+    let (mut data, catalog) = match args.as_slice() {
+        [] => (content::snapshot()?, content::examples()?),
+        [dir] if !dir.as_encoded_bytes().starts_with(b"-") => content::scan(Path::new(dir), true)?,
         [flag, dir] if flag == "--update-snapshot" => {
             content::update_snapshot(Path::new(dir))?;
-            println!("Updated site/home.yaml");
+            println!("Updated site/home.yaml and site/reading.yaml");
             return Ok(());
         }
         _ => bail!("usage: homepage [CONTENT_DIR | --update-snapshot CONTENT_DIR]"),
@@ -66,6 +73,8 @@ fn main() -> Result<()> {
     let startup = assets::startup(&input)?;
     let home_pkg = assets::publish(&input, output, "home")?;
     let timer_pkg = assets::publish(&input, output, "timer")?;
+    let reading_pkg = assets::publish(&input, output, "reading")?;
+    articles::publish(catalog, &mut data, &reading_pkg)?;
     let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
     let dial = dioxus_ssr::render_element(timer::page(&timer_pkg));
     fs::create_dir_all("dist/timer")?;
@@ -132,7 +141,7 @@ mod tests {
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
-        assert!(html.contains("https://iqwqi.win/cs/"));
+        assert!(html.contains("href=\"/cs/\""));
         assert!(html.contains("portrait-smile.webp"));
         assert!(html.contains("<audio"));
         assert!(html.contains("&#60;test-tag&#62;"));

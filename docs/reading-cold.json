@@ -1,0 +1,76 @@
+{
+  "astro": [
+    {
+      "html": 9859,
+      "fcp": 328,
+      "ready": 396,
+      "cls": 0,
+      "scripts": 25461
+    },
+    {
+      "html": 9859,
+      "fcp": 352,
+      "ready": 401,
+      "cls": 0,
+      "scripts": 25461
+    },
+    {
+      "html": 9859,
+      "fcp": 340,
+      "ready": 389,
+      "cls": 0,
+      "scripts": 25461
+    },
+    {
+      "html": 9859,
+      "fcp": 284,
+      "ready": 480,
+      "cls": 0,
+      "scripts": 25461
+    },
+    {
+      "html": 9859,
+      "fcp": 344,
+      "ready": 399,
+      "cls": 0,
+      "scripts": 25461
+    }
+  ],
+  "rust": [
+    {
+      "html": 7919,
+      "fcp": 364,
+      "ready": 365,
+      "cls": 0,
+      "scripts": 75240
+    },
+    {
+      "html": 7919,
+      "fcp": 340,
+      "ready": 341,
+      "cls": 0,
+      "scripts": 75240
+    },
+    {
+      "html": 7919,
+      "fcp": 348,
+      "ready": 350,
+      "cls": 0,
+      "scripts": 75240
+    },
+    {
+      "html": 7919,
+      "fcp": 344,
+      "ready": 345,
+      "cls": 0,
+      "scripts": 75240
+    },
+    {
+      "html": 7919,
+      "fcp": 336,
+      "ready": 343,
+      "cls": 0,
+      "scripts": 75240
+    }
+  ]
+}

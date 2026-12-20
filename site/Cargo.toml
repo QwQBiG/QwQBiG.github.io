@@ -18,3 +18,8 @@ unicode-normalization = "0.1"
 icu_collator = "2"
 icu_locale = "2"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+pulldown-cmark-escape = "0.11"
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+math-core = { version = "0.9", default-features = false }

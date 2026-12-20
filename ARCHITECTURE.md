@@ -1,35 +1,37 @@
-# MyWeb-Rust · 首页和计时器
+# MyWeb-Rust · 静态页面与浏览器交互
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页和计时器。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器和技术文章。首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/` 和 `/timer/` 两个静态入口，避免引入常驻服务、另造路由器或开发通用站点生成器。整站迁移前另验 dx 的静态路由导出。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/cs/` 和每个公开的文章路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
-4. 内容与 UI 分离。静态数据只在构建时参与渲染。未来文章、诗歌与索引接入同一个 Rust 内容模型，保留历史链接、评论路径及 Markdown。
+4. 内容与 UI 分离。静态数据只在构建时参与渲染。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
 5. 取消动效偏好、键盘操作、手机首触、无脚本导航列入验收。桌面和窄屏按原站截图与节点位置对照。冷启动区分文档出现、立绘就绪和交互绑定就绪。
 
 ## 从内容到页面
 
 ```text
-site/home.yaml 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
+site/{home,reading}.yaml + samples/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
                                               │
 site/src/home.rs + cards.rs + startup         ├─ dist/index.html
-site/src/timer.rs + cards.rs                  └─ dist/timer/index.html
+site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
+site/src/articles.rs + listing.rs + reader.rs └─ dist/cs/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
-static/              → dist/{fonts,generated,music}
+reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
+static/              → dist/{fonts,generated,music,diagrams}
 ```
 
 | 模块 | 责任和边界 |
 | --- | --- |
-| `site/src/content.rs` | 默认读取已发布的首页快照。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
+| `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页和计时器 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 基于原站 0c220e6 的首页、计时器和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
@@ -55,11 +57,19 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示重试和原站入口。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
 
+## 阅读系统
+
+- **输入与输出**　`content.rs` 只把白名单元数据写入快照，正文另从本地公开 Markdown 或经过检查的样本读取。刷新快照不会复制文章。每次构建都记录实际生成的路径，切回样本构建时清除上次多出的正文。缺正文或内容不受支持时保留线上链接。
+- **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。现有 12 处 Mermaid 图使用 11 份从原站导出的静态 SVG，由源文本指纹匹配。修改或增加图表后需核对 SVG 并更新 `figures.rs`，否则该篇继续打开原站。浏览器无需执行 Mermaid。
+- **导航**　阅读区共用一份带版本的 CSS 和一个 WASM 入口。预取和点击通过 Asyncband singleflight 合并。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
+- **操作**　手机与桌面共用同一份目录。搜索只在需要时创建匹配高亮。表格、代码和长公式可独立滚动。无脚本时仍能阅读正文、跳到章节、查看原图、沿系列翻页。
+- **评论**　接近评论区再匿名读取原路径下的 Waline 公开评论。一级评论每页 8 条，回复默认折叠，每次再显示 5 条。网络错误可以重试。预览只读，登录、写入和审核留在原站。
+
 ## 迁移原则
 
 页面、事件处理、状态和加载失败处理使用 Rust。保留 Markdown、CSS、字体和媒体。构建脚本用 wasm-bindgen 生成浏览器绑定。原生构建端将 web 目标的默认初始化函数改为模块自动调用，并把首页启动 WASM 编为 data URL。该步骤依赖固定的 CLI 输出格式，升级工具时要重验。页面仍需要浏览器执行生成的 JS。
 
-后续评论区使用 Rust 客户端对接现有 Waline 服务，沿用原路径。图表优先在构建时渲染，遇到不兼容的 Mermaid 语法时，先核对原文和图意，再调整对应 Markdown。
+评论写入迁移前仍需单独验收登录回调、身份、草稿与上传。
 
 ## 已确定的技术选型
 
@@ -81,7 +91,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
 2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
-3. **阅读系统**。把首页数据层扩展成作品索引，按真实文章核对 HTML、链接、公式、代码与评论路径，再决定如何导出动态路由。文章不应加载首页交互包。跨页面测试涵盖焦点、滚动、连续切换和搜索恢复。
+3. **阅读系统**。技术文章和系列阅读已接入。接下来验证真机阅读、长列表内存与评论写入。
 4. **画廊与其他页面**。按页面拆分 WASM 入口，验证手势、缓存和低内存设备。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

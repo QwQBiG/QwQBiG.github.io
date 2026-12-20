@@ -1,4 +1,4 @@
-name: Check homepage
+name: Check site
 
 on:
   pull_request:
@@ -35,9 +35,17 @@ jobs:
           mkdir -p target
           echo keep > target/keep
           ./build.sh check
-          for entry in home timer; do
+          reader=dist/cs/posts/rustseries/rustbasics/index.html
+          for entry in home timer reading; do
             page=dist/index.html
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
+            if [ "$entry" = reading ]; then
+              page=$reader
+              css="pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq "/$css" dist/cs/index.html
+            fi
             test -s "$page"
             version=$(head -n 1 "dist/pkg/$entry.versions")
             pair="pkg/$version/$entry"
@@ -52,7 +60,13 @@ jobs:
           done
           grep -Fq 'data:application/wasm;base64,' dist/index.html
           grep -Fq 'href="/timer/"' dist/index.html
-          sha256sum dist/index.html dist/timer/index.html site/home.yaml > "$RUNNER_TEMP/before.sha256"
+          grep -Fq 'href="/cs/"' dist/index.html
+          grep -Fq 'href="/cs/posts/rustseries/rustbasics/"' dist/cs/index.html
+          grep -Fq 'data-path="/cs/posts/rustseries/rustbasics/"' "$reader"
+          grep -Fq 'class="code-search-btn' "$reader"
+          if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
+          sha256sum dist/index.html dist/timer/index.html dist/cs/index.html "$reader" \
+            site/home.yaml site/reading.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
         run: |

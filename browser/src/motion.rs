@@ -161,22 +161,24 @@ fn navigation(reduced: MediaQueryList) {
         else {
             return;
         };
-        let timer = link
+        let local = link
             .get_attribute("href")
-            .is_some_and(|path| path.starts_with("/timer/"));
-        if !link.target().is_empty() || !(timer || link.href().starts_with("https://iqwqi.win/")) {
+            .filter(|path| path.starts_with("/timer/") || path.starts_with("/cs/"));
+        if !link.target().is_empty()
+            || !(local.is_some() || link.href().starts_with("https://iqwqi.win/"))
+        {
             return;
         }
-        if timer {
+        if let Some(path) = local {
             // Overlap the document request with the existing exit animation.
             // The same HTML serves every timer hash. No prefetch on mere scroll.
             let doc = document();
-            if doc.get_element_by_id("timer-prefetch").is_none()
+            if doc.get_element_by_id("destination-prefetch").is_none()
                 && let Ok(hint) = doc.create_element("link")
             {
-                hint.set_id("timer-prefetch");
+                hint.set_id("destination-prefetch");
                 let _ = hint.set_attribute("rel", "prefetch");
-                let _ = hint.set_attribute("href", "/timer/");
+                let _ = hint.set_attribute("href", path.split('#').next().unwrap_or(&path));
                 let _ = doc.body().unwrap().append_child(&hint);
             }
         }
