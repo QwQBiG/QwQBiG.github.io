@@ -80,4 +80,4 @@ draft: true
 
 感谢 [Apache Asyncband](https://github.com/apache/asyncband) 和 [FastLabs](https://github.com/fast) 的维护者与贡献者。画廊、阅读、评论和计时器使用 Asyncband 协调异步任务。构建端使用 FastLabs 的 Hashcrew、Bases、Fastrace 和 BSize 处理资源版本、模块编码、耗时和体积统计。
 
-[MIT 许可](LICENSE)仅适用于本站源码。文章、图片、音频等内容的权利归各自作者或权利人所有。另见[字体](static/fonts/licenses/)、[样式](docs/licenses/tailwindcss.txt)和[植物园](docs/daily-green-LICENSE.txt)的许可。
+本站原创源码采用 [Apache License 2.0](LICENSE)。文章、诗歌、图片和音乐等内容的权利归各自作者或权利人所有。另见[版权说明](NOTICE)、[字体许可](static/fonts/licenses/)和[第三方许可](static/licenses/)。
