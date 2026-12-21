@@ -27,6 +27,14 @@ For an alternate collection, set `CONTENT_DIR` to a directory containing both `c
 
 Check free space and the output location before compiling. Use the scripts so each run owns a private `target/run.*` directory. The launcher removes it on success, failure and handled signals. Verify that the reported directory is gone afterwards. After a power loss or forced stop, confirm ownership and check for active processes before removing a specific leftover directory. Preserve other jobs, previews, toolchains and shared caches.
 
+## Version updates
+
+Version badges follow the configuration on `main`. Set the Rust channel in [rust-toolchain.toml](rust-toolchain.toml), shared dependencies in [Cargo.toml](Cargo.toml) and Dioxus in [site/Cargo.toml](site/Cargo.toml).
+
+- Edit exact version requirements before updating. For wasm-bindgen, also update the CLI archive checksum in [CI setup](.github/actions/setup-site/action.yml) and reinstall the matching CLI locally.
+- Run `cargo update --dry-run` at the workspace root to preview compatible updates. Use `cargo update` for all dependencies or group related packages with `cargo update -p dioxus -p dioxus-ssr`.
+- Review [Cargo.lock](Cargo.lock), run `./build.sh check` and commit the lockfile with any manifest changes.
+
 ## Pull requests
 
 1. Find or open an issue with the affected route or command, observed behavior and expected result. Use English for issues, commit subjects and pull requests.
