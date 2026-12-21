@@ -1,4 +1,4 @@
-//! The image is static. Scale its contents inside a stable native scrollport.
+//! Inline diagrams grow with the article. Full-screen diagrams pan on both axes.
 use std::cell::RefCell;
 use ui::{document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -14,6 +14,14 @@ fn closest(event: &Event, selector: &str) -> Option<Element> {
 
 const FIT: i32 = 1000;
 
+// Anchor the same point relative to the image center. When the image
+// still fits, the extra space in the card is not part of the drawing.
+fn scroll_after_zoom(scroll: i32, range: i32, next_range: i32, old: i32, scale: i32) -> i32 {
+    let offset = f64::from(scroll) - f64::from(range) / 2.0;
+    let next = f64::from(next_range) / 2.0 + offset * f64::from(scale) / f64::from(old);
+    (next.round() as i32).clamp(0, next_range)
+}
+
 fn zoom(port: &Element, numerator: i32, denominator: i32) {
     let style = port.unchecked_ref::<HtmlElement>().style();
     let old = style
@@ -26,16 +34,19 @@ fn zoom(port: &Element, numerator: i32, denominator: i32) {
     } else {
         (old * numerator / denominator).clamp(300, 5000)
     };
-    let x = port.scroll_left() + port.client_width() / 2;
-    let y = port.scroll_top() + port.client_height() / 2;
     if scale == FIT {
         let _ = style.remove_property("--graph-zoom");
-    } else {
-        let _ = style.set_property("--graph-zoom", &scale.to_string());
+        port.set_scroll_left(0);
+        port.set_scroll_top(0);
+        return;
     }
-    // Keep the center of a panned diagram in view as it grows or shrinks.
-    port.set_scroll_left(x * scale / old - port.client_width() / 2);
-    port.set_scroll_top(y * scale / old - port.client_height() / 2);
+    let range_x = || (port.scroll_width() - port.client_width()).max(0);
+    let range_y = || (port.scroll_height() - port.client_height()).max(0);
+    let (x, y) = (port.scroll_left(), port.scroll_top());
+    let (width, height) = (range_x(), range_y());
+    let _ = style.set_property("--graph-zoom", &scale.to_string());
+    port.set_scroll_left(scroll_after_zoom(x, width, range_x(), old, scale));
+    port.set_scroll_top(scroll_after_zoom(y, height, range_y(), old, scale));
 }
 
 fn wheel(event: WheelEvent) {
@@ -184,5 +195,26 @@ pub fn mount() {
                 let _ = node.unchecked_ref::<Element>().remove_attribute("hidden");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_diagram_only_pans_after_filling_the_column() {
+        // The 366 px transfer diagram fits a 668 px column through three
+        // zoom steps. The fourth produces a 759 px image.
+        assert_eq!(scroll_after_zoom(0, 0, 0, 1440, 1728), 0);
+        assert_eq!(scroll_after_zoom(0, 0, 91, 1728, 2073), 46);
+        assert_eq!(scroll_after_zoom(46, 91, 0, 2073, 1728), 0);
+    }
+
+    #[test]
+    fn zoom_keeps_a_panned_point_in_view_and_clamps_at_the_edges() {
+        assert_eq!(scroll_after_zoom(175, 300, 500, 1000, 1200), 280);
+        assert_eq!(scroll_after_zoom(0, 500, 300, 1200, 1000), 0);
+        assert_eq!(scroll_after_zoom(500, 500, 300, 1200, 1000), 300);
     }
 }
