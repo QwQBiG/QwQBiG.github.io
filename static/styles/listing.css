@@ -148,14 +148,38 @@
   .post-index:has([value=single]:checked) [data-kind=series],
   .post-index:has([value=series]:checked) [data-kind=single] { display: none; }
 
-/* Keep native formulas inside the reading column on a narrow screen. */
-.prose math {
-    max-width: 100%;
-    overflow-x: auto;
-    vertical-align: middle;
+/* Let an expression move to the next line before it needs its own scrollbar. */
+.prose .article-math {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  /* Reserve ink space for fractions and descenders inside the scrollport
+     without changing the surrounding paragraph's line spacing. */
+  padding-block: .32em;
+  margin-block: -.32em;
+  font-size: 1.18em;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: nowrap;
 }
-.prose math[display="inline"] { display: inline math; }
-.prose math[display="block"] { margin-block: 1em; }
+
+.prose .article-math.math-block {
+  display: block;
+  margin-block: 1em;
+}
+
+/* Auto margins center short equations and collapse to zero for wide ones. */
+.prose .article-math > math {
+  inline-size: max-content;
+  margin-inline: auto;
+}
+
+.prose .article-math:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }

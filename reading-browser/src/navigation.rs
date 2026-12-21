@@ -41,6 +41,7 @@ struct Page {
     main: Element,
     focus: Option<HtmlElement>,
     top: f64,
+    columns: Vec<(Element, i32)>,
     title: String,
     description: String,
     og_type: String,
@@ -61,6 +62,7 @@ impl Page {
             main,
             focus,
             top: window().scroll_y().unwrap_or_default(),
+            columns: Vec::new(),
             title: doc.title(),
             description: attr(doc, "meta[name=description]", "content")?,
             og_type: attr(doc, "meta[property='og:type']", "content")?,
@@ -82,9 +84,29 @@ impl Page {
         page.top = 0.;
         Some(page)
     }
+    // Detaching the reader resets nested scrollports. Read them once on
+    // departure, without binding a scroll listener to every inline formula.
+    fn remember_columns(&mut self) {
+        let Ok(ports) = self.main.query_selector_all(
+            ".article-table-scroll, .article-table-region, .ip-header-wide, .article-math",
+        ) else {
+            return;
+        };
+        for i in 0..ports.length() {
+            if let Some(node) = ports.item(i) {
+                let port: Element = node.unchecked_into();
+                let left = port.scroll_left();
+                if left != 0 {
+                    self.columns.push((port, left));
+                }
+            }
+        }
+    }
+
     fn activate(self) -> Option<()> {
         let doc = document();
-        let old = Self::capture(&doc, PATH.with_borrow(Clone::clone))?;
+        let mut old = Self::capture(&doc, PATH.with_borrow(Clone::clone))?;
+        old.remember_columns();
         old.main.replace_with_with_node_1(&self.main).ok()?;
         BACK.with_borrow_mut(|pages| {
             pages.retain(|p| p.visit != old.visit);
@@ -130,6 +152,9 @@ impl Page {
             }
         }
         crate::mount();
+        for (port, left) in self.columns {
+            port.set_scroll_left(left);
+        }
         let restored = self.focus.as_ref().or_else(|| self.main.dyn_ref());
         if let Some(focus) = restored {
             let options = FocusOptions::new();
