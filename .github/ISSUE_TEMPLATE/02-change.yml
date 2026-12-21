@@ -7,7 +7,7 @@ body:
     attributes:
       label: Current behavior
       description: What is difficult today, and who runs into it?
-      placeholder: Building the site on a new machine requires a second repository.
+      placeholder: Returning from an article clears the search query.
     validations:
       required: true
   - type: textarea
@@ -15,7 +15,7 @@ body:
     attributes:
       label: Expected behavior
       description: Describe the outcome and anything that needs to stay compatible.
-      placeholder: A fresh clone can build the homepage using just the files in this repository.
+      placeholder: Back restores the query, results and scroll position.
     validations:
       required: true
   - type: textarea
@@ -24,7 +24,7 @@ body:
       label: Acceptance checks
       description: List practical checks for the person implementing or reviewing the change.
       placeholder: |
-        - [ ] Build from a clean checkout.
-        - [ ] Compare the rendered links and counts with the published homepage.
+        - [ ] Search for a term and open a result.
+        - [ ] Go back and compare the query and first visible result.
     validations:
       required: true
