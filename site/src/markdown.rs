@@ -1,5 +1,8 @@
 //! Turn published Markdown into a self-contained reading fragment at build time.
 mod code;
+mod markup;
+
+use markup::{InlineTags, Markup, TABLE};
 
 use anyhow::{Result, bail};
 use pulldown_cmark::{CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd, html};
@@ -69,7 +72,7 @@ pub fn supported(body: &str) -> bool {
     true
 }
 
-fn fence(parser: &mut Parser<'_>) -> Result<String> {
+fn fence<'a>(parser: &mut impl Iterator<Item = Event<'a>>) -> Result<String> {
     let mut source = String::new();
     for item in parser.by_ref() {
         match item {
@@ -118,56 +121,6 @@ fn destination(url: &mut CowStr<'_>, local: bool) {
     }
 }
 
-const TABLE: &str =
-    r#"<div class="article-table-scroll" tabindex="0" role="group" aria-label="Scrollable table">"#;
-
-/// Preserve the small set of presentation tags in the published notes. Do not
-/// accept unbounded attributes, arbitrary styles or raw script elements.
-#[derive(Default)]
-struct Wrappers {
-    divs: Vec<bool>,
-}
-
-impl Wrappers {
-    fn block(&mut self, raw: &str) -> String {
-        let mut html = String::new();
-        for line in raw.lines().map(str::trim) {
-            let region = line
-                .strip_prefix(r#"<div role="region" aria-label=""#)
-                .and_then(|s| {
-                    s.strip_suffix(r#"" tabindex="0" style="overflow-x: auto;">"#)
-                        .or_else(|| s.strip_suffix(r#"" tabindex="0" style="overflow-x:auto;">"#))
-                })
-                .is_some_and(|s| !s.contains(['"', '<', '>']));
-            if region
-                || matches!(
-                    line,
-                    r#"<div class="comparison-table">"#
-                        | r#"<div class="poetry-long">"#
-                        | r#"<div style="min-width: 32rem;">"#
-                        | r#"<div style="min-width:32rem;">"#
-                )
-            {
-                self.divs.push(region);
-                html.push_str(line);
-            } else if line == "</div>" && self.divs.pop().is_some() {
-                html.push_str(line);
-            } else if let Some(content) = line
-                .strip_prefix(r#"<p align="center"><b>"#)
-                .and_then(|s| s.strip_suffix("</b></p>"))
-            {
-                html.push_str(r#"<p align="center"><b>"#);
-                pulldown_cmark_escape::escape_html_body_text(&mut html, content).unwrap();
-                html.push_str("</b></p>");
-            } else {
-                pulldown_cmark_escape::escape_html_body_text(&mut html, line).unwrap();
-            }
-            html.push('\n');
-        }
-        html
-    }
-}
-
 #[cfg(test)]
 pub fn render(body: &str) -> Result<Rendered> {
     render_with_routes(body, |_| false)
@@ -177,10 +130,18 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
     let mut headings = Vec::new();
     let mut used = HashSet::new();
     let mut events = Vec::new();
-    let mut parser = parse(body);
+    let mut parser = parse(body).peekable();
     let mut heading = None;
-    let mut wrappers = Wrappers::default();
+    let mut markup = Markup::default();
+    let mut inline = InlineTags::default();
     while let Some(mut event) = parser.next() {
+        if matches!(
+            event,
+            Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableCell | TagEnd::Item)
+        ) {
+            inline = InlineTags::default();
+        }
+        let display = matches!(event, Event::DisplayMath(_));
         match &mut event {
             Event::Start(Tag::Heading { .. }) => heading = Some((events.len(), String::new())),
             Event::Text(value) | Event::Code(value) => {
@@ -231,24 +192,36 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
                 destination(dest_url, local);
             }
             Event::Start(Tag::Image { dest_url, .. }) => destination(dest_url, false),
-            Event::Start(Tag::Table(_)) if !wrappers.divs.contains(&true) => {
+            Event::Start(Tag::Table(_)) if !markup.in_region() => {
                 events.push(Event::Html(TABLE.into()));
             }
-            Event::End(TagEnd::Table) if !wrappers.divs.contains(&true) => {
+            Event::End(TagEnd::Table) if !markup.in_region() => {
                 events.push(event);
                 event = Event::Html("</div>".into());
             }
-            Event::InlineHtml(tag) => {
-                if !matches!(
-                    tag.as_ref(),
-                    "<br>" | "<br/>" | "<br />" | "<code>" | "</code>"
-                ) {
-                    event = Event::Text(tag.clone());
+            Event::Start(Tag::HtmlBlock) => {
+                // The Markdown parser can split a single tag across several lines.
+                let mut raw = String::new();
+                for part in parser.by_ref() {
+                    match part {
+                        Event::Html(line) => raw.push_str(&line),
+                        Event::End(TagEnd::HtmlBlock) => break,
+                        _ => bail!("unexpected event in HTML block"),
+                    }
                 }
+                event = match markup.render(&raw) {
+                    Some(safe) => Event::Html(safe.into()),
+                    None => Event::Text(raw.into()),
+                };
             }
-            Event::Html(raw) => event = Event::Html(wrappers.block(raw).into()),
-            Event::InlineMath(src) => {
-                let markup = crate::math::convert(src, false)?;
+            Event::InlineHtml(tag) => event = inline.render(tag.clone(), &mut events),
+            Event::Html(raw) => event = Event::Text(raw.clone()),
+            Event::InlineMath(src) | Event::DisplayMath(src) => {
+                // Double dollars within a sentence still belong to that paragraph.
+                let block = display
+                    && matches!(events.last(), Some(Event::Start(Tag::Paragraph)))
+                    && matches!(parser.peek(), Some(Event::End(TagEnd::Paragraph)));
+                let markup = crate::math::convert(src, block)?;
                 if let Some((_, text)) = &mut heading {
                     // Astro slugged both visual copies and the TeX annotation in a KaTeX heading.
                     let visual = markup
@@ -264,16 +237,13 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
                 }
                 event = Event::InlineHtml(markup.into());
             }
-            Event::DisplayMath(src) => {
-                event = Event::Html(crate::math::convert(src, true)?.into());
-            }
             _ => {}
         }
         events.push(event);
     }
     let mut html = String::new();
     html::push_html(&mut html, events.into_iter());
-    html.push_str(&"</div>".repeat(wrappers.divs.len()));
+    markup.finish(&mut html);
     Ok(Rendered { html, headings })
 }
 
@@ -396,6 +366,16 @@ mod tests {
         assert!(page.html.contains("token comment"));
         assert_eq!(page.html.matches("data-bracket-pair=").count(), 4);
         assert!(!page.html.contains("rainbow-bracket-unmatched"));
+        Ok(())
+    }
+
+    #[test]
+    fn display_math_uses_paragraph_context() -> Result<()> {
+        let page = render("目标为：\n$$ a+b $$\n\n$$ c+d $$\n\n$e$")?;
+        assert_eq!(page.html.matches("article-math").count(), 3);
+        assert_eq!(page.html.matches("math-block").count(), 1);
+        let (_, display) = page.html.split_once("math-block").unwrap();
+        assert!(display.contains("c+d") && !display.contains("a+b"));
         Ok(())
     }
 }

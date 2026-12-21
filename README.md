@@ -74,6 +74,8 @@ cargo install static-web-server --version 2.44.4 --locked
 
 打开[文章列表](http://127.0.0.1:4391/cs/)，试试在 [Rust 与 Axum](http://127.0.0.1:4391/cs/posts/rustseries/rustbasics/) 的代码里找 `cargo`，或在 [C++ 系列](http://127.0.0.1:4391/cs/posts/cppseries/) 连续切换文章再后退。正文、代码、目录和系列链接都在静态 HTML 里。浏览器加载阅读模块后，可以折叠代码、搜索和放大图表。
 
+技术文章可以直接写 Markdown 表格和 `$…$`。需要居中展示的公式用 `$$…$$` 单独成段，前后各留一个空行。表格和长公式可以在原处横向滑动。使用完整内容构建时，可打开 [IP 数据报格式](http://127.0.0.1:4391/cs/posts/linuxnetwork/hm01basicconcepts/#17-ip-数据报格式) 查看协议字段。加入新类型的手写 HTML 时，先核对[允许的排版结构](site/src/markdown/markup.rs)。
+
 滚到[评论区](http://127.0.0.1:4391/cs/posts/webcommentssection/#waline)附近才会下载评论模块。读者可以在 Waline 的登录页完成登录，再回到文章里发言、回复或附图。手机上点输入框会展开底部编辑器。文字草稿按文章和回复对象分开保存在当前标签页，图片刷新后需重新选择。
 
 **本地预览连接原站 Waline 服务。** 发表评论和点赞会影响线上数据。做写入回归时请拦截请求并使用模拟响应，具体场景见[验证记录](docs/verification.md)。
