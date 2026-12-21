@@ -53,7 +53,14 @@ pub fn render(work: &Path, binary: &Path, content: &Path, bench: bool) -> Result
         let copy = Instant::now();
         fs::create_dir(&staged)?;
         fs::copy("static/CNAME", staged.join("CNAME"))?;
-        for dir in ["fonts", "generated", "music", "diagrams", "images", "licenses"] {
+        for dir in [
+            "fonts",
+            "generated",
+            "music",
+            "diagrams",
+            "images",
+            "licenses",
+        ] {
             let source = Path::new("static").join(dir);
             if dir != "images" || source.exists() {
                 run(Command::new("cp").arg("-R").arg(source).arg(&staged))?;

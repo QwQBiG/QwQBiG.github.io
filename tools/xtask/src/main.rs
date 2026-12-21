@@ -140,24 +140,8 @@ fn main() -> Result {
     }
     let args: Vec<_> = env::args().skip(1).collect();
     let mode = args.first().map_or("build", String::as_str);
-    if args.len() > 1 || !matches!(mode, "build" | "check" | "preview" | "clean" | "bench") {
-        return Err("Usage: ./build.sh [build|check|preview|clean|bench]".into());
-    }
-    if mode == "clean" {
-        // Other jobs may be using these directories. Only clean our own job.
-        for entry in fs::read_dir(work.parent().unwrap())? {
-            let dir = entry?.path();
-            if dir != work
-                && dir
-                    .file_name()
-                    .unwrap()
-                    .as_encoded_bytes()
-                    .starts_with(b"run.")
-            {
-                eprintln!("Preserving {}", dir.display());
-            }
-        }
-        return Ok(());
+    if args.len() > 1 || !matches!(mode, "build" | "check" | "preview" | "bench") {
+        return Err("Usage: ./build.sh [build|check|preview|bench]".into());
     }
     let content =
         fs::canonicalize(env::var_os("CONTENT_DIR").unwrap_or_else(|| "src/content".into()))?;
@@ -174,18 +158,15 @@ fn main() -> Result {
         .env("CARGO_ENCODED_RUSTFLAGS", flags()?))?;
     bindings(&target, &work.join("pkg"))?;
     let mut native = Command::new("cargo");
-    native.args(["build", "--locked", "-p", "homepage"]);
+    native.args(["build", "--locked", "-p", "site"]);
     if mode == "bench" {
         native.args(["--features", "diagnostics"]);
     }
     run(&mut native)?;
     if mode == "check" {
-        run(Command::new("cargo").args(["test", "--locked", "--workspace"]))?;
+        run(Command::new("cargo")
+            .args(["test", "--locked", "--workspace"])
+            .env("SITE_PKG", work.join("pkg")))?;
     }
-    publish::render(
-        work,
-        &target.join("debug/homepage"),
-        &content,
-        mode == "bench",
-    )
+    publish::render(work, &target.join("debug/site"), &content, mode == "bench")
 }

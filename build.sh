@@ -1,15 +1,10 @@
 #!/bin/sh
 set -eu
-if [ "${0##*/}" = cargo-x ]; then
-  cd "$(dirname "$0")/.."
-  shift # Cargo passes the subcommand name first.
-else
-  cd "$(dirname "$0")"
-fi
+cd "$(dirname "$0")"
 if [ -f .tools/env ]; then
   . ./.tools/env
   # Reuse an exact local installation without downloading it under another name.
-  if [ -z "${RUSTUP_TOOLCHAIN:-}" ] && [ "$(rustup run stable rustc -V | cut -d' ' -f2)" = "$(awk -F'"' '/^channel =/ {print $2}' rust-toolchain.toml)" ]; then
+  if [ -z "${RUSTUP_TOOLCHAIN:-}" ] && [ "$(RUSTUP_TOOLCHAIN=stable rustc -V | cut -d' ' -f2)" = "$(awk -F'"' '/^channel =/ {print $2}' rust-toolchain.toml)" ]; then
     export RUSTUP_TOOLCHAIN=stable
   fi
 fi

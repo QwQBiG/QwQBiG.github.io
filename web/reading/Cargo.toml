@@ -19,11 +19,11 @@ wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
   "Window", "HtmlHeadElement", "Document", "Node", "NodeList", "Element", "HtmlElement", "HtmlAnchorElement",
-  "HtmlInputElement", "HtmlTextAreaElement", "HtmlDialogElement", "HtmlDetailsElement",
+  "HtmlInputElement", "HtmlTextAreaElement", "HtmlDialogElement",
   "PointerEvent", "WheelEvent", "MouseEvent", "Event", "EventTarget", "InputEvent", "KeyboardEvent", "Navigator",
   "Location", "History", "Url", "DomParser", "SupportedType", "Response", "AbortController",
-  "AbortSignal", "RequestInit", "RequestCredentials", "IntersectionObserverInit","IntersectionObserver", "IntersectionObserverEntry",
-  "ScrollRestoration", "DomTokenList", "CssStyleDeclaration", "FocusOptions", "Selection",
+  "AbortSignal", "RequestInit", "RequestCredentials", "IntersectionObserverInit", "IntersectionObserver", "IntersectionObserverEntry",
+  "DomTokenList", "CssStyleDeclaration", "FocusOptions", "Selection",
   "ScrollToOptions", "ScrollLogicalPosition", "ScrollIntoViewOptions", "ScrollBehavior",
   "ResizeObserver", "TreeWalker", "Text", "Clipboard", "VisualViewport", "DomRect", "HtmlCollection",
 ] }

@@ -36,7 +36,7 @@ fn build() -> Result<()> {
     let root = match args.as_slice() {
         [] => Path::new(content::DEFAULT),
         [dir] => Path::new(dir),
-        _ => bail!("usage: homepage [CONTENT_DIR]"),
+        _ => bail!("usage: site [CONTENT_DIR]"),
     };
     let content::Content {
         home: data,

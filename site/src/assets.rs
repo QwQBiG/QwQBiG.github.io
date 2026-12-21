@@ -167,13 +167,7 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
     let manifest = format!("{name}.versions");
     let mut versions = id.clone();
     if let Some(previous) = previous {
-        // During the first upgrade both optional entries still live under the
-        // old reader key. Never copy additional files from that directory.
-        let mut old = previous.join(&manifest);
-        if matches!(name, "comments" | "search") && !old.exists() {
-            old = previous.join("reading.versions");
-        }
-        let old = fs::read_to_string(old).unwrap_or_default();
+        let old = fs::read_to_string(previous.join(&manifest)).unwrap_or_default();
         for key in old.lines().filter(|key| {
             *key != id && key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
         }) {
@@ -252,26 +246,15 @@ mod tests {
                 .ends_with("await __wbg_init();\n")
         );
 
-        // An open tab from the combined layout can still load its optional entry.
-        let legacy = root.join("legacy");
-        let old_id = "a".repeat(32);
-        let old = legacy.join(&old_id);
-        fs::create_dir_all(&old)?;
-        fs::write(legacy.join("reading.versions"), &old_id)?;
-        for file in [
-            "comments.js",
-            "comments.css",
-            "comments_bg.wasm",
-            "unrelated",
-        ] {
-            fs::write(old.join(file), "legacy")?;
+        // A missing manifest must not borrow another module's revision.
+        let next = root.join("next");
+        for file in ["comments.js", "comments.css", "comments_bg.wasm"] {
+            fs::write(dir(&third.reading).join(file), "unrelated")?;
         }
-        publish(&root, &output, Some(&legacy), "comments")?;
-        assert_eq!(
-            fs::read_to_string(output.join(&old_id).join("comments.js"))?,
-            "legacy"
-        );
-        assert!(!output.join(old_id).join("unrelated").exists());
+        fs::remove_file(output.join("comments.versions"))?;
+        publish(&root, &next, Some(&output), "comments")?;
+        let versions = fs::read_to_string(next.join("comments.versions"))?;
+        assert_eq!(versions, third.comments.trim_start_matches("/pkg/"));
         fs::remove_dir_all(root)?;
         Ok(())
     }

@@ -191,7 +191,7 @@ pub fn render(body: &str) -> Result<Rendered> {
                     && matches!(parser.peek(), Some(Event::End(TagEnd::Paragraph)));
                 let markup = crate::math::convert(src, block)?;
                 if let Some((_, text)) = &mut heading {
-                    // Astro slugged both visual copies and the TeX annotation in a KaTeX heading.
+                    // Published heading links include both visual copies and the TeX annotation.
                     let visual = markup
                         .split("<annotation")
                         .next()
