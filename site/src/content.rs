@@ -1,10 +1,10 @@
-//! Public metadata is shared between the homepage and reader. The snapshot excludes article bodies.
+//! Read Markdown once. Only the public library is passed to discovery pages.
 use anyhow::{Context, Result, ensure};
-use chrono::{DateTime, FixedOffset, SecondsFormat};
+use chrono::{DateTime, FixedOffset, NaiveDate, SecondsFormat};
 use icu_collator::Collator;
 use icu_locale::locale;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -41,8 +41,6 @@ struct Metadata {
     hidden: bool,
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Post {
     pub title: String,
     pub summary: String,
@@ -51,17 +49,13 @@ pub struct Post {
     pub displayed: String,
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Tag {
     pub label: String,
     pub count: usize,
     pub href: String,
 }
 
-// This is the public snapshot boundary. Never serialize raw article metadata.
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+// Derive every card from the same public catalog as the reading pages.
 pub struct HomeData {
     pub posts: usize,
     pub series: usize,
@@ -69,23 +63,6 @@ pub struct HomeData {
     pub tags: usize,
     pub popular: Vec<Tag>,
     pub latest: Option<Post>,
-}
-
-const SNAPSHOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/home.yaml");
-
-pub fn snapshot() -> Result<HomeData> {
-    let yaml = fs::read_to_string(SNAPSHOT).context("cannot read site/home.yaml")?;
-    serde_saphyr::from_str(&yaml).context("invalid site/home.yaml")
-}
-
-pub fn update_snapshot(dir: &Path) -> Result<()> {
-    let (published, catalog, poems) = scan(dir, false)?;
-    let metadata = serde_saphyr::to_string(&catalog)?;
-    let verses = serde_saphyr::to_string(&poems)?;
-    let homepage = serde_saphyr::to_string(&published)?;
-    fs::write(POEMS, verses).context("cannot update site/poems.yaml")?;
-    fs::write(CATALOG, metadata).context("cannot update site/reading.yaml")?;
-    fs::write(SNAPSHOT, homepage).context("cannot update site/home.yaml")
 }
 
 pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -114,7 +91,12 @@ fn slug(path: &Path) -> String {
     path.with_extension("")
         .iter()
         .map(|part| {
-            let part = part.to_string_lossy().to_lowercase().replace(' ', "-");
+            let part = part
+                .to_string_lossy()
+                .nfc()
+                .collect::<String>()
+                .to_lowercase()
+                .replace(' ', "-");
             let cleaned: String = part
                 .chars()
                 .filter(|c| c.is_alphanumeric() || matches!(c, '_' | '-'))
@@ -134,30 +116,20 @@ fn read(source: &str) -> Result<(Metadata, &str)> {
     Ok((serde_saphyr::from_str(yaml)?, body.trim_start_matches('\n')))
 }
 
-const CATALOG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/reading.yaml");
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Record {
     pub path: String,
     pub title: String,
     pub description: String,
-    pub date: String,
+    pub date: DateTime<FixedOffset>,
     pub tags: Vec<String>,
     pub series: Vec<String>,
     pub weight: i32,
     pub collection: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pin: bool,
-    #[serde(skip)]
-    pub body: Option<String>,
+    pub body: String,
 }
 
-const POEMS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/poems.yaml");
-
-/// Only reviewed metadata belongs in the public snapshot.
-#[derive(Default, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Default)]
 pub struct Poem {
     pub path: String,
     pub title: String,
@@ -165,14 +137,10 @@ pub struct Poem {
     pub genre: String,
     pub tags: Vec<String>,
     pub description: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mood: Vec<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pin: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub excerpt: Option<String>,
-    #[serde(skip)]
-    pub body: Option<String>,
+    pub body: String,
 }
 
 impl Poem {
@@ -184,51 +152,43 @@ impl Poem {
     }
 }
 
-pub fn poems() -> Result<Vec<Poem>> {
-    let mut poems: Vec<Poem> =
-        serde_saphyr::from_str(&fs::read_to_string(POEMS)?).context("invalid site/poems.yaml")?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("poems");
-    for poem in &mut poems {
-        let key = poem
-            .path
-            .strip_prefix("/poetry/posts/")
-            .context("unexpected poem URL")?;
-        let sample = crate::articles::directory(&root, key)?.with_extension("md");
-        ensure!(!sample.is_symlink(), "unexpected poem symlink");
-        if sample.is_file() {
-            poem.body = Some(fs::read_to_string(sample)?);
-        }
-    }
-    Ok(poems)
+#[derive(Default)]
+pub struct Library {
+    pub articles: Vec<Record>,
+    pub poems: Vec<Poem>,
 }
 
-pub fn examples() -> Result<Vec<Record>> {
-    let mut records: Vec<Record> = serde_saphyr::from_str(&fs::read_to_string(CATALOG)?)?;
-    for record in &mut records {
-        if let Some(key) = record
-            .path
-            .strip_prefix("/cs/posts/")
-            .and_then(|p| p.strip_suffix('/'))
-            && key.split('/').all(|s| {
-                !s.is_empty()
-                    && s.chars()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-            })
-        {
-            let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("samples")
-                .join(format!("{key}.md"));
-            if sample.is_file() {
-                record.body = Some(fs::read_to_string(sample)?);
-            }
-        }
+impl Library {
+    pub fn paths(&self) -> BTreeSet<String> {
+        self.articles
+            .iter()
+            .map(|row| row.path.clone())
+            .chain(self.poems.iter().map(|poem| poem.path.clone()))
+            .collect()
     }
-    Ok(records)
 }
 
-pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, Vec<Poem>)> {
-    let mut poetry = Vec::new();
-    let mut catalog = Vec::new();
+pub struct Content {
+    pub home: HomeData,
+    pub public: Library,
+    pub hidden: Library,
+}
+
+pub const DEFAULT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/content");
+
+fn publication_date(value: &str) -> Result<DateTime<FixedOffset>> {
+    if let Ok(day) = NaiveDate::parse_from_str(value, "%Y-%m-%d") {
+        // A bare Markdown date has always been interpreted at midnight UTC.
+        return Ok(day.and_hms_opt(0, 0, 0).unwrap().and_utc().fixed_offset());
+    }
+    DateTime::parse_from_rfc3339(value)
+        .with_context(|| format!("expected YYYY-MM-DD or an RFC 3339 timestamp, got {value:?}"))
+}
+
+pub fn scan(dir: &Path) -> Result<Content> {
+    let mut public = Library::default();
+    let mut hidden = Library::default();
+    let mut routes = BTreeMap::new();
     let mut all = BTreeSet::new();
     let mut technical = BTreeMap::<String, (String, usize)>::new();
     let mut recent: Option<(DateTime<FixedOffset>, String, Metadata)> = None;
@@ -242,7 +202,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
             }
             let source = fs::read_to_string(path)?.replace("\r\n", "\n");
             let (meta, body) = read(&source).with_context(|| path.display().to_string())?;
-            if meta.draft || meta.hidden {
+            if meta.draft {
                 continue;
             }
             let index = path
@@ -250,8 +210,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_lowercase();
-            let when = DateTime::parse_from_rfc3339(&meta.date)
-                .with_context(|| path.display().to_string())?;
+            let when = publication_date(&meta.date).with_context(|| path.display().to_string())?;
             let mut labels = BTreeSet::new();
             let tags = meta
                 .tags
@@ -260,31 +219,50 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 .filter(|s| !s.is_empty() && labels.insert(s.clone()))
                 .collect();
             let mut link = slug(path.strip_prefix(dir)?);
+            let is_index = section == "cs" && matches!(index.as_str(), "index" | "_index");
+            if is_index {
+                link.truncate(link.len() - index.len() - 1);
+            }
+            ensure!(
+                link.starts_with(&format!("{section}/posts/"))
+                    && !link.split('/').any(str::is_empty),
+                "expected a valid slug under {section}/posts/ in {}",
+                path.display()
+            );
+            if let Some(other) = routes.insert(link.clone(), path.to_owned()) {
+                anyhow::bail!(
+                    "duplicate route /{link}/ from {} and {}",
+                    other.display(),
+                    path.display()
+                );
+            }
+            let collection =
+                section == "cs" && (is_index || meta.categories.iter().any(|s| s == "合集"));
+            ensure!(
+                !meta.title.trim().is_empty() && (collection || !body.trim().is_empty()),
+                "missing title or body in {}",
+                path.display()
+            );
+            let library = if meta.hidden {
+                &mut hidden
+            } else {
+                &mut public
+            };
             if section == "cs" {
-                if matches!(index.as_str(), "index" | "_index") {
-                    link.truncate(link.len() - index.len() - 1);
-                }
-                let collection = matches!(index.as_str(), "index" | "_index")
-                    || meta.categories.iter().any(|s| s == "合集");
-                catalog.push(Record {
+                library.articles.push(Record {
                     path: format!("/{link}/"),
                     title: meta.title.clone(),
                     description: meta.description.clone().unwrap_or_default(),
-                    date: meta.date.clone(),
+                    date: when,
                     tags,
                     series: meta.series.clone(),
                     collection,
                     pin: collection && meta.pin,
                     weight: meta.weight,
-                    body: include_bodies.then(|| body.to_owned()),
+                    body: body.to_owned(),
                 });
-                if collection {
-                    series += 1;
-                    continue;
-                }
-                posts += 1;
             } else {
-                poetry.push(Poem {
+                library.poems.push(Poem {
                     path: format!("/{link}/"),
                     title: meta.title.clone(),
                     date: when,
@@ -298,8 +276,19 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                     mood: meta.mood.clone(),
                     pin: meta.pin,
                     excerpt: meta.excerpt.clone(),
-                    body: include_bodies.then(|| body.to_owned()),
+                    body: body.to_owned(),
                 });
+            }
+            if meta.hidden {
+                continue;
+            }
+            if collection {
+                series += 1;
+                continue;
+            }
+            if section == "cs" {
+                posts += 1;
+            } else {
                 poems += 1;
             }
             let mut seen = BTreeSet::new();
@@ -356,15 +345,15 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
             .description
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "No summary available.".into()),
-        href: format!("https://iqwqi.win/{url}/"),
+        href: format!("/{url}/"),
         datetime: date.to_utc().to_rfc3339_opts(SecondsFormat::Millis, true),
         displayed: date
             .with_timezone(&FixedOffset::east_opt(8 * 3600).unwrap())
             .format("%b %-d, %Y")
             .to_string(),
     });
-    Ok((
-        HomeData {
+    Ok(Content {
+        home: HomeData {
             posts,
             poems,
             series,
@@ -372,9 +361,9 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
             popular,
             latest,
         },
-        catalog,
-        poetry,
-    ))
+        public,
+        hidden,
+    })
 }
 
 #[cfg(test)]
@@ -382,22 +371,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn filenames_map_to_the_same_route_on_macos_and_linux() {
+        assert_eq!(
+            slug(Path::new("Café.md")),
+            slug(Path::new("Cafe\u{301}.md"))
+        );
+    }
+
+    #[test]
     fn only_published_works_contribute_to_the_homepage() -> Result<()> {
-        let root = std::env::temp_dir().join(format!("myweb-home-test-{}", std::process::id()));
+        let root = std::env::current_exe()?.with_extension("home-test");
         fs::create_dir(&root)?;
-        fs::create_dir_all(root.join("cs/posts"))?;
-        fs::create_dir(root.join("poetry"))?;
+        fs::create_dir_all(root.join("cs/posts/series"))?;
+        fs::create_dir_all(root.join("poetry/posts"))?;
         for (file, day, extra) in [
             ("cs/posts/Rust Basics.md", 2, "tags: [Rust, rust, 'C++']"),
-            ("cs/posts/index.md", 3, "categories: [合集]"),
-            ("cs/hidden.md", 4, "hidden: true\ntags: [Unlisted]"),
+            ("cs/posts/series/index.md", 3, "categories: [合集]"),
+            ("cs/posts/hidden.md", 4, "hidden: true\ntags: [Unlisted]"),
             ("cs/private.md", 5, "draft: true\ntags: [Unpublished]"),
             (
-                "poetry/song.md",
+                "poetry/posts/song.md",
                 1,
                 "tags: [诗歌]\nexcerpt: '  a    verse '",
             ),
-            ("poetry/hidden.md", 5, "hidden: true\nexcerpt: Unlisted"),
+            (
+                "poetry/posts/hidden.md",
+                5,
+                "hidden: true\nexcerpt: Unlisted",
+            ),
             ("poetry/draft.md", 5, "draft: true\nexcerpt: Unpublished"),
         ] {
             fs::write(
@@ -407,19 +408,38 @@ mod tests {
                 ),
             )?;
         }
-        let result = scan(&root, false);
+        let result = scan(&root);
+        fs::write(
+            root.join("cs/posts/rust-basics.md"),
+            "---\ntitle: Test\ndate: 2026-01-01\nhidden: true\n---\nDuplicate",
+        )?;
+        let conflict = scan(&root);
         fs::remove_dir_all(&root)?;
-        let (home, catalog, poems) = result?;
-        assert_eq!(poems.len(), 1);
-        assert_eq!(poems[0].verse().as_deref(), Some("a verse"));
-        assert!(!serde_saphyr::to_string(&poems)?.contains("BodyOnly"));
-        assert_eq!(catalog.len(), 2);
-        assert!(catalog.iter().all(|item| item.body.is_none()));
-        let yaml = serde_saphyr::to_string(&home)?;
-        for private in ["Unlisted", "Unpublished", "BodyOnly", "myweb-home-test-"] {
-            assert!(!yaml.contains(private));
-        }
-        let data: HomeData = serde_saphyr::from_str(&yaml)?;
+        assert!(
+            conflict
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("duplicate route")
+        );
+        let Content {
+            home: data,
+            public,
+            hidden,
+        } = result?;
+        assert_eq!(public.poems.len(), 1);
+        assert_eq!(public.poems[0].verse().as_deref(), Some("a verse"));
+        assert_eq!(public.articles.len(), 2);
+        assert_eq!(
+            hidden.paths(),
+            BTreeSet::from(["/cs/posts/hidden/".into(), "/poetry/posts/hidden/".into()])
+        );
+        assert_eq!(hidden.articles[0].body, "BodyOnly");
+        assert_eq!(
+            publication_date("2024-02-29")?,
+            publication_date("2024-02-29T00:00:00Z")?
+        );
+        assert!(publication_date("2026-02-29").is_err());
         assert_eq!(
             (data.posts, data.poems, data.series, data.tags),
             (1, 1, 1, 3)
@@ -431,10 +451,7 @@ mod tests {
                 .all(|t| t.count == 1 && t.label != "诗歌")
         );
         assert!(data.popular.iter().any(|t| t.href.ends_with("/c%2B%2B/")));
-        assert_eq!(
-            data.latest.unwrap().href,
-            "https://iqwqi.win/cs/posts/rust-basics/"
-        );
+        assert_eq!(data.latest.unwrap().href, "/cs/posts/rust-basics/");
         Ok(())
     }
 }

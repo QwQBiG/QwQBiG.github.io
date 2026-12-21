@@ -1,4 +1,4 @@
-//! Render math at build time. Unsupported notation leaves an article on the original site.
+//! Render math at build time. Invalid notation stops generation before the preview changes.
 use anyhow::Result;
 use math_core::{LatexToMathML, MathCoreConfig, MathDisplay};
 use std::sync::LazyLock;

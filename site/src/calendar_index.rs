@@ -3,14 +3,13 @@ use crate::{articles::Post, content::Poem};
 use anyhow::{Result, ensure};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
-use std::borrow::Cow;
 
 #[derive(Serialize)]
 struct Work<'a> {
     date: String,
     kind: &'static str,
     title: &'a str,
-    url: Cow<'a, str>,
+    url: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     verse: Option<String>,
 }
@@ -25,7 +24,7 @@ pub fn encode(posts: &[Post], poems: &[Poem]) -> Result<String> {
                 date: post.datetime(),
                 kind: "post",
                 title: &post.record.title,
-                url: Cow::Borrowed(&post.href),
+                url: &post.record.path,
                 verse: None,
             },
         ));
@@ -40,12 +39,12 @@ pub fn encode(posts: &[Post], poems: &[Poem]) -> Result<String> {
                 date: when.format("%Y-%m-%d").to_string(),
                 kind: "poem",
                 title: &poem.title,
-                url: Cow::Owned(crate::poetry::href(poem)),
+                url: &poem.path,
                 verse: poem.verse(),
             },
         ));
     }
-    // Ties use the original slug, never the local/remote destination. The order
+    // Break ties by the original slug. The order
     // also determines which verse a quiet day receives.
     works.sort_by(|(a, path_a, _), (b, path_b, _)| {
         b.cmp(a)
@@ -90,10 +89,11 @@ mod tests {
     }
 
     #[test]
-    fn snapshots_include_every_visible_work_once() -> Result<()> {
-        let home = crate::content::snapshot()?;
-        let poems = crate::content::poems()?;
-        let articles = crate::content::examples()?;
+    fn library_includes_every_visible_work_once() -> Result<()> {
+        let content = crate::content::scan(std::path::Path::new(crate::content::DEFAULT))?;
+        let home = content.home;
+        let poems = content.public.poems;
+        let articles = content.public.articles;
         assert_eq!(
             home.posts,
             articles.iter().filter(|p| !p.collection).count()

@@ -81,7 +81,7 @@ fn card(group: &Series<'_>) -> Element {
     let label = count(group.members.len(), "post");
     rsx! {
         article { class: "series-card group",
-            a { class: "series-overview", href: "{entry.href}", "aria-label": "Browse {entry.record.title}",
+            a { class: "series-overview", href: "{entry.record.path}", "aria-label": "Browse {entry.record.title}",
                 div { class: "series-meta",
                     span {
                         svg { "viewBox": "0 0 20 20", width: "17", height: "17",
@@ -110,7 +110,7 @@ fn card(group: &Series<'_>) -> Element {
 
 fn shortcut(label: &str, post: &Post) -> Element {
     rsx! {
-        a { class: "series-shortcut", href: "{post.href}",
+        a { class: "series-shortcut", href: "{post.record.path}",
             span { "{label}" }
             strong { "{post.record.title}" }
             svg { "viewBox": "0 0 16 16", width: "14", height: "14",
@@ -133,18 +133,17 @@ mod tests {
         Post {
             when: date.parse().unwrap(),
             record: Record {
-                path: href.clone(),
+                path: href,
                 title: title.to_owned(),
                 description: String::new(),
-                date,
+                date: date.parse().unwrap(),
                 tags: vec![],
                 series: series.iter().map(|s| s.to_string()).collect(),
                 weight: 0,
                 collection: series.is_empty(),
                 pin: false,
-                body: None,
+                body: String::new(),
             },
-            href,
         }
     }
 

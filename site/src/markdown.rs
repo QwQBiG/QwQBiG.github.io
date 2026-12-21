@@ -4,7 +4,7 @@ mod markup;
 
 use markup::{InlineTags, Markup, TABLE};
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use pulldown_cmark::{CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd, html};
 use std::collections::HashSet;
 
@@ -50,28 +50,6 @@ fn language(kind: &CodeBlockKind<'_>) -> String {
     }
 }
 
-// Check actual parser events so dollars in shell examples and escaped delimiters
-// never send an ordinary article back to the original site.
-pub fn supported(body: &str) -> bool {
-    let mut parser = parse(body);
-    while let Some(event) = parser.next() {
-        match event {
-            Event::InlineMath(src) if crate::math::convert(&src, false).is_err() => return false,
-            Event::DisplayMath(src) if crate::math::convert(&src, true).is_err() => return false,
-            Event::Start(Tag::CodeBlock(kind)) if language(&kind) == "mermaid" => {
-                let Ok(source) = fence(&mut parser) else {
-                    return false;
-                };
-                if crate::figures::lookup(&source).is_none() {
-                    return false;
-                }
-            }
-            _ => {}
-        }
-    }
-    true
-}
-
 fn fence<'a>(parser: &mut impl Iterator<Item = Event<'a>>) -> Result<String> {
     let mut source = String::new();
     for item in parser.by_ref() {
@@ -94,20 +72,19 @@ fn heading_slug(text: &str, used: &mut HashSet<String>) -> String {
         })
         .map(|c| if c == ' ' { '-' } else { c })
         .collect();
-    let mut slug = base.clone();
+    // Keep existing anchors, including the single trailing hyphen rule.
+    // Check the final id so "chapter-" and "chapter" cannot collide.
+    let first = base.strip_suffix('-').unwrap_or(&base);
+    let mut slug = if first.is_empty() { "section" } else { first }.to_owned();
     let mut serial = 0;
     while !used.insert(slug.clone()) {
         serial += 1;
         slug = format!("{base}-{serial}");
     }
-    // Astro 5 removes a single trailing hyphen after disambiguation.
-    if slug.ends_with('-') {
-        slug.pop();
-    }
     slug
 }
 
-fn destination(url: &mut CowStr<'_>, local: bool) {
+fn destination(url: &mut CowStr<'_>) {
     let scheme = url.split(['/', '?', '#']).next().unwrap_or_default();
     if let Some((name, _)) = scheme.split_once(':')
         && !matches!(
@@ -116,19 +93,25 @@ fn destination(url: &mut CowStr<'_>, local: bool) {
         )
     {
         *url = "#".into();
-    } else if !local && url.starts_with('/') && !url.starts_with("//") {
-        *url = format!("https://iqwqi.win{url}").into();
+    } else if let Some(local) = url.strip_prefix("https://iqwqi.win/")
+        && !local.starts_with(['/', '\\'])
+    {
+        *url = format!("/{local}").into();
     }
 }
 
-#[cfg(test)]
 pub fn render(body: &str) -> Result<Rendered> {
-    render_with_routes(body, |_| false)
-}
-
-pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result<Rendered> {
+    let mut diagram = 0;
     let mut headings = Vec::new();
-    let mut used = HashSet::new();
+    let mut used = [
+        "waline",
+        "back-to-top",
+        "series-navigation-title",
+        "reader-module",
+    ]
+    .map(String::from)
+    .into_iter()
+    .collect();
     let mut events = Vec::new();
     let mut parser = parse(body).peekable();
     let mut heading = None;
@@ -164,34 +147,17 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
                 let lang = language(kind);
                 let source = fence(&mut parser)?;
                 let html = if lang == "mermaid" {
-                    let figure = crate::figures::lookup(&source)
-                        .ok_or_else(|| anyhow::anyhow!("missing diagram"))?;
-                    crate::diagram::view(figure.src, figure.width, figure.height, figure.alt)
+                    diagram += 1;
+                    crate::figures::render(&source)
+                        .with_context(|| format!("Mermaid block {diagram}"))?
                 } else {
                     code::render(&source, &lang)?
                 };
                 event = Event::Html(html.into());
             }
-            Event::Start(Tag::Link { dest_url, .. }) => {
-                let path = dest_url.split(['?', '#']).next().unwrap_or_default();
-                let local = matches!(
-                    path,
-                    "/" | "/timer/"
-                        | "/cs/"
-                        | "/tags/"
-                        | "/series/"
-                        | "/archives/"
-                        | "/search/"
-                        | "/friends/"
-                        | "/about/"
-                        | "/poetry/"
-                        | "/calendar/"
-                        | "/gallery/"
-                        | "/garden/"
-                ) || is_local(path);
-                destination(dest_url, local);
+            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
+                destination(dest_url)
             }
-            Event::Start(Tag::Image { dest_url, .. }) => destination(dest_url, false),
             Event::Start(Tag::Table(_)) if !markup.in_region() => {
                 events.push(Event::Html(TABLE.into()));
             }
@@ -252,6 +218,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn headings_cannot_shadow_the_comment_host_or_each_other() -> Result<()> {
+        let page = render("## Waline\n## Rust-\n## Rust\n## !!!")?;
+        assert_eq!(
+            page.headings
+                .iter()
+                .map(|h| h.slug.as_str())
+                .collect::<Vec<_>>(),
+            ["waline-1", "rust", "rust-1", "section"]
+        );
+        Ok(())
+    }
+
+    #[test]
     fn headings_share_ids_with_the_contents_and_old_links() -> Result<()> {
         let page = render(
             "# Axum HelloWorld 项目笔记\n## 3. 编写代码 (`src/main.rs`)\n### **代码：**\n### 代码\n#### 细节\n## map/set - 有序关联容器",
@@ -277,13 +256,13 @@ mod tests {
 
     #[test]
     fn retain_fragments_and_queries_when_resolving_article_links() -> Result<()> {
-        let page = render_with_routes(
-            "[Local](/cs/posts/a/#toc) [Live](/tags/rust/?q=a&from=b) [Anchor](#toc) [Home](/)",
-            |path| path == "/cs/posts/a/",
+        let page = render(
+            "[Local](/cs/posts/a/#toc) [Local](https://iqwqi.win/tags/rust/?q=a&from=b) [Anchor](#toc) [Home](/) [External](https://iqwqi.win.example.org/test)",
         )?;
         for url in [
             "/cs/posts/a/#toc",
-            "https://iqwqi.win/tags/rust/?q=a&amp;from=b",
+            "/tags/rust/?q=a&amp;from=b",
+            "https://iqwqi.win.example.org/test",
             "#toc",
             "/",
         ] {
@@ -331,7 +310,7 @@ mod tests {
         assert!(!page.html.contains("<script>"));
         assert!(!page.html.contains("javascript:"));
         assert!(!page.html.contains("onclick="));
-        assert!(page.html.contains("https://iqwqi.win/assets/example.jpg"));
+        assert!(page.html.contains("src=\"/assets/example.jpg\""));
         Ok(())
     }
 
@@ -340,9 +319,9 @@ mod tests {
         let mut used = HashSet::new();
         assert_eq!(heading_slug("O(N²) 陷阱", &mut used), "on-陷阱");
         assert_eq!(heading_slug("果酱哈^-^", &mut used), "果酱哈");
-        assert!(supported("Inline $O(1)$ and display $$a+b$$"));
-        assert!(!supported("```mermaid\ngraph LR\n```"));
-        assert!(supported("`$N$`\n\n```bash\necho $USER $HOME\n```"));
+        assert!(render("Inline $O(1)$ and display $$a+b$$").is_ok());
+        assert!(render("```mermaid\ngraph LR\n```").is_err());
+        assert!(render("`$N$`\n\n```bash\necho $USER $HOME\n```").is_ok());
     }
 
     #[test]

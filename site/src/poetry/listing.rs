@@ -1,5 +1,5 @@
 //! The public collection and each genre use the same searchable card grid.
-use super::{Genre, href, when};
+use super::{Genre, when};
 use crate::{content::Poem, reader};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
@@ -80,7 +80,7 @@ fn card(poem: &Poem) -> Element {
     };
     let themes = poem.mood[..poem.mood.len().min(2)].join(" · ");
     rsx! {
-        a { href: href(poem), class: if poem.pin { "poem pinned" } else { "poem" },
+        a { href: "{poem.path}", class: if poem.pin { "poem pinned" } else { "poem" },
             if poem.pin {
                 svg { class: "landscape", "viewBox": "0 0 260 120", "preserveAspectRatio": "xMaxYMax meet",
                     "fill": "none", "aria-hidden": "true",

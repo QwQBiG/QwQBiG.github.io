@@ -17,6 +17,7 @@ mod markdown;
 mod math;
 mod poetry;
 mod profile;
+mod publication;
 mod reader;
 mod search;
 mod timer;
@@ -69,31 +70,33 @@ fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let (mut data, catalog, poems) = match args.as_slice() {
-        [] => (
-            content::snapshot()?,
-            content::examples()?,
-            content::poems()?,
-        ),
-        [dir] if !dir.as_encoded_bytes().starts_with(b"-") => content::scan(Path::new(dir), true)?,
-        [flag, dir] if flag == "--update-snapshot" => {
-            content::update_snapshot(Path::new(dir))?;
-            println!("Updated site/home.yaml, site/reading.yaml and site/poems.yaml");
-            return Ok(());
-        }
-        _ => bail!("usage: homepage [CONTENT_DIR | --update-snapshot CONTENT_DIR]"),
+    let root = match args.as_slice() {
+        [] => Path::new(content::DEFAULT),
+        [dir] => Path::new(dir),
+        _ => bail!("usage: homepage [CONTENT_DIR]"),
     };
+    let content::Content {
+        home: data,
+        public,
+        hidden,
+    } = content::scan(root)?;
+    let hidden_paths = hidden.paths();
+    let posts = articles::catalog(public.articles)?;
+    let poems = public.poems;
+    let unlisted = articles::catalog(hidden.articles)?;
     let input = std::path::PathBuf::from(env::var_os("SITE_PKG").context("Build with ./build.sh")?);
     let output = Path::new("dist/pkg");
     let startup = assets::startup(&input, "startup")?;
     let wall_layout = assets::startup(&input, "wall_layout")?;
-    let home_pkg = assets::publish(&input, output, "home")?;
-    let gallery_pkg = assets::publish(&input, output, "gallery")?;
-    let timer_pkg = assets::publish(&input, output, "timer")?;
-    let reading_pkg = assets::publish(&input, output, "reading")?;
-    let calendar_pkg = assets::publish(&input, output, "calendar")?;
-    let profile_pkg = assets::publish(&input, output, "profile")?;
-    let garden_pkg = assets::publish(&input, output, "garden")?;
+    let previous = env::var_os("SITE_PREVIOUS_PKG").map(std::path::PathBuf::from);
+    let publish = |name| assets::publish(&input, output, previous.as_deref(), name);
+    let home_pkg = publish("home")?;
+    let gallery_pkg = publish("gallery")?;
+    let timer_pkg = publish("timer")?;
+    let reading_pkg = publish("reading")?;
+    let calendar_pkg = publish("calendar")?;
+    let profile_pkg = publish("profile")?;
+    let garden_pkg = publish("garden")?;
     let garden = dioxus_ssr::render_element(garden::page(&garden_pkg));
     fs::create_dir_all("dist/garden")?;
     fs::write(
@@ -104,13 +107,12 @@ fn main() -> Result<()> {
 "#
         ),
     )?;
-    let posts = articles::catalog(catalog)?;
     articles::render("/about/", about::page(&profile_pkg, &posts, &poems))?;
     articles::render("/friends/", friends::page(&profile_pkg))?;
     search::publish(&posts, &poems, &reading_pkg)?;
     let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
-    articles::publish(&posts, &mut data, &reading_pkg, &tag_pages)?;
-    poetry::publish(&poems, &mut data, &reading_pkg)?;
+    articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages)?;
+    poetry::publish(&poems, &hidden.poems, &reading_pkg)?;
     let index = calendar_index::encode(&posts, &poems)?;
     let calendar = dioxus_ssr::render_element(calendar::page(&calendar_pkg, &index));
     fs::create_dir_all("dist/calendar")?;
@@ -149,6 +151,7 @@ fn main() -> Result<()> {
             "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\" data-home style=\"color-scheme:only light\">{markup}</html>\n"
         ),
     )?;
+    publication::publish(&posts, &poems, &hidden_paths, &reading_pkg)?;
     println!(
         "{} posts, {} series, {} tags, {} poems",
         data.posts, data.series, data.tags, data.poems
@@ -161,11 +164,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn checked_in_snapshot_renders_the_published_homepage() -> Result<()> {
-        let data = content::snapshot()?;
+    fn local_library_renders_the_published_homepage() -> Result<()> {
+        let data = content::scan(Path::new(content::DEFAULT))?.home;
         let post = data.latest.as_ref().expect("missing latest post");
         assert!(data.posts + data.poems > 0);
-        assert!(post.href.starts_with("https://iqwqi.win/"));
+        assert!(post.href.starts_with('/'));
         assert!(data.popular.len() <= 8);
         let html = dioxus_ssr::render_element(page(&data, "/pkg", ""));
         assert!(html.contains(&post.href));

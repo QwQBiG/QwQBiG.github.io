@@ -30,16 +30,12 @@ jobs:
           tar -xzf wasm-bindgen.tar.gz "$tool/wasm-bindgen"
           echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"
 
-      - name: Check, test and build from the snapshot
+      - name: Check, test and build all local Markdown
         run: |
           mkdir -p target
           echo keep > target/keep
-          mkdir -p dist/pkg dist/poetry/{posts/old,genres/old,other}
-          touch dist/poetry/{posts/old,genres/old,other}/index.html
-          printf '%s\n' /poetry/posts/old/ /poetry/genres/old/ /poetry/other/ > dist/pkg/poetry.routes
-          mkdir -p dist/tags/old
-          touch dist/tags/old/index.html
-          printf '%s\n' /tags/old/ > dist/pkg/tags.routes
+          mkdir -p dist/pkg dist/poetry/{posts/old,genres/old} dist/tags/old
+          touch dist/pkg/reading.versions dist/poetry/{posts/old,genres/old}/index.html dist/tags/old/index.html
           ./build.sh check
           test ! -e dist/tags/old/index.html
           for section in series tags archives search; do
@@ -48,21 +44,14 @@ jobs:
             grep -Fq 'data-reader' "$page"
             grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
           done
-          series=$(awk '/^series:/ {print $2}' site/home.yaml)
-          posts=$(awk '/^posts:/ {print $2}' site/home.yaml)
-          tags=$(awk '/^tags:/ {print $2}' site/home.yaml)
-          test "$(grep -o 'class="series-overview"' dist/series/index.html | wc -l)" -eq "$series"
-          test "$(grep -o 'class="archive-item"' dist/archives/index.html | wc -l)" -eq "$posts"
           if grep -Fq '/poetry/posts/' dist/archives/index.html; then exit 1; fi
           grep -Fq 'id="tag-query"' dist/tags/index.html
           grep -Fq 'href="/tags/c%2B%2B/"' dist/tags/index.html
           grep -Fq 'https://iqwqi.win/tags/c++/' dist/tags/c++/index.html
           test -s 'dist/tags/github pages/index.html'
-          test "$(find dist/tags -name index.html | wc -l)" -eq "$((tags + 1))"
           grep -Fq '/poetry/posts/' dist/tags/随吐集/index.html
           test ! -e dist/poetry/posts/old/index.html
           test ! -e dist/poetry/genres/old/index.html
-          test -e dist/poetry/other/index.html
           poem=dist/poetry/posts/folder-01/st000_前言/index.html
           genre=dist/poetry/genres/古诗/index.html
           grep -Fq 'href="/poetry/"' dist/index.html
@@ -173,38 +162,55 @@ jobs:
           if grep -Fq -e '/posts.json' -e '/search.js' -e '/search_bg.wasm' dist/index.html dist/cs/index.html "$reader" "$poem"; then
             exit 1
           fi
-          poems=$(awk '/^poems:/ {print $2}' site/home.yaml)
-          python3 - "$posts" "$poems" <<'PY'
-          import json, re, sys
+          python3 - <<'PY'
+          import json, re
+          import xml.etree.ElementTree as ET
           from collections import Counter
           from html import unescape
           from pathlib import Path
-          from urllib.parse import unquote
+          from urllib.parse import unquote, urlsplit
 
-          entries = json.loads(Path("dist/posts.json").read_text())
-          assert Counter(e["collection"] for e in entries) == {"cs": int(sys.argv[1]), "poetry": int(sys.argv[2])}
+          root = Path("dist")
+          home = (root / "index.html").read_text()
+          stats = {key: int(n) for n, key in re.findall(r'aria-label="(\d+) [^"]+" data-stat="(\w+)"', home)}
+          entries = json.loads((root / "posts.json").read_text())
+          assert Counter(e["collection"] for e in entries) == {"cs": stats["posts"], "poetry": stats["poetry"]}
+          assert (root / "series/index.html").read_text().count('class="series-overview"') == stats["series"]
+          assert (root / "archives/index.html").read_text().count('class="archive-item"') == stats["posts"]
+          assert len(list((root / "tags").rglob("index.html"))) == stats["tags"] + 1
+          assert (root / "ZhenXun.png").read_bytes() == Path("static/ZhenXun.png").read_bytes()
+          assert "sitemap-index.xml" in (root / "robots.txt").read_text()
+          assert "Page not found" in (root / "404.html").read_text()
+          for file in ["sitemap-index.xml", "sitemap-0.xml", "rss.xml"]:
+              xml = ET.parse(root / file)
+              for url in xml.findall(".//{*}loc") + xml.findall(".//item/link"):
+                  parsed = urlsplit(url.text)
+                  assert parsed.netloc == "iqwqi.win"
+                  dest = root / unquote(parsed.path).lstrip("/")
+                  assert (dest / "index.html" if dest.is_dir() else dest).is_file(), url.text
+          assert len(xml.findall(".//item")) == min(20, len(entries))
           about = Path("dist/about/index.html").read_text()
           assert sum(map(int, re.findall(r'data-marks="(\d+)"', about))) == len(entries)
           links = re.findall(r'<li><a href="([^"]+)"><time ', about)
           assert Counter(unquote(unescape(url)) for url in links) == Counter(
-              ("https://iqwqi.win" if e.get("live") else "") + f'/{e["collection"]}/{e["slug"]}/'
+              f'/{e["collection"]}/{e["slug"]}/'
               for e in entries
           )
           paths = set()
           for entry in entries:
               page = Path("dist", entry["collection"], entry["slug"], "index.html")
               assert page not in paths and entry["title"], page
-              assert page.is_file() != entry.get("live", False), page
+              assert page.is_file() and "live" not in entry, page
               paths.add(page)
           PY
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
             dist/{series,tags,archives,search,about,friends,garden}/index.html dist/posts.json dist/tags/c++/index.html \
-            dist/poetry/index.html "$genre" "$poem" site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
+            dist/poetry/index.html "$genre" "$poem" dist/rss.xml dist/sitemap-0.xml dist/404.html > "$RUNNER_TEMP/before.sha256"
 
-      - name: Verify missing content cannot replace the snapshot
+      - name: Verify missing content cannot replace the last good preview
         run: |
-          if CONTENT_DIR="$RUNNER_TEMP/missing-content" ./build.sh snapshot; then
+          if CONTENT_DIR="$RUNNER_TEMP/missing-content" ./build.sh; then
             exit 1
           fi
           sha256sum --check "$RUNNER_TEMP/before.sha256"

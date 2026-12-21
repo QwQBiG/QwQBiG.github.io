@@ -5,13 +5,12 @@ if [ -f .tools/env ]; then . ./.tools/env; fi
 
 mode=${1:-build}
 usage() {
-  echo "Usage: ./build.sh [build|check|snapshot]" >&2
+  echo "Usage: ./build.sh [build|check]" >&2
   exit 2
 }
 [ "$#" -le 1 ] || usage
 case "$mode" in
   build|check) ;;
-  snapshot) : "${CONTENT_DIR:?Set CONTENT_DIR to the source content directory}" ;;
   *) usage ;;
 esac
 
@@ -22,6 +21,9 @@ cleanup() {
   result=$?
   trap - EXIT
   trap '' HUP INT TERM
+  if [ -d "$work/previous" ] && [ ! -e dist ]; then
+    mv "$work/previous" dist
+  fi
   if [ -d "$work" ]; then
     echo "Cleaning $(du -sh "$work" | cut -f1) of temporary build files" >&2
     if ! find "$work" -depth -delete || [ -e "$work" ]; then
@@ -54,15 +56,19 @@ if [ "${CARGO_HOME:-}" = "$PWD/.tools/cargo" ]; then
   done
 fi
 
-if [ "$mode" = snapshot ]; then
-  cargo run --locked -p homepage -- --update-snapshot "$CONTENT_DIR"
-  exit 0
-fi
+# Resolve overrides before entering the private output directory.
+content=${CONTENT_DIR:-src/content}
+for section in cs poetry; do
+  if [ ! -d "$content/$section" ]; then
+    echo "Missing content directory: $content/$section" >&2
+    exit 1
+  fi
+done
+content=$(cd "$content" && pwd -P)
 if [ "$mode" = check ]; then
   cargo fmt --all -- --check
   cargo clippy --locked --workspace --all-targets -- -D warnings
   cargo clippy --locked -p home-browser -p timer-browser -p reading-browser -p search-browser -p comments-browser -p gallery-browser -p calendar-browser -p profile-browser -p garden-browser -p startup -p ui --target wasm32-unknown-unknown -- -D warnings
-  cargo test --locked --workspace
 fi
 
 # Panic locations in WASM must not contain a home directory or random run ID.
@@ -98,7 +104,27 @@ bind_browser_module gallery gallery_browser --target web
 bind_browser_module calendar calendar_browser --target web
 bind_browser_module profile profile_browser --target web
 bind_browser_module garden garden_browser --target web
-set --
-if [ -n "${CONTENT_DIR:-}" ]; then set -- "$CONTENT_DIR"; fi
-cargo run --locked -p homepage -- "$@"
-cp -R static/fonts static/generated static/music static/diagrams dist/
+# A failed article, diagram or feed must never leave a half-updated preview.
+# Only carry forward versioned modules for readers with older tabs open.
+cargo build --locked -p homepage
+mkdir -p "$work/dist"
+if [ -L dist ] || [ -n "$(find dist/pkg -type l -print -quit 2>/dev/null || true)" ]; then
+  echo "Refusing to replace a symlinked preview" >&2
+  exit 1
+fi
+if [ -d dist ] && [ ! -f dist/pkg/reading.versions ] && [ -n "$(find dist -mindepth 1 -print -quit)" ]; then
+  echo "Refusing to replace unrecognised files in dist" >&2
+  exit 1
+fi
+if [ "$mode" = check ]; then
+  cargo test --locked --workspace
+fi
+export SITE_PREVIOUS_PKG="$PWD/dist/pkg"
+cp -R static/fonts static/generated static/music static/diagrams "$work/dist/"
+if [ -d static/images ]; then cp -R static/images "$work/dist/"; fi
+(cd "$work" && "$CARGO_TARGET_DIR/debug/homepage" "$content")
+
+# Both renames stay on the checkout filesystem. Restore the last build if
+# interrupted between them, before removing this run's scratch directory.
+if [ -d dist ]; then mv dist "$work/previous"; fi
+mv "$work/dist" dist

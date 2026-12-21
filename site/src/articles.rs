@@ -1,8 +1,5 @@
-//! Keep the complete public index even when a reader feature still needs the live site.
-use crate::{
-    content::{HomeData, Record},
-    listing, markdown, reader,
-};
+//! Render local article routes, resolving related works against the public catalog only.
+use crate::{content::Record, listing, markdown, reader};
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, FixedOffset};
 use dioxus::prelude::Element;
@@ -19,6 +16,7 @@ pub struct Link {
     pub description: String,
 }
 pub struct Article {
+    pub hidden: bool,
     pub title: String,
     pub description: String,
     pub path: String,
@@ -35,7 +33,6 @@ pub struct Article {
 pub struct Post {
     pub record: Record,
     pub when: DateTime<FixedOffset>,
-    pub href: String,
 }
 impl Post {
     pub fn displayed(&self) -> String {
@@ -47,14 +44,14 @@ impl Post {
     fn link(&self) -> Link {
         Link {
             title: self.record.title.clone(),
-            href: self.href.clone(),
+            href: self.record.path.clone(),
             description: self.record.description.clone(),
         }
     }
     fn article(
         &self,
         catalog: &[Post],
-        body: &str,
+        hidden: bool,
         tag_pages: &BTreeSet<String>,
     ) -> Result<Article> {
         let r = &self.record;
@@ -86,10 +83,9 @@ impl Post {
                 (label.clone(), tag_pages.contains(&href).then_some(href))
             })
             .collect();
-        let content = markdown::render_with_routes(body, |path| {
-            tag_pages.contains(path) || catalog.iter().any(|p| p.href == path)
-        })?;
+        let content = markdown::render(&r.body)?;
         Ok(Article {
+            hidden,
             title: r.title.clone(),
             path: r.path.clone(),
             description: r.description.clone(),
@@ -206,24 +202,16 @@ pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
         !Path::new("dist/cs").is_symlink(),
         "refusing to write through a symlink"
     );
-    let mut routes = BTreeSet::new();
     let mut catalog = Vec::new();
     for record in records {
-        ensure!(record.path.starts_with("/cs/"), "invalid article path");
-        let when = DateTime::parse_from_rfc3339(&record.date)?
+        ensure!(
+            record.path.starts_with("/cs/posts/"),
+            "invalid article path"
+        );
+        let when = record
+            .date
             .with_timezone(&FixedOffset::east_opt(28800).unwrap());
-        let href = if record.body.as_deref().is_some_and(markdown::supported) {
-            destination(&record.path)?;
-            ensure!(
-                routes.insert(record.path.clone()),
-                "duplicate route {}",
-                record.path
-            );
-            record.path.clone()
-        } else {
-            format!("https://iqwqi.win{}", record.path)
-        };
-        catalog.push(Post { record, when, href });
+        catalog.push(Post { record, when });
     }
     catalog.sort_by(|a, b| {
         b.when
@@ -235,66 +223,20 @@ pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
 
 pub fn publish(
     catalog: &[Post],
-    home: &mut HomeData,
+    unlisted: &[Post],
     pkg: &str,
     tag_pages: &BTreeSet<String>,
 ) -> Result<()> {
-    let pages: BTreeSet<_> = catalog
-        .iter()
-        .filter(|p| p.href == p.record.path)
-        .map(|p| p.href.clone())
-        .collect();
-    if let Some(post) = home.latest.as_mut()
-        && let Some(local) = post.href.strip_prefix("https://iqwqi.win")
-        && pages.contains(local)
-    {
-        post.href = local.to_owned();
-    }
     let css = format!("{pkg}/reading.css");
-    for item in catalog {
-        if let Some(body) = &item.record.body
-            && pages.contains(&item.record.path)
-        {
+    for (rows, hidden) in [(catalog, false), (unlisted, true)] {
+        for item in rows {
             let post = item
-                .article(catalog, body, tag_pages)
+                .article(catalog, hidden, tag_pages)
                 .with_context(|| item.record.path.clone())?;
             render(&post.path, reader::page(&post, pkg, &css))?;
         }
     }
-    render("/cs/", listing::page(catalog, pkg, &css))?;
-    finish_routes("dist/pkg/reading.routes", &pages, &["/cs/posts/"])?;
-    println!(
-        "{} of {} reading routes built locally",
-        pages.len(),
-        catalog.len()
-    );
-    Ok(())
-}
-
-// Remove only pages emitted by this reader in a previous build.
-pub(crate) fn finish_routes(
-    manifest: &str,
-    pages: &BTreeSet<String>,
-    prefixes: &[&str],
-) -> Result<()> {
-    let previous = match fs::read_to_string(manifest) {
-        Ok(previous) => previous,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(error.into()),
-    };
-    for path in previous.lines() {
-        if !pages.contains(path) && prefixes.iter().any(|prefix| path.starts_with(prefix)) {
-            let file = destination(path)?;
-            if file.is_file() {
-                fs::remove_file(file)?;
-            }
-        }
-    }
-    fs::write(
-        manifest,
-        pages.iter().cloned().collect::<Vec<_>>().join("\n"),
-    )?;
-    Ok(())
+    render("/cs/", listing::page(catalog, pkg, &css))
 }
 
 #[cfg(test)]
@@ -335,31 +277,23 @@ mod tests {
         );
     }
     #[test]
-    fn examples_have_real_neighbors_without_exposing_private_urls() -> Result<()> {
-        let rows = crate::content::examples()?;
-        let catalog = rows
-            .into_iter()
-            .map(|record| Post {
-                when: DateTime::parse_from_rfc3339(&record.date).unwrap(),
-                href: record.path.clone(),
-                record,
-            })
-            .collect::<Vec<_>>();
+    fn articles_have_real_neighbors_in_the_local_catalog() -> Result<()> {
+        let rows = crate::content::scan(Path::new(crate::content::DEFAULT))?;
+        let catalog = catalog(rows.public.articles)?;
         let sample = catalog
             .iter()
-            .find(|p| p.href == "/cs/posts/cppseries/cppbasics/")
+            .find(|p| p.record.path == "/cs/posts/cppseries/cppbasics/")
             .unwrap();
-        let page = sample.article(&catalog, "[More](/cs/posts/other/#code)", &BTreeSet::new())?;
-        assert!(
-            page.content
-                .html
-                .contains("https://iqwqi.win/cs/posts/other/#code")
-        );
-        assert!(
-            page.entries[page.current.unwrap() - 1]
-                .href
-                .ends_with("stlvector/")
-        );
+        let page = sample.article(&catalog, false, &BTreeSet::new())?;
+        assert_eq!(page.entries[page.current.unwrap()].href, sample.record.path);
+        assert!(page.entries.len() > 1);
+        for entry in &page.entries {
+            assert!(
+                catalog
+                    .iter()
+                    .any(|p| p.record.path == entry.href && p.record.title == entry.title)
+            );
+        }
         assert_eq!(page.series[0].href, "/cs/posts/cppseries/");
         Ok(())
     }

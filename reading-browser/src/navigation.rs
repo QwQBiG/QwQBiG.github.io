@@ -45,6 +45,7 @@ struct Page {
     title: String,
     description: String,
     og_type: String,
+    robots: Option<Element>,
 }
 fn attr(doc: &Document, selector: &str, key: &str) -> Option<String> {
     doc.query_selector(selector).ok()??.get_attribute(key)
@@ -66,6 +67,7 @@ impl Page {
             title: doc.title(),
             description: attr(doc, "meta[name=description]", "content")?,
             og_type: attr(doc, "meta[property='og:type']", "content")?,
+            robots: doc.head()?.query_selector("meta[name=robots]").ok()?,
         })
     }
     fn parse(path: &str, text: &str, visit: u32) -> Option<Self> {
@@ -108,6 +110,13 @@ impl Page {
         let mut old = Self::capture(&doc, PATH.with_borrow(Clone::clone))?;
         old.remember_columns();
         old.main.replace_with_with_node_1(&self.main).ok()?;
+        // Keep the directive with its document, including cached Back visits.
+        if let Some(meta) = &old.robots {
+            meta.remove();
+        }
+        if let Some(meta) = &self.robots {
+            doc.head()?.append_child(meta).ok()?;
+        }
         BACK.with_borrow_mut(|pages| {
             pages.retain(|p| p.visit != old.visit);
             pages.push_front(old);

@@ -6,9 +6,7 @@ use std::borrow::Cow;
 
 pub(super) fn render(markdown: &str) -> Result<String> {
     let source = verse_quotes(markdown);
-    let rendered = crate::markdown::render_with_routes(&source, |path| {
-        matches!(path, "/calendar/" | "/gallery/" | "/poetry/")
-    })?;
+    let rendered = crate::markdown::render(&source)?;
     Ok(rendered.html)
 }
 

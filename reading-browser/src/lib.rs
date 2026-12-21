@@ -2,6 +2,7 @@ mod controls;
 mod diagram;
 mod discussion;
 mod fetch;
+mod missing;
 mod modules;
 mod navigation;
 
@@ -19,6 +20,14 @@ fn mount() {
 pub fn start() {
     ui::tilt_cards();
     controls::install();
+    if let Some(keys) = ui::document()
+        .body()
+        .and_then(|body| body.get_attribute("data-tag-keys"))
+    {
+        missing::recover(&keys);
+        controls::mount();
+        return;
+    }
     diagram::install();
     discussion::install();
     modules::install();

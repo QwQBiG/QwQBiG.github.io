@@ -25,8 +25,6 @@ struct Entry<'a> {
     tags: Vec<&'a String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     series: Vec<&'a str>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    live: bool,
 }
 
 // The public endpoint uses Unicode slugs even though links are percent-encoded.
@@ -88,7 +86,6 @@ fn encode(catalog: &[Post], poems: &[Poem]) -> Result<Vec<u8>> {
                 date: post.datetime(),
                 tags: display_tags(&record.tags),
                 series,
-                live: post.href != record.path,
             },
         ));
     }
@@ -106,7 +103,6 @@ fn encode(catalog: &[Post], poems: &[Poem]) -> Result<Vec<u8>> {
                 date: when.format("%Y-%m-%d").to_string(),
                 tags: display_tags(&poem.tags),
                 series: Vec::new(),
-                live: poem.body.is_none(),
             },
         ));
     }
@@ -181,13 +177,13 @@ mod tests {
             path: format!("/cs/posts/{name}/"),
             title: name.into(),
             description: String::new(),
-            date: "2026-01-01T19:00:00Z".into(),
+            date: "2026-01-01T19:00:00Z".parse().unwrap(),
             tags: vec!["Rust".into(), "rust".into()],
             series: vec!["Notes".into(), "Hidden".into(), "Course".into()],
             weight: 0,
             collection,
             pin,
-            body: Some("Private body".into()),
+            body: "Private body".into(),
         };
         let posts = articles::catalog(vec![
             article("shared", false, false),
@@ -211,7 +207,7 @@ mod tests {
         assert!(rows[0].get("live").is_none());
         assert!(rows[1].get("series").is_none());
         assert_eq!(rows[1]["description"], "Two lines");
-        assert_eq!(rows[1]["live"], true);
+        assert!(rows[1].get("live").is_none());
         assert!(!std::str::from_utf8(&bytes)?.contains("Private body"));
         Ok(())
     }

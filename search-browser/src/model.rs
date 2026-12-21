@@ -113,8 +113,6 @@ struct Post {
     date: String,
     #[serde(skip)]
     displayed: String,
-    #[serde(default)]
-    live: bool,
 }
 
 // The index already contains publication days in the site's time zone.
@@ -182,7 +180,6 @@ impl Post {
     }
 
     fn card(&self, out: &mut String, terms: &[&str], phrases: &[&str]) {
-        let origin = if self.live { "https://iqwqi.win" } else { "" };
         let kind = if self.collection == "poetry" {
             "Poem"
         } else {
@@ -191,7 +188,7 @@ impl Post {
         // The only dynamic attribute values are validated at parse time.
         write!(
             out,
-            r#"<a href="{origin}/{}/{}/" class="search-result-item block">
+            r#"<a href="/{}/{}/" class="search-result-item block">
     <div class="search-result-byline">
       <span class="search-result-kind">{kind}</span>
       "#,
@@ -386,7 +383,7 @@ mod tests {
             {"title":"𠮷 Ｃ＋＋11 [.*] C++","slug":"posts/example","collection":"cs","date":"2026-04-08","live":true}
         ]"#).unwrap();
         let html = index.render("c++ [.*] c++11");
-        assert!(html.contains("href=\"https://iqwqi.win/cs/posts/example/\""));
+        assert!(html.contains("href=\"/cs/posts/example/\""));
         assert!(html.contains(">Ｃ＋＋11</mark>"));
         assert!(html.contains(">[.*]</mark>"));
         assert_eq!(html.matches(MARK).count(), 3);

@@ -4,27 +4,18 @@ mod listing;
 
 use crate::{
     articles,
-    content::{HomeData, Poem, SEGMENT},
+    content::{Poem, SEGMENT},
     reader,
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use chrono::{DateTime, FixedOffset, SecondsFormat};
 use dioxus::prelude::*;
 use percent_encoding::{percent_decode_str, utf8_percent_encode};
-use std::collections::BTreeSet;
 
 struct Genre {
     name: String,
     href: String,
     count: usize,
-}
-
-pub(crate) fn href(poem: &Poem) -> String {
-    if poem.body.is_some() {
-        poem.path.clone()
-    } else {
-        format!("https://iqwqi.win{}", poem.path)
-    }
 }
 
 pub(crate) fn when(poem: &Poem) -> DateTime<FixedOffset> {
@@ -60,38 +51,15 @@ fn collection(poems: &[Poem]) -> (Vec<&Poem>, Vec<Genre>) {
     (ordered, genres)
 }
 
-pub fn publish(poems: &[Poem], home: &mut HomeData, pkg: &str) -> Result<()> {
+pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &str) -> Result<()> {
     let (ordered, genres) = collection(poems);
     let css = format!("{pkg}/reading.css");
-    let mut pages = BTreeSet::new();
-    for poem in poems {
-        ensure!(
-            poem.path.starts_with("/poetry/posts/"),
-            "unexpected poetry route {}",
-            poem.path
-        );
-        if let Some(source) = &poem.body {
-            ensure!(
-                pages.insert(poem.path.clone()),
-                "duplicate route {}",
-                poem.path
-            );
-            let html = body::render(source).with_context(|| poem.path.clone())?;
-            articles::render(&poem.path, page(poem, &html, pkg, &css))?;
+    for (rows, hidden) in [(poems, false), (unlisted, true)] {
+        for poem in rows {
+            let html = body::render(&poem.body).with_context(|| poem.path.clone())?;
+            articles::render(&poem.path, page(poem, &html, pkg, &css, hidden))?;
         }
     }
-    if let Some(post) = home.latest.as_mut()
-        && let Some(local) = post.href.strip_prefix("https://iqwqi.win")
-        && pages.contains(local)
-    {
-        post.href = local.to_owned();
-    }
-    println!(
-        "{} of {} poems built locally in {} genres",
-        pages.len(),
-        poems.len(),
-        genres.len()
-    );
     for genre in &genres {
         let selected = ordered
             .iter()
@@ -102,20 +70,15 @@ pub fn publish(poems: &[Poem], home: &mut HomeData, pkg: &str) -> Result<()> {
             &genre.href,
             listing::page(&selected, &genres, Some(&genre.name), pkg, &css),
         )?;
-        pages.insert(genre.href.clone());
     }
     articles::render(
         "/poetry/",
         listing::page(&ordered, &genres, None, pkg, &css),
     )?;
-    articles::finish_routes(
-        "dist/pkg/poetry.routes",
-        &pages,
-        &["/poetry/posts/", "/poetry/genres/"],
-    )
+    Ok(())
 }
 
-fn page(poem: &Poem, html: &str, pkg: &str, css: &str) -> Element {
+fn page(poem: &Poem, html: &str, pkg: &str, css: &str, hidden: bool) -> Element {
     let title = format!("{} - Poetry", poem.title);
     let description = if poem.description.is_empty() {
         &poem.title
@@ -131,7 +94,7 @@ fn page(poem: &Poem, html: &str, pkg: &str, css: &str) -> Element {
         "zh-CN"
     };
     rsx! {
-        {reader::head(&title, description, &poem.path, pkg, css, false)}
+        {reader::head_with_visibility(&title, description, &poem.path, pkg, css, false, hidden)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("poetry")}
             main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
@@ -143,9 +106,13 @@ fn page(poem: &Poem, html: &str, pkg: &str, css: &str) -> Element {
                                 div { class: "poem-details flex flex-wrap items-center justify-center gap-3 text-text-muted",
                                     time { datetime, "{displayed}" }
                                     span { "·" }
-                                    a { href: genre_url(&poem.genre), lang: "zh-CN", class: "bg-primary/10 text-primary rounded-full", "{poem.genre}" }
+                                    if hidden {
+                                        span { lang: "zh-CN", class: "bg-primary/10 text-primary rounded-full", "{poem.genre}" }
+                                    } else {
+                                        a { href: genre_url(&poem.genre), lang: "zh-CN", class: "bg-primary/10 text-primary rounded-full", "{poem.genre}" }
+                                    }
                                 }
-                                if !poem.tags.is_empty() {
+                                if !hidden && !poem.tags.is_empty() {
                                     div { class: "poem-tags flex flex-wrap justify-center gap-2",
                                         for tag in crate::content::display_tags(&poem.tags) {
                                             a { href: crate::content::tag_url(tag),
@@ -179,7 +146,7 @@ mod tests {
             date: "2023-10-01T02:30:00Z".parse()?,
             pin: true,
             genre: "古诗".into(),
-            body: Some("正文".into()),
+            body: "正文".into(),
             ..Poem::default()
         };
         let song = Poem {
@@ -193,7 +160,7 @@ mod tests {
         let (ordered, genres) = collection(&poems);
         assert_eq!(ordered[0].title, "前言");
         assert_eq!(genres[0].href, "/poetry/genres/%E8%AF%8D/");
-        assert_eq!(href(ordered[1]), "https://iqwqi.win/poetry/posts/song/");
+        assert_eq!(ordered[1].path, "/poetry/posts/song/");
         let rows: Vec<serde_json::Value> =
             serde_json::from_str(&crate::calendar_index::encode(&[], &poems)?)?;
         assert_eq!(rows[0]["date"], "2026-07-01");
@@ -204,10 +171,12 @@ mod tests {
 
     #[test]
     fn public_collection_has_a_static_reader_and_original_comment_path() -> Result<()> {
-        let poems = crate::content::poems()?;
+        let poems = crate::content::scan(std::path::Path::new(crate::content::DEFAULT))?
+            .public
+            .poems;
         let intro = poems.iter().find(|p| p.pin && p.title == "前言").unwrap();
-        let body = body::render(intro.body.as_deref().unwrap())?;
-        let html = dioxus_ssr::render_element(page(intro, &body, "/pkg", "/reading.css"));
+        let body = body::render(&intro.body)?;
+        let html = dioxus_ssr::render_element(page(intro, &body, "/pkg", "/reading.css", false));
         assert!(html.contains("半瓶子醋"));
         assert!(html.contains("Oct 1, 2023"));
         assert!(html.contains("data-path=\"/poetry/posts/folder-01/st000_%E5%89%8D%E8%A8%80/\""));
