@@ -32,3 +32,4 @@ html5gum = { version = "0.9.2", default-features = false }
 # Compile diagrams to static images only in the native site generator.
 mmdflux = { version = "=2.6.1", default-features = false }
 roxmltree = "0.21"
+lightningcss = { version = "=1.0.0-alpha.72", default-features = false }

@@ -9,12 +9,21 @@ mod code;
 mod composer;
 mod contents;
 
+// Markdown and code rules precede preflight. Tailwind typography then sets
+// the prose defaults before utilities and page-specific overrides.
 pub const CSS: &str = concat!(
-    include_str!("../../static/styles/reader-base.css"),
-    include_str!("../../static/styles/reader-code.css"),
-    include_str!("../../static/styles/reader-utilities.css"),
-    include_str!("../../static/styles/floating-nav.css"),
-    include_str!("../../static/styles/reader.css"),
+    include_str!("../../static/styles/foundation/inner-page.css"),
+    include_str!("../../static/styles/foundation/document.css"),
+    include_str!("../../static/styles/foundation/motion.css"),
+    include_str!("../../static/styles/pages/reading/article.css"),
+    include_str!("../../static/styles/components/footer.css"),
+    include_str!("../../static/styles/pages/reading/code.css"),
+    include_str!("../../static/styles/foundation/preflight.css"),
+    include_str!("../../static/styles/pages/reading/typography.css"),
+    include_str!("../../static/styles/foundation/document-utilities.css"),
+    include_str!("../../static/styles/components/glass.css"),
+    include_str!("../../static/styles/components/floating-nav.css"),
+    include_str!("../../static/styles/pages/reading/reader.css"),
 );
 pub const SHELL: &str = "site-page-shell min-h-[100dvh] min-h-screen flex flex-col transition-colors duration-300 gradient-bg";
 pub(crate) const GLASS: &str = "glass-container relative overflow-hidden bg-white/40 backdrop-blur-xl border border-white/60 rounded-[2rem] px-4 py-8 sm:px-8 md:p-12";

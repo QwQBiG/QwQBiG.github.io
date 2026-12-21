@@ -20,6 +20,7 @@ mod profile;
 mod publication;
 mod reader;
 mod search;
+mod styles;
 mod timer;
 
 use anyhow::{Context, Result, bail};
@@ -29,13 +30,17 @@ use std::{env, fs, path::Path};
 // The home page owns these rules. Deliver them with the first document
 // so painting the portrait never has to wait for a second round trip.
 const HOME_CSS: &str = concat!(
-    include_str!("../../static/styles/utilities.css"),
-    include_str!("../../static/styles/home.css"),
-    include_str!("../../static/styles/tilt.css"),
-    include_str!("../../static/styles/fonts.css")
+    include_str!("../../static/styles/foundation/preflight.css"),
+    include_str!("../../static/styles/pages/home/utilities.css"),
+    include_str!("../../static/styles/components/glass.css"),
+    include_str!("../../static/styles/pages/home/home.css"),
+    include_str!("../../static/styles/foundation/motion.css"),
+    include_str!("../../static/styles/components/tilt.css"),
+    include_str!("../../static/styles/foundation/sans.css"),
+    include_str!("../../static/styles/foundation/serif.css"),
 );
 
-fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
+fn page(data: &content::HomeData, pkg: &str, startup: &str, css: &str, passive: &str) -> Element {
     rsx! {
             head {
                 meta { charset: "utf-8" }
@@ -56,9 +61,9 @@ fn page(data: &content::HomeData, pkg: &str, startup: &str) -> Element {
                 }
                 link { id: "home-module", rel:"preload", "as":"script", href:"{pkg}/home.js" }
                 link { rel:"preload","as":"fetch","type":"application/wasm","crossorigin":"anonymous", href:"{pkg}/home_bg.wasm" }
-                style { dangerous_inner_html: HOME_CSS }
+                style { dangerous_inner_html: css }
                 style { id: "passive-mode", media: "all",
-                    dangerous_inner_html: include_str!("../../static/styles/passive.css")
+                    dangerous_inner_html: passive
                 }
             }
             body { class: "gradient-bg", "data-home": "",
@@ -124,7 +129,12 @@ fn main() -> Result<()> {
 "#
         ),
     )?;
-    let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
+    let css = styles::compact("home.css", HOME_CSS)?;
+    let passive = styles::compact(
+        "passive.css",
+        include_str!("../../static/styles/pages/home/passive.css"),
+    )?;
+    let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup, &css, &passive));
     let wall = dioxus_ssr::render_element(gallery::page(&gallery_pkg, &wall_layout));
     fs::create_dir_all("dist/gallery")?;
     fs::write(
@@ -135,7 +145,10 @@ fn main() -> Result<()> {
 "#
         ),
     )?;
-    let dial = dioxus_ssr::render_element(timer::page(&timer_pkg));
+    let dial = dioxus_ssr::render_element(timer::page(
+        &timer_pkg,
+        &styles::compact("timer.css", timer::TIMER_CSS)?,
+    ));
     fs::create_dir_all("dist/timer")?;
     fs::write(
         "dist/timer/index.html",
@@ -170,7 +183,7 @@ mod tests {
         assert!(data.posts + data.poems > 0);
         assert!(post.href.starts_with('/'));
         assert!(data.popular.len() <= 8);
-        let html = dioxus_ssr::render_element(page(&data, "/pkg", ""));
+        let html = dioxus_ssr::render_element(page(&data, "/pkg", "", HOME_CSS, ""));
         assert!(html.contains(&post.href));
         for tag in &data.popular {
             assert!(tag.href.starts_with("/tags/"));
@@ -195,6 +208,8 @@ mod tests {
                 }],
             },
             "/pkg",
+            "",
+            HOME_CSS,
             "",
         ));
         assert!(html.contains("href=\"/timer/\""));

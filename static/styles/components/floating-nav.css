@@ -14,16 +14,10 @@
   background: rgb(255 255 255 / 30%);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  will-change: transform;
-  box-shadow: 0 20px 40px -15px #00000014, 0 40px 60px -20px #0000000d,
-    inset 0 1px 1px #ffffffb3, inset 0 -1px 1px #ffffff4d;
   transition: transform .5s cubic-bezier(0, 0, .2, 1), box-shadow .5s cubic-bezier(0, 0, .2, 1);
 }
 .floating-nav:hover {
-  box-shadow: 0 25px 50px -12px #0000001a, 0 50px 80px -20px #0000000f,
-    inset 0 1px 1px #fffc, inset 0 -1px 1px #fff6;
+  box-shadow: var(--glass-hover-shadow);
 }
 .floating-nav > [data-glass] {
   position: absolute;
@@ -31,27 +25,21 @@
   z-index: 1;
   border-radius: inherit;
   pointer-events: none;
-  transform-style: preserve-3d;
 }
 .floating-nav > :first-child {
   inset: 0 1rem auto;
   height: 1px;
   background: linear-gradient(to right, transparent, #fffc, transparent);
 }
-.floating-nav .glass-sheen {
-  background: linear-gradient(165deg, #ffffff80, #fff3 30%, #ffffff0d 60%, #fff0);
-}
 .floating-nav .glass-base-glow {
   top: auto;
   height: 33.333%;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-  background: linear-gradient(to top, rgb(255 255 255 / 15%), transparent);
 }
 .floating-nav .glare {
   z-index: 2;
   opacity: 0;
-  mix-blend-mode: soft-light;
   transition: opacity .5s cubic-bezier(.4, 0, .2, 1);
 }
 .floating-nav > :last-child {
@@ -119,10 +107,5 @@
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .nav-link-item:hover > svg { animation: plain-action-bounce .36s ease-in-out; }
 }
-@keyframes plain-action-bounce {
-  0%, 100% { translate: 0; }
-  36% { translate: 0 -3px; }
-  70% { translate: 0 1px; }
-}
 
-.nav-link-item.is-active { color: var(--color-primary, #e84a7a); }
+.nav-link-item.is-active { color: var(--color-primary); }

@@ -366,7 +366,7 @@
   white-space: nowrap;
 }
 
-/* The shared navigation defines plain-action-bounce. Move just the icon or
+/* Shared motion styles define plain-action-bounce. Move just the icon or
    label on the calendar controls, keeping the pointer target stationary. */
 .calendar-card .plain-action > * {
   pointer-events: none;

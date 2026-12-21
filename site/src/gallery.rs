@@ -2,13 +2,16 @@ use dioxus::prelude::*;
 use std::fmt::Write;
 
 pub const CSS: &str = concat!(
-    include_str!("../../static/styles/timer-shell.css"),
-    include_str!("../../static/styles/floating-nav.css"),
-    include_str!("../../static/styles/gallery-shell.css"),
-    include_str!("../../static/styles/tilt.css"),
-    include_str!("../../static/styles/gallery-positions.css"),
-    include_str!("../../static/styles/gallery-entrance.css"),
-    include_str!("../../static/styles/gallery-interactions.css"),
+    include_str!("../../static/styles/foundation/inner-page.css"),
+    include_str!("../../static/styles/foundation/compact.css"),
+    include_str!("../../static/styles/foundation/motion.css"),
+    include_str!("../../static/styles/components/glass.css"),
+    include_str!("../../static/styles/components/floating-nav.css"),
+    include_str!("../../static/styles/pages/gallery/shell.css"),
+    include_str!("../../static/styles/components/tilt.css"),
+    include_str!("../../static/styles/pages/gallery/positions.css"),
+    include_str!("../../static/styles/pages/gallery/entrance.css"),
+    include_str!("../../static/styles/pages/gallery/interactions.css"),
 );
 
 #[derive(serde::Deserialize)]
