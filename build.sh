@@ -61,7 +61,7 @@ fi
 if [ "$mode" = check ]; then
   cargo fmt --all -- --check
   cargo clippy --locked --workspace --all-targets -- -D warnings
-  cargo clippy --locked -p home-browser -p timer-browser -p reading-browser -p search-browser -p comments-browser -p gallery-browser -p calendar-browser -p startup -p ui --target wasm32-unknown-unknown -- -D warnings
+  cargo clippy --locked -p home-browser -p timer-browser -p reading-browser -p search-browser -p comments-browser -p gallery-browser -p calendar-browser -p profile-browser -p startup -p ui --target wasm32-unknown-unknown -- -D warnings
   cargo test --locked --workspace
 fi
 
@@ -72,7 +72,7 @@ flags=${CARGO_ENCODED_RUSTFLAGS-$(printf '%s' "${RUSTFLAGS:-}" | tr ' ' '\037')}
 sources="${CARGO_HOME:-$HOME/.cargo}/registry/src"
 flags="${flags:+$flags$sep}--remap-path-prefix=$PWD=/site$sep--remap-path-prefix=$sources=/cargo/registry/src"
 CARGO_ENCODED_RUSTFLAGS="$flags" cargo build --locked --target wasm32-unknown-unknown \
-  -p startup -p home-browser -p timer-browser -p reading-browser -p search-browser -p comments-browser -p gallery-browser -p calendar-browser --profile web
+  -p startup -p home-browser -p timer-browser -p reading-browser -p search-browser -p comments-browser -p gallery-browser -p calendar-browser -p profile-browser --profile web
 
 export SITE_PKG="$work/pkg"
 bind_browser_module() {
@@ -94,6 +94,7 @@ bind_browser_module search search_browser --target web
 bind_browser_module comments comments_browser --target web
 bind_browser_module gallery gallery_browser --target web
 bind_browser_module calendar calendar_browser --target web
+bind_browser_module profile profile_browser --target web
 set --
 if [ -n "${CONTENT_DIR:-}" ]; then set -- "$CONTENT_DIR"; fi
 cargo run --locked -p homepage -- "$@"

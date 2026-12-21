@@ -46,7 +46,10 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
     let js = format!("{name}.js");
     let wasm = format!("{name}_bg.wasm");
     let mut glue = fs::read_to_string(input.join(&js))?;
-    if matches!(name, "timer" | "reading" | "gallery" | "calendar") {
+    if matches!(
+        name,
+        "timer" | "reading" | "gallery" | "calendar" | "profile"
+    ) {
         glue = automatic(&glue)?;
     }
     let binary = fs::read(input.join(&wasm))?;
@@ -55,7 +58,10 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         (wasm.as_str(), binary.as_slice()),
     ];
     let (css, comments, binary_comments, search, binary_search);
-    if name == "calendar" {
+    if name == "profile" {
+        pair.push(("about.css", crate::profile::ABOUT_CSS.as_bytes()));
+        pair.push(("friends.css", crate::profile::FRIENDS_CSS.as_bytes()));
+    } else if name == "calendar" {
         pair.push(("calendar.css", crate::calendar::CSS.as_bytes()));
     } else if name == "gallery" {
         pair.push(("gallery.css", crate::gallery::CSS.as_bytes()));

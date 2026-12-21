@@ -39,7 +39,7 @@ pub(super) fn navigation() -> Element {
                         class: "nav-container flex desktop:flex-row flex-col gap-4",
                         "data-home": "",
                         a {
-                            href: "https://iqwqi.win/about/",
+                            href: "/about/",
                             class: "flex-shrink-0",
                             "aria-label": "About iqwqi",
                             title: "About iqwqi",

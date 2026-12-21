@@ -190,7 +190,7 @@ fn navigation(reduced: MediaQueryList) {
                 || path.starts_with("/tags/")
                 || matches!(
                     path.as_str(),
-                    "/series/" | "/archives/" | "/search/" | "/gallery/"
+                    "/series/" | "/archives/" | "/search/" | "/gallery/" | "/friends/" | "/about/"
                 )
                 || path.starts_with("/calendar/")
         });

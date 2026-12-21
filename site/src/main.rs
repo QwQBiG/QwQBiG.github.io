@@ -1,3 +1,4 @@
+mod about;
 mod articles;
 mod assets;
 mod browse;
@@ -7,12 +8,14 @@ mod cards;
 mod content;
 mod diagram;
 mod figures;
+mod friends;
 mod gallery;
 mod home;
 mod listing;
 mod markdown;
 mod math;
 mod poetry;
+mod profile;
 mod reader;
 mod search;
 mod timer;
@@ -86,7 +89,10 @@ fn main() -> Result<()> {
     let timer_pkg = assets::publish(&input, output, "timer")?;
     let reading_pkg = assets::publish(&input, output, "reading")?;
     let calendar_pkg = assets::publish(&input, output, "calendar")?;
+    let profile_pkg = assets::publish(&input, output, "profile")?;
     let posts = articles::catalog(catalog)?;
+    articles::render("/about/", about::page(&profile_pkg, &posts, &poems))?;
+    articles::render("/friends/", friends::page(&profile_pkg))?;
     search::publish(&posts, &poems, &reading_pkg)?;
     let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
     articles::publish(&posts, &mut data, &reading_pkg, &tag_pages)?;
@@ -182,7 +188,15 @@ mod tests {
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
-        for path in ["/cs/", "/series/", "/tags/", "/archives/", "/search/"] {
+        for path in [
+            "/cs/",
+            "/series/",
+            "/tags/",
+            "/archives/",
+            "/search/",
+            "/friends/",
+            "/about/",
+        ] {
             assert!(html.contains(&format!("href=\"{path}\"")));
         }
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);

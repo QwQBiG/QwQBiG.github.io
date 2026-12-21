@@ -1,9 +1,9 @@
 //! Keep a single set of contents links across the 1024px layout change.
-use super::{elements, focus, motion, one};
+use super::{elements, one};
 use std::cell::{Cell, RefCell};
 use ui::{document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{Element, MediaQueryList, MouseEvent, ResizeObserver, ScrollToOptions};
+use web_sys::{Element, MediaQueryList, MouseEvent, ResizeObserver};
 
 struct Toc {
     links: Vec<(Element, Element)>,
@@ -119,7 +119,6 @@ thread_local! {
     static DESKTOP: MediaQueryList = ui::query("(min-width: 1024px)");
     static TOC: RefCell<Option<Toc>> = const { RefCell::new(None) };
     static PENDING: Cell<bool> = const { Cell::new(false) };
-    static TOP_VISIBLE: Cell<Option<bool>> = const { Cell::new(None) };
     static FRAME: Closure<dyn FnMut()> = Closure::new(|| {
         PENDING.set(false);
         TOC.with_borrow_mut(|toc| {
@@ -127,14 +126,7 @@ thread_local! {
                 toc.highlight();
             }
         });
-        let visible = window().scroll_y().unwrap_or_default() > 300.;
-        if TOP_VISIBLE.replace(Some(visible)) != Some(visible)
-            && let Some(button) = document().get_element_by_id("back-to-top")
-        {
-            for (class, show) in [("visible", visible), ("opacity-100", visible), ("invisible", !visible), ("opacity-0", !visible)] {
-                let _ = button.class_list().toggle_with_force(class, show);
-            }
-        }
+        ui::footer::sync();
     });
     static OBSERVER: Option<ResizeObserver> = {
         let callback = Closure::<dyn FnMut()>::new(schedule).into_js_value();
@@ -167,7 +159,7 @@ fn reveal_series() {
 }
 
 pub(super) fn mount() {
-    TOP_VISIBLE.set(None);
+    ui::footer::reset();
     TOC.with(|state| state.replace(Toc::mount()));
     OBSERVER.with(|observer| {
         if let Some(observer) = observer {
@@ -213,15 +205,6 @@ pub(super) fn click(event: &MouseEvent, target: &Element) {
             let _ = mobile.remove_attribute("open");
         }
     } else if target.closest("#back-to-top").ok().flatten().is_some() {
-        if event.detail() == 0
-            && let Some(start) = one("main h1")
-        {
-            let _ = start.set_attribute("tabindex", "-1");
-            focus(&start);
-        }
-        let options = ScrollToOptions::new();
-        options.set_top(0.);
-        options.set_behavior(motion());
-        window().scroll_to_with_scroll_to_options(&options);
+        ui::footer::activate(event);
     }
 }

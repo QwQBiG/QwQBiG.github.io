@@ -166,7 +166,9 @@ fn tag_directory(key: &str) -> Result<PathBuf> {
 
 fn destination(path: &str) -> Result<PathBuf> {
     let dir = match path {
-        "/series/" | "/archives/" | "/search/" => directory(Path::new("dist"), &path[1..])?,
+        "/series/" | "/archives/" | "/search/" | "/friends/" | "/about/" => {
+            directory(Path::new("dist"), &path[1..])?
+        }
         _ if let Some(key) = path.strip_prefix("/tags/") => tag_directory(key)?,
         _ if let Some(key) = path.strip_prefix("/cs/") => directory(Path::new("dist/cs"), key)?,
         _ => directory(
@@ -184,11 +186,16 @@ pub(crate) fn render(path: &str, page: Element) -> Result<()> {
     let file = destination(path)?;
     fs::create_dir_all(file.parent().unwrap())?;
     let html = dioxus_ssr::render_element(page);
+    let fonts = if path == "/friends/" {
+        ""
+    } else {
+        r#" class="reading-fonts""#
+    };
     fs::write(
         file,
         format!(
             r#"<!DOCTYPE html>
-<html lang="en" class="reading-fonts" data-theme="light" style="color-scheme:only light">{html}</html>
+<html lang="en"{fonts} data-theme="light" style="color-scheme:only light">{html}</html>
 "#
         ),
     )?;

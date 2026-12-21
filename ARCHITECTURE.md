@@ -6,7 +6,7 @@
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、`/search/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、`/search/`、`/about/`、`/friends/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态页面在构建时生成，站内检索在浏览器本地完成。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
@@ -24,6 +24,7 @@ site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
 site/src/articles.rs + listing.rs + reader.rs ├─ dist/cs/**/index.html
 site/src/browse.rs + browse/ + listing.rs    ├─ dist/{series,tags,archives}/**/index.html
 site/src/search.rs                           ├─ dist/search/index.html + dist/posts.json
+site/src/about.rs + friends.rs + profile.rs  ├─ dist/{about,friends}/index.html
 site/src/poetry.rs + poetry/ + reader.rs     └─ dist/poetry/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
@@ -33,6 +34,7 @@ gallery-browser/ + ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.was
 reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
 search-browser/ + ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
+profile-browser/ + ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
 static/              → dist/{fonts,generated,music,diagrams}
 ```
 
@@ -40,10 +42,10 @@ static/              → dist/{fonts,generated,music,diagrams}
 | --- | --- |
 | `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集和技术文章 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集、技术文章、个人页和友链 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先响应音乐和表情点击。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 把启动模块嵌进首页，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
-| `ui/src/` | 共享静态页面的 DOM 事件绑定和玻璃卡片倾斜效果 |
+| `ui/src/` | 共享 DOM 事件绑定、玻璃卡片倾斜、焦点、滚动和页脚返回顶部行为 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
 | `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
 | `site/src/calendar.rs`、`calendar_index.rs` | 渲染山水插图、日历和阅读栏，按发表时间合并文章与诗摘 |
@@ -53,6 +55,8 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
 | `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
 | `site/src/search.rs`、`search-browser/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
+| `site/src/about.rs`、`about/`、`friends.rs` | 从公开作品生成唱片、年份索引和作品清单，从友链名单生成站点卡片 |
+| `site/src/profile.rs`、`profile-browser/src/` | 共用一份交互模块，分别加载个人页或友链样式。只在个人页预加载封面 |
 | `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
@@ -87,6 +91,14 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 - **定位**　每个相框保留原站的 `photo-wall-{id}` 存储键和相对坐标。数据只在当前来源可见，本机预览无法读取线上域名的存档。无效记录按单张回退到椭圆上的默认位置。尺寸改变时由 CSS 按旋转后的边界约束位置。
 - **入场**　时间线由外层卡片控制，内层负责悬浮和抓起。前两张有可用画面或已用尽候选时一起放行，最多等约 1.6 秒，已等待模块的时间计入其中。其余卡片使用同一时间线。缺图时以清单内嵌的小图垫底。模块未到时 CSS 也能展开，晚到时不重播。
 - **加载**　浏览器先选择墙面缩略图。后台高清图任务在写入 `srcset` 和 `src` 前领取许可，下载及解码共用名额，12 秒超时释放。主动预览优先，借用墙上的高清节点，关闭时归还。旋屏后核对 `currentSrc` 和任务身份再显示。浏览器自身的响应式换图和用户主动选图不计入两个后台名额。
+
+## 个人页与友链
+
+About 使用与阅读目录相同的文章和诗歌，按上海时间分年。每六个有作品的年份组成一张唱片，从最早一年开始分组，最新的唱片放在前面。构建时按日期和同日发表顺序生成 SVG 刻线。作品清单包含每篇作品的真实链接，浏览器无需再取索引。
+
+唱片和年份按钮共用 `#year-YYYY` 锚点。加载期间用 `:target` 和 `:has()` 选中对应的唱片、轨道和清单。模块就绪后，选年通过 History API 写入地址并转动反光层，保留各年已展开的清单。刷新或返回时按地址恢复。切换唱片时，若焦点在旧唱片内，焦点随之移到新盘的年份按钮。
+
+友链的站点信息和复制文本使用同一份数据。模块绑定点击事件后才启用复制按钮。剪贴板调用失败时展开原生 `details`，连续点击只显示最后一次操作的结果。
 
 ## 阅读系统
 
@@ -138,6 +150,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 6. **诗集**。已接入总览、体裁和诗歌正文。
 7. **系列、标签和归档**。已接入阅读系统，使用同一份公开内容索引。
 8. **全站搜索**。已接入文章和诗歌检索，文章内的代码搜索独立运行。
-9. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+9. **个人页与友链**。已接入唱片选年、年度作品清单和友链资料复制。
+10. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。
