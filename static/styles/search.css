@@ -1,0 +1,137 @@
+.max-w-4xl { max-width: 56rem; }
+.search-input-wrapper { position: relative; }
+
+.search-input {
+  width: 100%;
+  padding: .6rem .95rem .6rem 2.7rem;
+  min-height: 2.75rem;
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 1rem;
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .48);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 16px 34px -28px rgba(92, 54, 104, .5), inset 0 1px 0 rgba(255, 255, 255, .76);
+  border-radius: 2rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: rgba(232, 74, 122, .5);
+  box-shadow: 0 0 0 4px rgba(232, 74, 122, .1), 0 18px 34px -26px rgba(179, 70, 125, .5);
+  caret-color: var(--color-primary);
+}
+
+.search-input-icon {
+  position: absolute;
+  z-index: 1;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #785486;
+  pointer-events: none;
+}
+
+.search-input::placeholder { color: #806c88; }
+.search-results {
+  position: relative;
+  --text-muted: #745c70;
+  --text-secondary: #63586c;
+  --color-primary: #903857;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 1rem;
+}
+
+.search-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.search-suggestions h2 { width: 100%; font-weight: 600; color: #5b425e; margin: .35rem 0 .25rem; }
+.search-suggestions button {
+  min-height: 2.5rem;
+  padding: .45rem 1rem;
+  color: #633961;
+  border-radius: 2rem;
+  background: #ffffff94;
+  border: 1px solid #fffb;
+}
+.search-suggestions button:is(:hover,:focus-visible) { background: #fff; }
+.search-result-byline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .45rem;
+  font-size: .82rem;
+  color: #734c87;
+}
+.search-result-kind { color: #913959; font-weight: 600; }
+.search-result-item {
+  display: block;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  scroll-margin-top: 6rem;
+  border: 1px solid rgba(255, 255, 255, .64);
+  background: rgba(255, 255, 255, .42);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .64);
+  border-radius: 1rem;
+  transition: all 0.2s ease;
+}
+
+.search-result-item:hover {
+  border-color: rgba(232, 74, 122, .28);
+  background: rgba(255, 255, 255, .62);
+  box-shadow: 0 14px 26px -22px rgba(179, 70, 125, .48), inset 0 1px 0 rgba(255, 255, 255, .86);
+  transform: translateY(-2px);
+}
+
+.search-result-title {
+  font-weight: 600;
+  font-size: 1.125rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.search-result-excerpt {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.search-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.search-results mark { border-radius: .25rem; padding-inline: .25rem; }
+.search-results .underline { text-decoration-line: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  .search-result-item { transition: none; }
+}
+
+/* The first result replaces both messages. Leave links usable if the reader
+   never starts, without moving the footer or flashing them on a normal load. */
+.search-fallback {
+  position: absolute;
+  inset: 3rem 0 auto;
+  visibility: hidden;
+  animation: search-show 0s 6s forwards;
+}
+.search-initial { animation: search-hide 0s 6s forwards; }
+@keyframes search-show { to { visibility: visible; } }
+@keyframes search-hide { to { visibility: hidden; } }
+@media (scripting: none) {
+  .search-initial, .search-fallback { animation-delay: 0s; }
+}

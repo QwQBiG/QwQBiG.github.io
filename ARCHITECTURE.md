@@ -6,10 +6,10 @@
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、`/search/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
-4. 内容与 UI 分离。静态数据只在构建时参与渲染。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
+4. 内容与 UI 分离。静态页面在构建时生成，站内检索在浏览器本地完成。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
 5. 取消动效偏好、键盘操作、手机首触、无脚本导航列入验收。桌面和窄屏按原站截图与节点位置对照。冷启动区分文档出现、立绘就绪和交互绑定就绪。
 
 ## 从内容到页面
@@ -23,6 +23,7 @@ site/src/calendar.rs + calendar_index.rs      ├─ dist/calendar/index.html
 site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
 site/src/articles.rs + listing.rs + reader.rs ├─ dist/cs/**/index.html
 site/src/browse.rs + browse/ + listing.rs    ├─ dist/{series,tags,archives}/**/index.html
+site/src/search.rs                           ├─ dist/search/index.html + dist/posts.json
 site/src/poetry.rs + poetry/ + reader.rs     └─ dist/poetry/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
@@ -30,6 +31,7 @@ timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
 calendar-browser/ + ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
 gallery-browser/ + ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
 reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
+search-browser/ + ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
 static/              → dist/{fonts,generated,music,diagrams}
 ```
@@ -49,7 +51,8 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
 | `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
 | `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
-| `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互和讨论区的按需加载 |
+| `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
+| `site/src/search.rs`、`search-browser/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
 | `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
@@ -90,6 +93,8 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 - **系列**　系列目录和正文共用章节排序。置顶系列排在前面，同组按最新成员的发表时间排序，空系列使用目录日期。汇总篇数按文章路径去重。
 - **标签**　汇合公开文章和诗歌，排除系列目录。每篇作品内同一标签只计一次，卡片保留作者第一次使用的拼写。标签按数量降序、同数按中文排序，详情按发表时间排序。链接保留 `/tags/c%2B%2B/`，规范地址使用 `/tags/c++/`。构建只清理上次标签清单中已失效的页面。
 - **归档**　只按技术文章的发表日期分组。年、月使用原生锚点，每一天链接到日历，日期保持东八区口径。
+- **全站搜索**　`/posts.json` 只收录公开技术文章与诗歌，用已发布的系列名补充检索。诗摘优先补齐缺失或与标题重复的简介。快照缺正文时用 `live` 标记指向原站的结果。完整标题、完整短语、跨字段匹配依次排列，同级沿用索引的发表顺序。
+- **加载与返回**　直接打开 `/search/` 时并行请求索引和搜索模块。站内切换由阅读模块按需加载，同一文档复用索引。输入法合成结束后再筛选。返回时优先恢复缓存的节点，超出缓存范围时从历史条目恢复查询与滚动位置。只有键盘打开结果后返回才主动恢复结果焦点。用户已操作时取消延迟定位。
 - **导航**　三个目录复用阅读模块。标签与诗歌过滤器共用交互逻辑，各自把查询词存进当前历史记录。无脚本时所有列表和卡片仍可打开。
 
 - **输入与输出**　`content.rs` 只把白名单元数据写入快照，正文另从本地公开 Markdown 或经过检查的样本读取。刷新快照不会复制文章。每次构建都记录实际生成的路径，切回样本构建时清除上次多出的正文。缺正文或内容不受支持时保留线上链接。
@@ -132,6 +137,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 5. **四季阅读日历**。日历已接入，作品链接指向本次生成的阅读页面。
 6. **诗集**。已接入总览、体裁和诗歌正文。
 7. **系列、标签和归档**。已接入阅读系统，使用同一份公开内容索引。
-8. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+8. **全站搜索**。已接入文章和诗歌检索，文章内的代码搜索独立运行。
+9. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

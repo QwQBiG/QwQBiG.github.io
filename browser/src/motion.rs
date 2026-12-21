@@ -188,7 +188,10 @@ fn navigation(reduced: MediaQueryList) {
                 || path.starts_with("/cs/")
                 || path.starts_with("/poetry/")
                 || path.starts_with("/tags/")
-                || matches!(path.as_str(), "/series/" | "/archives/" | "/gallery/")
+                || matches!(
+                    path.as_str(),
+                    "/series/" | "/archives/" | "/search/" | "/gallery/"
+                )
                 || path.starts_with("/calendar/")
         });
         if !link.target().is_empty()

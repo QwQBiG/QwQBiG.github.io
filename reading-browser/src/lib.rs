@@ -2,6 +2,7 @@ mod controls;
 mod diagram;
 mod discussion;
 mod fetch;
+mod modules;
 mod navigation;
 
 use wasm_bindgen::prelude::*;
@@ -11,6 +12,7 @@ fn mount() {
     navigation::mount();
     diagram::mount();
     discussion::mount();
+    modules::mount();
 }
 
 #[wasm_bindgen(start)]
@@ -19,6 +21,7 @@ pub fn start() {
     controls::install();
     diagram::install();
     discussion::install();
+    modules::install();
     navigation::install();
     mount();
     if let Some(root) = ui::document().document_element() {

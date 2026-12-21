@@ -14,6 +14,7 @@ mod markdown;
 mod math;
 mod poetry;
 mod reader;
+mod search;
 mod timer;
 
 use anyhow::{Context, Result, bail};
@@ -86,6 +87,7 @@ fn main() -> Result<()> {
     let reading_pkg = assets::publish(&input, output, "reading")?;
     let calendar_pkg = assets::publish(&input, output, "calendar")?;
     let posts = articles::catalog(catalog)?;
+    search::publish(&posts, &poems, &reading_pkg)?;
     let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
     articles::publish(&posts, &mut data, &reading_pkg, &tag_pages)?;
     poetry::publish(&poems, &mut data, &reading_pkg)?;
@@ -180,7 +182,7 @@ mod tests {
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
-        for path in ["/cs/", "/series/", "/tags/", "/archives/"] {
+        for path in ["/cs/", "/series/", "/tags/", "/archives/", "/search/"] {
             assert!(html.contains(&format!("href=\"{path}\"")));
         }
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);

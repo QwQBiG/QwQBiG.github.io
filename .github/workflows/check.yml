@@ -42,7 +42,7 @@ jobs:
           printf '%s\n' /tags/old/ > dist/pkg/tags.routes
           ./build.sh check
           test ! -e dist/tags/old/index.html
-          for section in series tags archives; do
+          for section in series tags archives search; do
             page=dist/$section/index.html
             grep -Fq "href=\"/$section/\"" dist/index.html
             grep -Fq 'data-reader' "$page"
@@ -132,9 +132,38 @@ jobs:
           if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$version/comments_bg.wasm"; then
             exit 1
           fi
+          search=dist/search/index.html
+          grep -Fq 'id="search-input"' "$search"
+          grep -Fq 'href="/posts.json"' "$search"
+          grep -Fq 'href="/search/"' "$reader"
+          for file in search.js search_bg.wasm; do
+            test -s "dist/pkg/$version/$file"
+            grep -Fq "/pkg/$version/$file" "$search"
+          done
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$version/search_bg.wasm"; then
+            exit 1
+          fi
+          if grep -Fq -e '/posts.json' -e '/search.js' -e '/search_bg.wasm' dist/index.html dist/cs/index.html "$reader" "$poem"; then
+            exit 1
+          fi
+          poems=$(awk '/^poems:/ {print $2}' site/home.yaml)
+          python3 - "$posts" "$poems" <<'PY'
+          import json, sys
+          from collections import Counter
+          from pathlib import Path
+
+          entries = json.loads(Path("dist/posts.json").read_text())
+          assert Counter(e["collection"] for e in entries) == {"cs": int(sys.argv[1]), "poetry": int(sys.argv[2])}
+          paths = set()
+          for entry in entries:
+              page = Path("dist", entry["collection"], entry["slug"], "index.html")
+              assert page not in paths and entry["title"], page
+              assert page.is_file() != entry.get("live", False), page
+              paths.add(page)
+          PY
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
-            dist/{series,tags,archives}/index.html dist/tags/c++/index.html \
+            dist/{series,tags,archives,search}/index.html dist/posts.json dist/tags/c++/index.html \
             dist/poetry/index.html "$genre" "$poem" site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot
