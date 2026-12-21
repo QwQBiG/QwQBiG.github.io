@@ -8,6 +8,7 @@ pub(crate) mod garden;
 pub(crate) mod home;
 pub(crate) mod listing;
 pub(crate) mod poetry;
+pub(crate) mod projects;
 pub(crate) mod reader;
 pub(crate) mod search;
 pub(crate) mod timer;

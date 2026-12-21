@@ -107,7 +107,7 @@ fn slug(path: &Path) -> String {
         .join("/")
 }
 
-fn read(source: &str) -> Result<(Metadata, &str)> {
+pub(crate) fn read<T: serde::de::DeserializeOwned>(source: &str) -> Result<(T, &str)> {
     let (yaml, body) = source
         .trim_start_matches('\u{feff}')
         .strip_prefix("---\n")
@@ -203,7 +203,8 @@ pub fn scan(dir: &Path) -> Result<Content> {
                 continue;
             }
             let source = fs::read_to_string(path)?.replace("\r\n", "\n");
-            let (meta, body) = read(&source).with_context(|| path.display().to_string())?;
+            let (meta, body) =
+                read::<Metadata>(&source).with_context(|| path.display().to_string())?;
             if meta.draft {
                 continue;
             }

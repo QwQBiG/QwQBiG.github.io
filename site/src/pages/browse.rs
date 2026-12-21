@@ -6,7 +6,7 @@ use crate::{articles::Post, content::Poem, publication::render};
 use anyhow::Result;
 use std::collections::BTreeSet;
 
-fn count(n: usize, noun: &str) -> String {
+pub(super) fn count(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
 

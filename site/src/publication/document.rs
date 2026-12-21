@@ -60,6 +60,14 @@ fn destination(path: &str) -> Result<PathBuf> {
             directory(Path::new("dist"), &path[1..])?
         }
         _ if let Some(key) = path.strip_prefix("/tags/") => tag_directory(key)?,
+        _ if let Some(key) = path.strip_prefix("/projects/") => {
+            // Deeper paths belong to separately deployed applications.
+            ensure!(
+                key.is_empty() || crate::projects::valid_slug(key.strip_suffix('/').unwrap_or("")),
+                "invalid project path {path}"
+            );
+            directory(Path::new("dist/projects"), key)?
+        }
         _ if let Some(key) = path.strip_prefix("/cs/") => directory(Path::new("dist/cs"), key)?,
         _ => directory(
             Path::new("dist/poetry"),
@@ -133,6 +141,9 @@ mod tests {
             "/tags//",
             "/tags/%5c/",
             "/series/other/",
+            "/projects/../",
+            "/projects/java/car-sales-management-system/",
+            "/projects/%2f/",
             "/poetry/posts/%2e%2e/",
             "/poetry/genres/a%2Fb/",
             "/poetry//",
@@ -142,6 +153,10 @@ mod tests {
         ] {
             assert!(destination(bad).is_err());
         }
+        assert_eq!(
+            destination("/projects/car-sales/").unwrap(),
+            Path::new("dist/projects/car-sales/index.html")
+        );
         assert_eq!(
             destination("/tags/c%2B%2B/").unwrap(),
             Path::new("dist/tags/c++/index.html")

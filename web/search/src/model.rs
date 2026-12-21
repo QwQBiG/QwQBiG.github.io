@@ -3,7 +3,7 @@ use serde::Deserialize;
 use std::fmt::Write;
 
 const EMPTY: &str = r#"<div class="text-center text-text-muted py-12">Type to search.</div>"#;
-const NO_MATCH: &str = r#"<div class="text-center text-text-muted py-12">No matching posts.</div>"#;
+const NO_MATCH: &str = r#"<div class="text-center text-text-muted py-12">No results found.</div>"#;
 const MARK: &str = r#"<mark class="bg-primary/20 text-primary px-1 rounded">"#;
 
 fn fold_width(c: char) -> char {
@@ -98,7 +98,7 @@ impl Field {
 }
 
 #[derive(Deserialize)]
-struct Post {
+struct Entry {
     title: Field,
     #[serde(default)]
     description: Field,
@@ -110,6 +110,7 @@ struct Post {
     series: Vec<Field>,
     collection: String,
     slug: String,
+    #[serde(default)]
     date: String,
     #[serde(skip)]
     displayed: String,
@@ -156,13 +157,14 @@ fn labels<'a>(
     out.push_str("</span>");
 }
 
-impl Post {
+impl Entry {
     fn contains(&self, term: &str) -> bool {
-        [&self.title, &self.description, &self.excerpt]
-            .into_iter()
-            .chain(&self.tags)
-            .chain(&self.series)
-            .any(|field| field.key.contains(term))
+        (self.collection == "projects" && self.slug.contains(term))
+            || [&self.title, &self.description, &self.excerpt]
+                .into_iter()
+                .chain(&self.tags)
+                .chain(&self.series)
+                .any(|field| field.key.contains(term))
     }
 
     fn visible_tags(&self, terms: &[&str]) -> Vec<&Field> {
@@ -180,10 +182,10 @@ impl Post {
     }
 
     fn card(&self, out: &mut String, terms: &[&str], phrases: &[&str]) {
-        let kind = if self.collection == "poetry" {
-            "Poem"
-        } else {
-            "Post"
+        let kind = match self.collection.as_str() {
+            "poetry" => "Poem",
+            "projects" => "Project",
+            _ => "Post",
         };
         // The only dynamic attribute values are validated at parse time.
         write!(
@@ -222,45 +224,63 @@ impl Post {
             preview.highlight(out, phrases);
             out.push_str("</p>");
         }
-        write!(
-            out,
-            r#"
-    <div class="search-result-meta">
-      <time datetime="{}">{}</time>
-      "#,
-            self.date, self.displayed
-        )
-        .unwrap();
+        out.push_str(r#"<div class="search-result-meta">"#);
+        if !self.date.is_empty() {
+            write!(
+                out,
+                r#"<time datetime="{}">{}</time>"#,
+                self.date, self.displayed
+            )
+            .unwrap();
+        }
         labels(out, "<span>", self.visible_tags(terms).into_iter(), phrases);
         out.push_str("\n    </div>\n  </a>");
     }
 }
 
-pub(crate) struct Index(Vec<Post>);
+pub(crate) struct Index(Vec<Entry>);
 
 impl Index {
     pub(crate) fn parse(json: &str) -> Result<Self, ()> {
-        let mut posts: Vec<Post> = serde_json::from_str(json).map_err(|_| ())?;
-        for post in &mut posts {
-            if !matches!(post.collection.as_str(), "cs" | "poetry")
-                || !post.slug.split('/').all(|part| {
-                    !part.is_empty()
-                        && part
-                            .chars()
-                            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
-                })
-            {
+        let mut entries: Vec<Entry> = serde_json::from_str(json).map_err(|_| ())?;
+        for entry in &mut entries {
+            if !entry.slug.split('/').all(|part| {
+                !part.is_empty()
+                    && part
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            }) {
                 return Err(());
             }
-            post.displayed = display_date(&post.date).ok_or(())?;
+            match entry.collection.as_str() {
+                "cs" | "poetry" => entry.displayed = display_date(&entry.date).ok_or(())?,
+                "projects" if entry.date.is_empty() && !entry.slug.contains('/') => {}
+                _ => return Err(()),
+            }
         }
-        Ok(Self(posts))
+        Ok(Self(entries))
+    }
+
+    pub(crate) fn with_projects(mut self, json: Option<&str>) -> Self {
+        // Older cached pages have no project data. Keep their article and
+        // poetry results usable even if the optional index is missing or stale.
+        if let Some(json) = json
+            && let Ok(projects) = Self::parse(json)
+        {
+            self.0.extend(
+                projects
+                    .0
+                    .into_iter()
+                    .filter(|e| e.collection == "projects"),
+            );
+        }
+        self
     }
 
     fn suggestions(&self) -> String {
         let mut names = Vec::new();
         let mut html = String::new();
-        for series in self.0.iter().flat_map(|post| &post.series) {
+        for series in self.0.iter().flat_map(|entry| &entry.series) {
             if names.contains(&series.text.as_str()) {
                 continue;
             }
@@ -294,22 +314,24 @@ impl Index {
             phrases.insert(0, &query);
         }
         let mut ranked = [Vec::new(), Vec::new(), Vec::new()];
-        for post in &self.0 {
-            if !terms.iter().all(|term| post.contains(term)) {
+        for entry in &self.0 {
+            if !terms.iter().all(|term| entry.contains(term)) {
                 continue;
             }
-            let rank = if post.title.key == query {
+            let rank = if entry.title.key == query
+                || (entry.collection == "projects" && entry.slug == query)
+            {
                 0
-            } else if terms.len() == 1 || post.contains(&query) {
+            } else if terms.len() == 1 || entry.contains(&query) {
                 1
             } else {
                 2
             };
-            ranked[rank].push(post);
+            ranked[rank].push(entry);
         }
         let mut html = String::new();
-        for post in ranked.into_iter().flatten() {
-            post.card(&mut html, &terms, &phrases);
+        for entry in ranked.into_iter().flatten() {
+            entry.card(&mut html, &terms, &phrases);
         }
         if html.is_empty() {
             NO_MATCH.into()
@@ -344,6 +366,34 @@ mod tests {
         assert!(html.contains(">C++</mark>, A, B"));
         assert!(html.contains("Jan 1, 2026"));
         assert_eq!(index.render("Primer missing"), NO_MATCH);
+    }
+
+    #[test]
+    fn projects_match_by_slug_category_and_stack_without_a_publication_date() {
+        let index = Index::parse(
+            r#"[{"title":"弦歌册 XianGeCe 指南","collection":"cs","slug":"posts/xiangece","date":"2026-12-01"}]"#,
+        )
+        .unwrap()
+        .with_projects(Some(
+            r#"[{"title":"弦歌册","collection":"projects","slug":"xiangece","tags":["Application","Android","Kotlin"]}]"#,
+        ));
+        let html = index.render("XianGeCe Application Kotlin");
+        assert!(html.contains(r#"href="/projects/xiangece/""#));
+        assert!(html.contains(">Project</span>"));
+        assert!(html.contains(">Kotlin</mark>"));
+        assert!(!html.contains("<time"));
+        assert!(
+            index
+                .render("XianGeCe")
+                .starts_with(r#"<a href="/projects/xiangece/""#)
+        );
+        assert_eq!(
+            index.render("弦歌册").matches("search-result-item").count(),
+            2
+        );
+        assert_eq!(index.render(""), EMPTY);
+        assert!(Index::parse(r#"[{"title":"A","slug":"a/b","collection":"projects"}]"#).is_err());
+        assert!(Index::parse(r#"[{"title":"A","slug":"a","collection":"cs"}]"#).is_err());
     }
 
     #[test]

@@ -26,6 +26,7 @@
 | --- | --- |
 | [计算机笔记](https://iqwqi.win/cs/) | [给 ESP32 点灯](https://iqwqi.win/cs/posts/embeddedseries/q26han01/) · [Rust 基础](https://iqwqi.win/cs/posts/rustseries/rustbasics/) · [弦歌册](https://iqwqi.win/cs/posts/xiangece/) · [全部系列](https://iqwqi.win/series/) |
 | [随吐集](https://iqwqi.win/poetry/) | [前言](https://iqwqi.win/poetry/posts/folder-01/st000_前言/) · [儿时的纸船](https://iqwqi.win/poetry/posts/folder-02/st021_儿时的纸船/) · [四季阅读日历](https://iqwqi.win/calendar/) |
+| [项目](https://iqwqi.win/projects/) | [弦歌册](https://iqwqi.win/projects/xiangece/) · [Daily Green](https://iqwqi.win/projects/garden/) · [以太汽车](https://iqwqi.win/projects/car-sales/) |
 | 其他去处 | [画廊](https://iqwqi.win/gallery/) · [计时器](https://iqwqi.win/timer/) · [植物园](https://iqwqi.win/garden/) · [友链](https://iqwqi.win/friends/) |
 
 [全部标签](https://iqwqi.win/tags/) · [C++](https://iqwqi.win/tags/c%2B%2B/) · [Rust](https://iqwqi.win/tags/rust/) · [Linux](https://iqwqi.win/tags/linux/) · [算法](https://iqwqi.win/tags/算法/) · [数据库](https://iqwqi.win/tags/数据库/) · [嵌入式](https://iqwqi.win/tags/嵌入式/) · [古体诗](https://iqwqi.win/tags/古体诗/) · [现代诗](https://iqwqi.win/tags/现代诗/)

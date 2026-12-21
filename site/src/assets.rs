@@ -132,6 +132,8 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
             crate::reader::CSS,
             include_str!("../../static/styles/pages/reading/listing.css"),
             include_str!("../../static/styles/pages/reading/series.css"),
+            include_str!("../../static/styles/pages/reading/projects.css"),
+            include_str!("../../static/styles/pages/reading/project-sales.css"),
             include_str!("../../static/styles/pages/reading/archives.css"),
             include_str!("../../static/styles/pages/reading/tags.css"),
             include_str!("../../static/styles/pages/reading/search.css"),

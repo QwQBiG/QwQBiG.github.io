@@ -12,6 +12,12 @@
 
 Prefer [Apache Asyncband](https://github.com/apache/asyncband) for coordinating async work and [FastLabs](https://github.com/fast) libraries where they fit. Keep build dependencies out of browser packages and enable only the features in use.
 
+## Adding a project
+
+Copy [a project entry](src/content/projects/garden/index.md) to `src/content/projects/<slug>/index.md`. Use lowercase letters, digits and single hyphens. The folder sets the public URL, so keep it stable when a repository moves. Use `draft: true` to keep work in progress out of the build.
+
+Set `repo` to the GitHub owner and repository. Omit `launch` for a source-only project. Cards use `static/images/projects/<slug>.svg` when available and sort by ascending `weight`, then slug. The [project renderer](site/src/pages/projects.rs) handles optional custom previews. The reader leaves deeper paths such as the sales app to their own deployments.
+
 ## Local workflow
 
 Follow the [setup instructions](README.md#本地预览). The preview uses the live Waline service.

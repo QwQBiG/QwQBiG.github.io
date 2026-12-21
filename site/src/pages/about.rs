@@ -124,12 +124,14 @@ pub fn page(pkg: &str, posts: &[Post], poems: &[Poem]) -> Element {
                         div { class: "liner",
                             p { lang: "zh-CN",
                                 "这个博客收着我的" a { href: "/cs/", "计算机学习笔记" }
-                                "和自己做的小项目。写代码之外，我也写诗，陆陆续续攒成了一本"
+                                "和自己做的" a { href: "/projects/", "小项目" }
+                                "。写代码之外，我也写诗，陆陆续续攒成了一本"
                                 a { href: "/poetry/", "《随吐集》" } "。"
                             }
                             nav { "aria-label": "More from iqwqi",
                                 a { class: "plain-action", href: "https://github.com/QwQBiG", span { "GitHub ↗" } }
                                 a { class: "plain-action", href: "/gallery/", span { "Gallery →" } }
+                                a { class: "plain-action", href: "/friends/", span { "Friends →" } }
                             }
                         }
                     }

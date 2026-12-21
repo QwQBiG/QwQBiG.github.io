@@ -28,12 +28,21 @@ jobs:
           for file in static/licenses/*.txt; do cmp "$file" "dist/${file#static/}"; done
           diff -qr static/fonts/licenses dist/fonts/licenses
           test ! -e dist/tags/old/index.html
-          for section in series tags archives search; do
+          for section in series tags archives projects search; do
             page=dist/$section/index.html
             grep -Fq "href=\"/$section/\"" dist/index.html
             grep -Fq 'data-reader' "$page"
             grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
           done
+          for slug in xiangece garden car-sales; do
+            page="dist/projects/$slug/index.html"
+            grep -Fq "href=\"/projects/$slug/\"" dist/projects/index.html
+            grep -Fq "href=\"https://iqwqi.win/projects/$slug/\"" "$page"
+            grep -Fq 'data-reader' "$page"
+          done
+          grep -Fq 'href="/garden/"' dist/projects/garden/index.html
+          grep -Fq 'href="https://iqwqi.win/projects/java/car-sales-management-system/"' dist/projects/car-sales/index.html
+          test ! -e dist/projects/java
           if grep -Fq '/poetry/posts/' dist/archives/index.html; then exit 1; fi
           grep -Fq 'id="tag-query"' dist/tags/index.html
           grep -Fq 'href="/tags/c%2B%2B/"' dist/tags/index.html
@@ -91,8 +100,10 @@ jobs:
             if [ "$entry" = profile ]; then
               page=dist/about/index.html
               pkg="/pkg/$(head -n 1 dist/pkg/profile.versions)"
+              grep -Fq 'href="/about/"' dist/index.html
+              grep -Fq 'href="/friends/"' "$page"
+              grep -Fq 'href="/projects/"' "$page"
               for route in friends about; do
-                grep -Fq "href=\"/$route/\"" dist/index.html
                 test -s "dist$pkg/$route.css"
                 for asset in "$route.css" profile.js profile_bg.wasm; do
                   grep -Fq "$pkg/$asset" "dist/$route/index.html"
@@ -100,7 +111,8 @@ jobs:
               done
               grep -Fq 'data-site-details' dist/friends/index.html
               grep -Fq 'data-copy-site' dist/friends/index.html
-              grep -Fq 'href="/friends/"' "$reader"
+              grep -Fq 'href="/projects/"' "$reader"
+              if grep -Fq 'href="/friends/"' dist/index.html "$reader"; then exit 1; fi
               if grep -Fq "$pkg/" dist/index.html "$reader" "$poem"; then exit 1; fi
             fi
             if [ "$entry" = reading ]; then
@@ -204,7 +216,8 @@ jobs:
           PY
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
-            dist/{series,tags,archives,search,about,friends,garden}/index.html dist/posts.json dist/tags/c++/index.html \
+            dist/{series,tags,archives,projects,search,about,friends,garden}/index.html dist/posts.json dist/tags/c++/index.html \
+            dist/projects/*/index.html \
             dist/poetry/index.html "$genre" "$poem" dist/rss.xml dist/sitemap-0.xml dist/404.html > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the last good preview

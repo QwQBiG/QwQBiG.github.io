@@ -26,7 +26,7 @@
 .liner { position: relative; padding: 1.25rem 6% .8rem; border-top: 1px solid #fff9; background: linear-gradient(120deg,#faf6f9,#f3edfa); }
 .liner p { font: 400 clamp(.93rem,1.2vw,1.06rem)/1.8 var(--site-sans); }
 .liner p a { text-decoration: underline; text-decoration-color: #9478a5; text-underline-offset: .22em; }
-.liner nav { display: flex; gap: 1.25rem; margin-top: .35rem; }
+.liner nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: .35rem; }
 .liner nav a { display: inline-flex; min-height: 44px; align-items: center; color: #604a74; font-weight: 650; font-size: .83rem; }
 .tray { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .44rem; min-width: 0; padding: .95rem 4% .8rem; }
 .tray[hidden] { display: none; }

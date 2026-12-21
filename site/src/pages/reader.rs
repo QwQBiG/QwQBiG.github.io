@@ -6,6 +6,7 @@ use crate::cards::{
 use dioxus::prelude::*;
 
 mod code;
+pub(super) use code::controls as code_controls;
 mod composer;
 mod contents;
 

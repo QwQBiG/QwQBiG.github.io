@@ -1,0 +1,60 @@
+.sales-chart {
+  width: 100%;
+  padding: clamp(.8rem, 4vw, 1.35rem);
+  color: #ecf2fe;
+  background: radial-gradient(ellipse at top right, #2a3950, transparent 75%), #0c1729;
+  border: 1px solid #f4d79866;
+  border-radius: 1.35rem;
+  box-shadow: 0 12px 28px #22193122;
+  font-size: .82rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.sales-heading, .sales-totals { display: flex; align-items: center; justify-content: space-between; }
+.sales-heading { font-size: 1rem; font-weight: 650; }
+.sales-heading span { color: #f5d394; font-size: .73rem; font-weight: 500; }
+.sales-chart fieldset {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .8rem 2px;
+  margin-top: .75rem;
+  min-width: 0;
+}
+.sales-chart label {
+  grid-row: 1;
+  line-height: 2.25rem;
+  text-align: center;
+  border-radius: .65rem;
+  background: #ffffff0c;
+  cursor: pointer;
+  font-weight: 600;
+}
+.sales-chart label:hover { background: #ffffff20; }
+.sales-chart input:checked + label { color: #162039; background: #f5d394; }
+.sales-chart input:focus-visible + label { outline: 2px solid white; outline-offset: 1px; }
+.sales-report { display: none; grid-column: 1 / -1; grid-row: 2; gap: .42rem; }
+.sales-chart input:checked + label + .sales-report { display: grid; }
+.sales-totals { color: #bdcde4; font-size: .75rem; margin-bottom: .15rem; }
+.sales-totals span:last-child { text-align: right; }
+.sales-totals strong { display: block; color: #fff2d5; font-size: 1.28rem; line-height: 1.35; }
+.sales-row {
+  display: grid;
+  grid-template-columns: auto 1fr 3.5em;
+  align-items: center;
+  gap: .75rem;
+  text-align: right;
+}
+.sales-row span[aria-hidden] { height: .35rem; background: #ffffff15; border-radius: 1rem; }
+.sales-row span[aria-hidden]::before {
+  content: "";
+  display: block;
+  width: var(--sold);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #bb8655, #ffe3a3);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sales-row span[aria-hidden]::before { animation: sales-fill .52s cubic-bezier(.2,.75,.25,1); }
+  @keyframes sales-fill { from { transform: scaleX(0); } }
+}

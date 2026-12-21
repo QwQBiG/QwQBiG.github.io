@@ -56,6 +56,16 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
             )?;
         }
     }
+    for (slug, draft) in [("demo", false), ("private-app", true)] {
+        let dir = content.join("projects").join(slug);
+        fs::create_dir_all(&dir)?;
+        fs::write(
+            dir.join("index.md"),
+            format!(
+                "---\ntitle: {slug}\nsummary: Try it\nstack: [Rust]\ncategory: App\nrepo: owner/demo\ndraft: {draft}\n---\n**Hello**"
+            ),
+        )?;
+    }
     let note = |body: &str| format!("---\ntitle: First\ndate: 2026-01-01\n---\n{body}\n");
     let diagram = "```mermaid\nflowchart LR\nA[本地] --> B[构建]\n```\n";
     fs::write(&source, note(&diagram.repeat(2)))?;
@@ -65,6 +75,23 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
+    let project = fs::read_to_string(output.join("projects/demo/index.html"))?;
+    assert!(project.contains("<strong>Hello</strong>"));
+    assert!(project.contains("https://github.com/owner/demo"));
+    assert!(!output.join("projects/private-app").exists());
+    for file in ["projects/index.html", "search/index.html", "sitemap-0.xml"] {
+        let html = fs::read_to_string(output.join(file))?;
+        assert!(
+            html.contains("demo") && !html.contains("private-app"),
+            "{file}"
+        );
+    }
+    for file in ["posts.json", "rss.xml", "calendar/index.html"] {
+        assert!(
+            !fs::read_to_string(output.join(file))?.contains("demo"),
+            "{file}"
+        );
+    }
     let page = fs::read_to_string(output.join("cs/posts/first/index.html"))?;
     assert_eq!(page.matches("class=\"mermaid-wrapper\"").count(), 2);
     let files = fs::read_dir(output.join("diagrams"))?.collect::<Result<Vec<_>, _>>()?;

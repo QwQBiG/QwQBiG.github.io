@@ -64,9 +64,10 @@ fn load() {
         return;
     }
     INDEX.set(Catalog::Loading);
-    spawn_local(async {
+    let projects = VIEW.with_borrow(|view| view.as_ref()?.input.get_attribute("data-projects"));
+    spawn_local(async move {
         let state = match fetch().await {
-            Ok(index) => Catalog::Ready(index),
+            Ok(index) => Catalog::Ready(index.with_projects(projects.as_deref())),
             Err(_) => Catalog::Failed,
         };
         INDEX.set(state);
@@ -95,9 +96,9 @@ fn paint() {
             let message = if query.is_empty() {
                 "Type to search."
             } else if matches!(catalog, Catalog::Failed) {
-                r#"Couldn’t load the posts. <button type="button" class="underline" data-retry>Try again</button>"#
+                r#"Couldn’t load search. <button type="button" class="underline" data-retry>Try again</button>"#
             } else {
-                "Loading posts…"
+                "Loading search…"
             };
             results.set_inner_html(&format!(
                 r#"<div class="text-center text-text-muted py-12">{message}</div>"#
