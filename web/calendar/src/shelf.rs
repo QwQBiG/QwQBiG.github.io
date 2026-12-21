@@ -1,6 +1,9 @@
 //! The month's markers and the reading strip share one publication index.
 //! Daily verses fill quiet days but never create publication markers.
-use crate::{date_label, find, parse_date};
+use crate::{
+    dates::{date_label, parse_date},
+    find,
+};
 use chrono::{Datelike, NaiveDate};
 use js_sys::{Array, JSON, Object, Reflect};
 use std::{cell::Cell, rc::Rc, slice};

@@ -1,7 +1,14 @@
 //! One pointer owns a frame. All measurements are taken at pickup, so moves
 //! only change the composited translation and a drop commits the saved anchor.
-use crate::{layout::decimal, photos, preview};
-use js_sys::{Array, Function, Number, Object, Reflect};
+mod motion;
+
+use crate::{
+    animation::{animate, entrance},
+    layout::decimal,
+    photos, preview,
+};
+use js_sys::{Number, Object, Reflect};
+use motion::{Bounds, Input, Motion, Point, Size};
 use std::cell::{Cell, RefCell};
 use ui::{listen, query, window};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -9,42 +16,6 @@ use web_sys::{
     Animation, AnimationPlayState, CssStyleDeclaration, DomMatrixReadOnly, Element, Event,
     HtmlElement, MouseEvent, PointerEvent,
 };
-
-// Element.getAnimations and Element.animate are behind web-sys's unstable API flag.
-// Keep both optional, including on browsers with only partial WAAPI support.
-pub(super) fn animations(target: &HtmlElement) -> Array {
-    Reflect::get(target, &"getAnimations".into())
-        .ok()
-        .and_then(|value| value.dyn_into::<Function>().ok())
-        .and_then(|get| get.call0(target).ok())
-        .and_then(|value| value.dyn_into::<Array>().ok())
-        .unwrap_or_default()
-}
-
-pub(super) fn entrance(card: &HtmlElement) -> Option<Animation> {
-    animations(card)
-        .iter()
-        .find(|effect| {
-            Reflect::get(effect, &"animationName".into())
-                .is_ok_and(|value| value == "gallery-entrance")
-        })?
-        .dyn_into()
-        .ok()
-}
-
-pub(super) fn animate(target: &HtmlElement, from: &Object, to: &Object) -> Option<Animation> {
-    let options = Object::new();
-    Reflect::set(&options, &"duration".into(), &140.into()).ok()?;
-    Reflect::set(&options, &"easing".into(), &"ease-out".into()).ok()?;
-    Reflect::get(target, &"animate".into())
-        .ok()?
-        .dyn_into::<Function>()
-        .ok()?
-        .call2(target, &Array::of2(from, to), &options)
-        .ok()?
-        .dyn_into()
-        .ok()
-}
 
 fn property(style: &CssStyleDeclaration, name: &str) -> String {
     style.get_property_value(name).unwrap_or_default()
@@ -79,12 +50,6 @@ fn lift(card: &HtmlElement, flight: Animation) {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Point {
-    x: f64,
-    y: f64,
-}
-
 impl Point {
     fn pointer(event: &PointerEvent) -> Self {
         Self {
@@ -94,82 +59,8 @@ impl Point {
     }
 }
 
-struct Size {
-    width: f64,
-    height: f64,
-}
-
-impl Size {
-    // The original wall stored y at 60% of the width on compact screens
-    // and at 100px on large frames. This also covers half-size photos.
-    fn anchor(&self) -> f64 {
-        if self.width < 250.0 {
-            self.width * 0.6
-        } else {
-            100.0
-        }
-    }
-
-    fn position(&self, center: Point, wall: &Size) -> Point {
-        Point {
-            x: center.x - wall.width / 2.0,
-            y: center.y - wall.height / 2.0 + self.anchor() - self.height / 2.0,
-        }
-    }
-}
-
-struct Bounds {
-    x_radius: f64,
-    y_radius: f64,
-    y_center: f64,
-}
-
-impl Bounds {
-    fn new(wall: &Size, frame: &Size, cos: f64, sin: f64) -> Self {
-        // Use the same absolute cosine and sine as the resting CSS rectangle.
-        Self {
-            x_radius: ((wall.width - frame.width * cos - frame.height * sin) / 2.0 - 12.0).max(0.0),
-            y_radius: ((wall.height - frame.width * sin - frame.height * cos) / 2.0 - 12.0)
-                .max(0.0),
-            y_center: frame.anchor() - frame.height / 2.0,
-        }
-    }
-
-    fn fit(&self, point: Point) -> Point {
-        Point {
-            x: point.x.clamp(-self.x_radius, self.x_radius),
-            y: point
-                .y
-                .clamp(self.y_center - self.y_radius, self.y_center + self.y_radius),
-        }
-    }
-}
-
-struct Motion {
-    down: Point,
-    start: Point,
-    bounds: Bounds,
-    drop_at: Option<Point>,
-}
-
-impl Motion {
-    fn update(&mut self, pointer: Point) -> Option<Point> {
-        let dx = pointer.x - self.down.x;
-        let dy = pointer.y - self.down.y;
-        if self.drop_at.is_none() && dx * dx + dy * dy < 36.0 {
-            return None;
-        }
-        self.drop_at = Some(self.bounds.fit(Point {
-            x: self.start.x + dx,
-            y: self.start.y + dy,
-        }));
-        self.drop_at
-    }
-}
-
 struct Drag {
     index: usize,
-    pointer: i32,
     motion: Motion,
     destination: Point,
     rotation: f64,
@@ -256,19 +147,18 @@ fn start(wall: &HtmlElement, index: usize, event: &PointerEvent) {
         x: left + width / 2.0,
         y: top + height / 2.0,
     };
-    let motion = Motion {
-        down: Point::pointer(event),
-        start: frame.position(visible, &wall_size),
-        bounds: Bounds::new(&wall_size, &frame, cos, sin),
-        drop_at: None,
-    };
     let pointer = event.pointer_id();
+    let motion = Motion::pickup(
+        pointer,
+        Point::pointer(event),
+        frame.position(visible, &wall_size),
+        Bounds::new(&wall_size, &frame, cos, sin),
+    );
     let layer = next_layer();
     HIGHEST.set(Some(layer));
     let _ = card.style().set_property("z-index", &layer.to_string());
     ACTIVE.replace(Some(Drag {
         index,
-        pointer,
         motion,
         destination: frame.position(rest, &wall_size),
         rotation,
@@ -280,11 +170,7 @@ fn start(wall: &HtmlElement, index: usize, event: &PointerEvent) {
 }
 
 impl Drag {
-    fn update(&mut self, event: &PointerEvent) {
-        let first = self.motion.drop_at.is_none();
-        let Some(point) = self.motion.update(Point::pointer(event)) else {
-            return;
-        };
+    fn paint(&mut self, point: Point, first: bool) {
         let card = &photos()[self.index].card;
         if first {
             let _ = card.set_attribute("data-dragging", "");
@@ -302,8 +188,8 @@ impl Drag {
     fn finish(self) {
         tracking(false);
         let card = &photos()[self.index].card;
-        if card.has_pointer_capture(self.pointer) {
-            let _ = card.release_pointer_capture(self.pointer);
+        if card.has_pointer_capture(self.motion.pointer) {
+            let _ = card.release_pointer_capture(self.motion.pointer);
         }
         if let Some(point) = self.motion.drop_at {
             SUPPRESS.set(Some(self.index));
@@ -372,22 +258,28 @@ fn dispatch(event: Event) {
     let Some(mut drag) = ACTIVE.take() else {
         return;
     };
-    if let Some(pointer) = event.dyn_ref::<PointerEvent>() {
-        if pointer.pointer_id() != drag.pointer {
-            ACTIVE.replace(Some(drag));
-            return;
-        }
+    let input = if let Some(pointer) = event.dyn_ref::<PointerEvent>() {
+        let id = pointer.pointer_id();
         match event.type_().as_str() {
-            "pointermove" => {
-                drag.update(pointer);
-                ACTIVE.replace(Some(drag));
-                return;
-            }
-            "pointerup" => drag.update(pointer),
-            _ => {}
+            "pointermove" => Input::Move(id, Point::pointer(pointer)),
+            "pointerup" => Input::Release(id, Point::pointer(pointer)),
+            _ => Input::Cancel(id),
         }
+    } else {
+        Input::Interrupt
+    };
+    let previous = drag.motion.drop_at;
+    let finished = drag.motion.track(input);
+    if let Some(point) = drag.motion.drop_at
+        && previous != Some(point)
+    {
+        drag.paint(point, previous.is_none());
     }
-    drag.finish();
+    if finished {
+        drag.finish();
+    } else {
+        ACTIVE.replace(Some(drag));
+    }
 }
 
 fn primary_click(event: &MouseEvent) -> bool {
@@ -445,101 +337,4 @@ pub fn install(wall: HtmlElement) {
             event.prevent_default();
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pickup_follows_the_visible_center_on_both_sides_of_the_anchor_breakpoint() {
-        for (w, h, width, height, anchor) in [
-            (390.0, 844.0, 120.0, 88.0, 72.0),
-            (1440.0, 900.0, 360.0, 210.0, 100.0),
-            (1440.0, 900.0, 180.0, 150.0, 108.0),
-        ] {
-            let wall = Size {
-                width: w,
-                height: h,
-            };
-            let frame = Size { width, height };
-            let visible = Point {
-                x: w / 2.0 + 11.0,
-                y: h / 2.0 - 5.0,
-            };
-            let mut motion = Motion {
-                down: Point { x: 101.0, y: 123.0 },
-                start: frame.position(visible, &wall),
-                bounds: Bounds::new(&wall, &frame, 1.0, 0.0),
-                drop_at: None,
-            };
-            let drop = motion.update(Point { x: 139.0, y: 102.0 }).unwrap();
-            assert_eq!(w / 2.0 + drop.x, visible.x + 38.0);
-            assert_eq!(h / 2.0 + drop.y - anchor + height / 2.0, visible.y - 21.0);
-        }
-    }
-
-    #[test]
-    fn taps_do_not_move_photos_but_a_drag_can_return_to_its_start() {
-        let start = Point { x: 30.0, y: 22.0 };
-        let mut motion = Motion {
-            down: Point { x: 8.0, y: 10.0 },
-            start,
-            bounds: Bounds {
-                x_radius: 80.0,
-                y_radius: 120.0,
-                y_center: 0.0,
-            },
-            drop_at: None,
-        };
-        assert_eq!(motion.update(Point { x: 12.0, y: 14.0 }), None);
-        assert_eq!(motion.drop_at, None);
-        assert_eq!(
-            motion.update(Point { x: 8.0, y: 16.0 }),
-            Some(Point { x: 30.0, y: 28.0 })
-        );
-        assert_eq!(motion.update(motion.down), Some(start));
-    }
-
-    #[test]
-    fn edge_drops_keep_all_rotated_corners_visible_in_portrait_and_landscape() {
-        for (w, h, base) in [
-            (320.0, 568.0, 120.0),
-            (390.0, 844.0, 120.0),
-            (844.0, 390.0, 150.0),
-        ] {
-            let wall = Size {
-                width: w,
-                height: h,
-            };
-            for (scale, ratio, degrees) in [
-                (1.0, 9.0 / 16.0, -7.0_f64),
-                (0.5, 750.0 / 564.0, 8.0),
-                (1.0, 1.4, 22.0),
-            ] {
-                let width = base * scale;
-                let height = 8.0 + (width - 8.0) * ratio;
-                let frame = Size { width, height };
-                let (sin, cos) = degrees.to_radians().sin_cos();
-                let bounds = Bounds::new(&wall, &frame, cos.abs(), sin.abs());
-                for x in [-1000.0, 1000.0] {
-                    for y in [-1000.0, 1000.0] {
-                        let drop = bounds.fit(Point { x, y });
-                        let cx = w / 2.0 + drop.x;
-                        let cy = h / 2.0 + drop.y - frame.anchor() + height / 2.0;
-                        for dx in [-width / 2.0, width / 2.0] {
-                            for dy in [-height / 2.0, height / 2.0] {
-                                assert!(
-                                    (11.999..=w - 11.999).contains(&(cx + dx * cos - dy * sin))
-                                );
-                                assert!(
-                                    (11.999..=h - 11.999).contains(&(cy + dx * sin + dy * cos))
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

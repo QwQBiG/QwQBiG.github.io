@@ -2,14 +2,14 @@ use crate::cards::{NAV_LINKS, glass};
 use dioxus::prelude::*;
 
 pub const TIMER_CSS: &str = concat!(
-    include_str!("../../static/styles/foundation/sans.css"),
-    include_str!("../../static/styles/foundation/serif.css"),
-    include_str!("../../static/styles/foundation/inner-page.css"),
-    include_str!("../../static/styles/foundation/compact.css"),
-    include_str!("../../static/styles/foundation/motion.css"),
-    include_str!("../../static/styles/components/glass.css"),
-    include_str!("../../static/styles/components/floating-nav.css"),
-    include_str!("../../static/styles/pages/timer.css"),
+    include_str!("../../../static/styles/foundation/sans.css"),
+    include_str!("../../../static/styles/foundation/serif.css"),
+    include_str!("../../../static/styles/foundation/inner-page.css"),
+    include_str!("../../../static/styles/foundation/compact.css"),
+    include_str!("../../../static/styles/foundation/motion.css"),
+    include_str!("../../../static/styles/components/glass.css"),
+    include_str!("../../../static/styles/components/floating-nav.css"),
+    include_str!("../../../static/styles/pages/timer.css"),
 );
 
 pub fn page(pkg: &str, css: &str) -> Element {

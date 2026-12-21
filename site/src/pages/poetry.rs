@@ -3,9 +3,8 @@ mod body;
 mod listing;
 
 use crate::{
-    articles,
     content::{Poem, SEGMENT},
-    reader,
+    publication, reader,
 };
 use anyhow::{Context, Result};
 use chrono::{DateTime, FixedOffset, SecondsFormat};
@@ -56,7 +55,7 @@ pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &crate::assets::ReaderAss
     for (rows, hidden) in [(poems, false), (unlisted, true)] {
         for poem in rows {
             let html = body::render(&poem.body).with_context(|| poem.path.clone())?;
-            articles::render(&poem.path, page(poem, &html, pkg, hidden))?;
+            publication::render(&poem.path, page(poem, &html, pkg, hidden))?;
         }
     }
     for genre in &genres {
@@ -65,12 +64,12 @@ pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &crate::assets::ReaderAss
             .copied()
             .filter(|p| p.genre == genre.name)
             .collect::<Vec<_>>();
-        articles::render(
+        publication::render(
             &genre.href,
             listing::page(&selected, &genres, Some(&genre.name), pkg),
         )?;
     }
-    articles::render("/poetry/", listing::page(&ordered, &genres, None, pkg))?;
+    publication::render("/poetry/", listing::page(&ordered, &genres, None, pkg))?;
     Ok(())
 }
 

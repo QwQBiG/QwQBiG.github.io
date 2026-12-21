@@ -1,7 +1,12 @@
 //! Single-track player. The native media element owns playback, including
 //! any play request made by the first-click handler before WASM was ready.
+mod cache;
+mod playback;
+
 use crate::dom::{by_id, document, listen, window};
-use js_sys::{Array, Reflect};
+use cache::{prepare, sources};
+use js_sys::Reflect;
+use playback::{Playback, State};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -9,25 +14,15 @@ use std::{
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    AbortController, AbortSignal, Blob, Cache, Event, EventTarget, HtmlInputElement,
-    HtmlMediaElement as Audio, HtmlSourceElement, PageTransitionEvent, Request, RequestCache,
-    RequestInit, ResizeObserver, Response, Url,
+    AbortController, Event, EventTarget, HtmlInputElement, HtmlMediaElement as Audio,
+    PageTransitionEvent, ResizeObserver, Url,
 };
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Playback {
-    Paused,
-    Starting,
-    Playing,
-    Failed,
-}
 
 struct Player {
     audio: Audio,
     seek: HtmlInputElement,
     preview: Cell<bool>,
-    state: Cell<Playback>,
-    revision: Cell<u32>,
+    playback: Cell<Playback>,
     warming: RefCell<Option<AbortController>>,
 }
 
@@ -50,15 +45,16 @@ impl Player {
         }
     }
 
-    fn display(&self, state: Playback) {
-        self.state.set(state);
-        let playing = state == Playback::Playing;
-        let pending = state == Playback::Starting;
+    fn display(&self, playback: Playback) {
+        self.playback.set(playback);
+        let state = playback.state;
+        let playing = state == State::Playing;
+        let pending = state == State::Starting;
         let label = match state {
-            Playback::Paused => "Play music",
-            Playback::Starting => "Cancel loading",
-            Playback::Playing => "Pause music",
-            Playback::Failed => "Playback failed. Try again",
+            State::Paused => "Play music",
+            State::Starting => "Cancel loading",
+            State::Playing => "Pause music",
+            State::Failed => "Playback failed. Try again",
         };
         toggle("play-icon", "hidden", playing);
         toggle("pause-icon", "hidden", !playing);
@@ -74,25 +70,17 @@ impl Player {
     }
 
     fn sync(&self) {
-        let state = if self.audio.paused() || self.audio.ended() {
-            if self.state.get() == Playback::Failed {
-                return;
-            }
-            Playback::Paused
-        } else if self.audio.ready_state() < Audio::HAVE_FUTURE_DATA {
-            Playback::Starting
-        } else {
-            Playback::Playing
-        };
-        self.display(state);
+        let stopped = self.audio.paused() || self.audio.ended();
+        let buffered = !stopped && self.audio.ready_state() >= Audio::HAVE_FUTURE_DATA;
+        self.display(self.playback.get().observe(stopped, buffered));
     }
 
-    fn stop(&self, state: Playback) {
-        self.revision.set(self.revision.get().wrapping_add(1));
+    fn stop(&self, state: State) {
+        let stopped = self.playback.get().request(state);
         if !self.audio.paused() {
             let _ = self.audio.pause();
         }
-        self.display(state);
+        self.display(stopped);
     }
 
     fn exhausted(&self) -> bool {
@@ -112,13 +100,12 @@ impl Player {
 
     fn toggle_play(self: &Rc<Self>) {
         self.cancel_warmup();
-        if !self.audio.paused() || self.state.get() == Playback::Starting {
-            self.stop(Playback::Paused);
+        if !self.audio.paused() || self.playback.get().state == State::Starting {
+            self.stop(State::Paused);
             return;
         }
-        let revision = self.revision.get().wrapping_add(1);
-        self.revision.set(revision);
-        self.display(Playback::Starting);
+        let request = self.playback.get().request(State::Starting);
+        self.display(request);
         self.audio.set_preload("auto");
         if self.exhausted() {
             self.release_blob();
@@ -129,17 +116,17 @@ impl Player {
         }
         // Keep play() inside the gesture. Only its result may be deferred.
         let Ok(play) = self.audio.play() else {
-            self.stop(Playback::Failed);
+            self.stop(State::Failed);
             return;
         };
         let player = self.clone();
         spawn_local(async move {
             let result = JsFuture::from(play).await;
-            if player.revision.get() != revision {
+            if !player.playback.get().accepts(request) {
                 return;
             }
             if result.is_err() {
-                player.stop(Playback::Failed);
+                player.stop(State::Failed);
             } else {
                 player.sync();
             }
@@ -259,97 +246,6 @@ impl Player {
     }
 }
 
-fn sources(audio: &Audio) -> impl Iterator<Item = HtmlSourceElement> {
-    let nodes = audio.children();
-    (0..nodes.length()).filter_map(move |i| nodes.item(i)?.dyn_into().ok())
-}
-
-async fn audio_blob(response: Response, mime: &str) -> Result<Blob, JsValue> {
-    let headers = response.headers();
-    let kind = headers
-        .get("content-type")?
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    if response.status() != 200
-        || headers.has("content-range")?
-        || !(kind.starts_with("audio/")
-            || kind.split(';').next() == Some("application/octet-stream"))
-    {
-        return Err(JsValue::UNDEFINED);
-    }
-    let blob: Blob = JsFuture::from(response.blob()?).await?.dyn_into()?;
-    if blob.size() == 0.0 {
-        return Err(JsValue::UNDEFINED);
-    }
-    blob.slice_with_i32_and_i32_and_content_type(0, blob.size() as i32, mime)
-}
-
-fn previous_version(url: &str, old: &str) -> bool {
-    // Only evict a version of this same track. Leave other tracks, origins
-    // and variations with additional query parameters untouched.
-    let versioned = |part: &str| !part.is_empty() && !part.contains('&');
-    match (url.split_once("?v="), old.split_once("?v=")) {
-        (Some((path, new)), Some((other, prev))) => {
-            path == other && new != prev && versioned(new) && versioned(prev)
-        }
-        _ => false,
-    }
-}
-
-async fn save(cache: Cache, url: String, blob: Blob) -> Result<(), JsValue> {
-    let response = Response::new_with_opt_blob(Some(&blob))?;
-    JsFuture::from(cache.put_with_str(&url, &response)).await?;
-    let keys = JsFuture::from(cache.keys()).await?;
-    for key in Array::from(&keys) {
-        let old = key.dyn_into::<Request>()?.url();
-        if previous_version(&url, &old) {
-            JsFuture::from(cache.delete_with_str(&old)).await?;
-        }
-    }
-    Ok(())
-}
-
-async fn prepare(
-    source: &HtmlSourceElement,
-    signal: &AbortSignal,
-) -> Result<(Blob, &'static str), JsValue> {
-    let url = source.src();
-    let mime = source.type_();
-    let cache = match window().caches() {
-        Ok(storage) if !storage.is_null() && !storage.is_undefined() => {
-            JsFuture::from(storage.open("iqwqi-music-v1"))
-                .await
-                .ok()
-                .and_then(|v| v.dyn_into::<Cache>().ok())
-        }
-        _ => None,
-    };
-    if let Some(cache) = &cache
-        && !signal.aborted()
-        && let Ok(hit) = JsFuture::from(cache.match_with_str(&url)).await
-        && let Ok(response) = hit.dyn_into::<Response>()
-        && let Ok(blob) = audio_blob(response, &mime).await
-    {
-        return Ok((blob, "cache"));
-    }
-    if signal.aborted() {
-        return Err(JsValue::UNDEFINED);
-    }
-    let opts = RequestInit::new();
-    opts.set_cache(RequestCache::ForceCache);
-    opts.set_signal(Some(signal));
-    let _ = Reflect::set(&opts, &"priority".into(), &"low".into());
-    let response = JsFuture::from(window().fetch_with_str_and_init(&url, &opts)).await?;
-    let blob = audio_blob(response.dyn_into()?, &mime).await?;
-    if let Some(cache) = cache.filter(|_| !signal.aborted()) {
-        let copy = blob.clone();
-        spawn_local(async move {
-            let _ = save(cache, url, copy).await;
-        });
-    }
-    Ok((blob, "network"))
-}
-
 fn observe_title() {
     let Ok(Some(track)) = document().query_selector(".track-scroll-container") else {
         return;
@@ -381,8 +277,7 @@ pub fn mount() {
         audio: by_id("audio-player").unchecked_into(),
         seek: by_id("track-position").unchecked_into(),
         preview: Cell::new(false),
-        state: Cell::new(Playback::Paused),
-        revision: Cell::new(0),
+        playback: Cell::default(),
         warming: RefCell::new(None),
     });
     let audio = &player.audio;
@@ -399,8 +294,8 @@ pub fn mount() {
     );
     // Errors on <source> don't bubble. Let the browser try the second codec first.
     let on_error = |p: &Rc<Player>, _: Event| {
-        if p.exhausted() && matches!(p.state.get(), Playback::Starting | Playback::Playing) {
-            p.stop(Playback::Failed);
+        if p.exhausted() && matches!(p.playback.get().state, State::Starting | State::Playing) {
+            p.stop(State::Failed);
         }
     };
     player.on(audio, &["error"], on_error);
@@ -444,7 +339,7 @@ pub fn mount() {
     }
     player.on(&window(), &["pagehide"], |p, e| {
         p.cancel_warmup();
-        p.stop(Playback::Paused);
+        p.stop(State::Paused);
         if !e
             .dyn_ref::<PageTransitionEvent>()
             .is_some_and(|e| e.persisted())
@@ -466,22 +361,7 @@ pub fn mount() {
 
 #[cfg(test)]
 mod tests {
-    use super::{previous_version, timestamp};
-
-    #[test]
-    fn cache_cleanup_keeps_other_tracks_and_variants() {
-        let url = "https://iqwqi.win/song.mp3?v=new";
-        assert!(previous_version(url, "https://iqwqi.win/song.mp3?v=old"));
-        for other in [
-            url,
-            "https://iqwqi.win/song.mp3",
-            "https://iqwqi.win/other.mp3?v=old",
-            "https://other.win/song.mp3?v=old",
-            "https://iqwqi.win/song.mp3?v=old&mix=1",
-        ] {
-            assert!(!previous_version(url, other));
-        }
-    }
+    use super::timestamp;
 
     #[test]
     fn player_clock_uses_elapsed_whole_seconds() {

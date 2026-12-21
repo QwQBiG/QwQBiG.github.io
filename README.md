@@ -102,7 +102,7 @@ flowchart LR
 
 在 [About](http://127.0.0.1:4391/about/) 里，每一圈代表一年，每道刻线对应一篇文章或一首诗。点圆环或下方的年份就能换年。点 View works 翻到当年的作品，复制地址栏里的链接可以分享[某一年](http://127.0.0.1:4391/about/#year-2023)。每张唱片最多六年，写到第七年会自动多一张。
 
-[友链](http://127.0.0.1:4391/friends/)的名单在 [friends.rs](site/src/friends.rs) 的 `FRIENDS` 里。添加站点时填写名称、地址（省略 `https://`）、简介和缩写。点 Copy site details 可复制本站信息，也可以展开 Site details 手动复制。
+[友链](http://127.0.0.1:4391/friends/)的名单在 [friends.rs](site/src/pages/friends.rs) 的 `FRIENDS` 里。添加站点时填写名称、地址（省略 `https://`）、简介和缩写。点 Copy site details 可复制本站信息，也可以展开 Site details 手动复制。
 
 ## 植物园
 
@@ -136,7 +136,7 @@ flowchart LR
 
 ## 致谢
 
-感谢 [Apache Asyncband](https://github.com/apache/asyncband) 和 [FastLabs](https://github.com/fast) 的维护者与贡献者。
+感谢 [Apache Asyncband](https://github.com/apache/asyncband) 和 [FastLabs](https://github.com/fast) 的维护者与贡献者。Asyncband 用于画廊调度、阅读与评论请求合并和计时器状态同步。FastLabs 的 Hashcrew、Bases、Fastrace 和 BSize 用于资源版本、启动模块编码、构建计时和体积报告。具体用法见[架构说明](docs/architecture.md)。
 
 ## 资源与许可
 

@@ -2,16 +2,16 @@ use dioxus::prelude::*;
 use std::fmt::Write;
 
 pub const CSS: &str = concat!(
-    include_str!("../../static/styles/foundation/inner-page.css"),
-    include_str!("../../static/styles/foundation/compact.css"),
-    include_str!("../../static/styles/foundation/motion.css"),
-    include_str!("../../static/styles/components/glass.css"),
-    include_str!("../../static/styles/components/floating-nav.css"),
-    include_str!("../../static/styles/pages/gallery/shell.css"),
-    include_str!("../../static/styles/components/tilt.css"),
-    include_str!("../../static/styles/pages/gallery/positions.css"),
-    include_str!("../../static/styles/pages/gallery/entrance.css"),
-    include_str!("../../static/styles/pages/gallery/interactions.css"),
+    include_str!("../../../static/styles/foundation/inner-page.css"),
+    include_str!("../../../static/styles/foundation/compact.css"),
+    include_str!("../../../static/styles/foundation/motion.css"),
+    include_str!("../../../static/styles/components/glass.css"),
+    include_str!("../../../static/styles/components/floating-nav.css"),
+    include_str!("../../../static/styles/pages/gallery/shell.css"),
+    include_str!("../../../static/styles/components/tilt.css"),
+    include_str!("../../../static/styles/pages/gallery/positions.css"),
+    include_str!("../../../static/styles/pages/gallery/entrance.css"),
+    include_str!("../../../static/styles/pages/gallery/interactions.css"),
 );
 
 #[derive(serde::Deserialize)]
@@ -33,9 +33,10 @@ struct Photo {
 }
 
 fn photos() -> Vec<Photo> {
-    let photos: Vec<Photo> =
-        serde_json::from_str(include_str!("../../static/generated/gallery/manifest.json"))
-            .expect("gallery manifest");
+    let photos: Vec<Photo> = serde_json::from_str(include_str!(
+        "../../../static/generated/gallery/manifest.json"
+    ))
+    .expect("gallery manifest");
     let mut ids = std::collections::HashSet::new();
     for photo in &photos {
         // IDs also become CSS custom property names and keys in the saved wall.

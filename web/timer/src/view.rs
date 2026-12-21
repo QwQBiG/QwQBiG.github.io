@@ -46,8 +46,7 @@ impl View {
         };
         Self {
             card: find("[data-timer]"),
-            modes: [Mode::Countdown, Mode::Stopwatch, Mode::Precision]
-                .map(|id| (id, find(&format!("[data-mode={}]", id.name())))),
+            modes: Mode::ALL.map(|id| (id, find(&format!("[data-mode={}]", id.name())))),
             edit: find("[data-edit]"),
             primary: find("[data-primary]"),
             reset: find("[data-reset]"),
@@ -85,13 +84,13 @@ impl View {
         let mode = timer.mode;
         let status = timer.status(mode);
         let editable = mode == Mode::Countdown && status == Status::Idle;
-        let (state, label, action) = match status {
-            Status::Idle => ("idle", "Ready", "Start"),
-            Status::Running => ("running", "Running", "Pause"),
-            Status::Paused => ("paused", "Paused", "Resume"),
-            Status::Finished => ("finished", "Time’s up", "Start again"),
+        let (label, action) = match status {
+            Status::Idle => ("Ready", "Start"),
+            Status::Running => ("Running", "Pause"),
+            Status::Paused => ("Paused", "Resume"),
+            Status::Finished => ("Time’s up", "Start again"),
         };
-        let _ = self.card.set_attribute("data-state", state);
+        let _ = self.card.set_attribute("data-state", status.name());
         let _ = self.card.set_attribute("data-view", mode.name());
         // A restored or previously hidden completed countdown must not pulse.
         let pulse = status == Status::Finished

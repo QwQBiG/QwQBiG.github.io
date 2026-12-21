@@ -2,10 +2,7 @@
 mod archives;
 mod series;
 mod tags;
-use crate::{
-    articles::{Post, render},
-    content::Poem,
-};
+use crate::{articles::Post, content::Poem, publication::render};
 use anyhow::Result;
 use std::collections::BTreeSet;
 

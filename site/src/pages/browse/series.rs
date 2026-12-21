@@ -7,7 +7,7 @@ use crate::{
 use dioxus::prelude::*;
 use std::{cmp::Reverse, collections::BTreeSet};
 
-const ART: &str = include_str!("../../series.svg");
+const ART: &str = include_str!("../../../series.svg");
 
 struct Series<'a> {
     entry: &'a Post,

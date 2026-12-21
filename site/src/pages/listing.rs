@@ -2,7 +2,7 @@ use crate::{articles::Post, content::Poem, poetry, reader};
 use chrono::{DateTime, FixedOffset};
 use dioxus::prelude::*;
 
-const ART: &str = include_str!("../posts.svg");
+const ART: &str = include_str!("../../posts.svg");
 pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
     let member = |p: &Post| {
         p.record.series.iter().any(|name| {

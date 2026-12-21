@@ -1,12 +1,14 @@
 //! The clock and calendar share one wake-up, aligned with the local wall clock.
 use crate::dom::{by_id, document, listen, window};
-use js_sys::{Array, Date, JSON, Reflect};
+use js_sys::{Array, Date};
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, IntersectionObserver, IntersectionObserverEntry, IntersectionObserverInit};
 
 use ui::home_date::{Month, date_label, paint_digits};
+
+mod timer;
 
 const TIMER: &str = "/timer/";
 
@@ -76,144 +78,13 @@ impl Calendar {
     }
 }
 
-// Read-only view of the existing timer save. A running dial takes precedence
-// over a paused one. Within either group the selected dial wins.
-struct Session {
-    mode: &'static str,
-    paused: bool,
-    base: u64,
-    anchor: u64,
-}
-
-fn field(value: &JsValue, name: &str) -> JsValue {
-    Reflect::get(value, &name.into()).unwrap_or(JsValue::UNDEFINED)
-}
-
-fn number(value: &JsValue, name: &str) -> Option<u64> {
-    let n = field(value, name).as_f64()?;
-    ((0.0..=9_007_199_254_740_991.0).contains(&n) && n == (n as u64) as f64).then_some(n as u64)
-}
-
-fn sessions() -> Vec<Session> {
-    let Some(saved) = window()
-        .local_storage()
-        .ok()
-        .flatten()
-        .and_then(|s| s.get_item("iqwqi.focus-timer.v1").ok().flatten())
-        .and_then(|s| JSON::parse(&s).ok())
-    else {
-        return Vec::new();
-    };
-    let selected = field(&saved, "mode").as_string().unwrap_or_default();
-    let legacy = matches!(selected.as_str(), "focus" | "short" | "long")
-        || (selected == "countdown" && field(&saved, "countdown").is_null_or_undefined());
-    let modes = ["countdown", "stopwatch", "precision"];
-    if !legacy && !modes.contains(&selected.as_str()) {
-        return Vec::new();
-    }
-    let priority = |s: &Session| (s.paused, s.mode != selected);
-    let now = Date::now() as u64;
-    let mut rows = Vec::with_capacity(modes.len());
-    for mode in modes {
-        if legacy && mode != "countdown" {
-            break;
-        }
-        let data = if legacy {
-            saved.clone()
-        } else {
-            field(&saved, mode)
-        };
-        let paused = match field(&data, "status").as_string().as_deref() {
-            Some("running") => false,
-            Some("paused") => true,
-            _ => continue,
-        };
-        let (base, anchor) = if mode == "countdown" {
-            let Some(ms) = number(&data, "remainingMs") else {
-                continue;
-            };
-            let seconds = match selected.as_str() {
-                "focus" => 1500,
-                "short" => 300,
-                "long" => 900,
-                _ => number(&data, "customSeconds").unwrap_or(0),
-            };
-            if seconds > 5999 || ms == 0 || ms > seconds * 1000 {
-                continue;
-            }
-            (ms, number(&data, "endsAt").unwrap_or(0).min(now + ms))
-        } else {
-            let Some(ms) = number(&data, "elapsedMs") else {
-                continue;
-            };
-            let Some(start) = number(&data, "startedAt").or(paused.then_some(0)) else {
-                continue;
-            };
-            (ms, start.min(now))
-        };
-        let row = Session {
-            mode,
-            paused,
-            base,
-            anchor,
-        };
-        let position = rows
-            .iter()
-            .position(|s| priority(s) > priority(&row))
-            .unwrap_or(rows.len());
-        rows.insert(position, row);
-    }
-    rows
-}
-
-impl Session {
-    fn caption(&self, now: u64) -> Option<String> {
-        let (name, seconds) = if self.mode == "countdown" {
-            let ms = if self.paused {
-                self.base
-            } else {
-                self.anchor.checked_sub(now)?
-            };
-            if ms == 0 {
-                return None;
-            }
-            ("Countdown", ms.div_ceil(1000))
-        } else {
-            let elapsed = if self.paused {
-                0
-            } else {
-                now.saturating_sub(self.anchor)
-            };
-            let name = if self.mode == "precision" {
-                "Precision"
-            } else {
-                "Stopwatch"
-            };
-            (name, (self.base + elapsed) / 1000)
-        };
-        let label = if self.paused { "Paused" } else { name };
-        if seconds >= 3600 && self.mode != "countdown" {
-            Some(format!(
-                "{label} · {:02}:{:02}:{:02}",
-                seconds / 3600,
-                seconds / 60 % 60,
-                seconds % 60
-            ))
-        } else {
-            Some(format!("{label} · {:02}:{:02}", seconds / 60, seconds % 60))
-        }
-    }
-}
-
-fn paint_clock(now: &Date, saved: &[Session]) {
+fn paint_clock(now: &Date, saved: Option<&ui::timer::Snapshot>) {
     paint_digits(now);
     let label = by_id("clock-date");
-    let active = saved
-        .iter()
-        .find_map(|s| s.caption(now.get_time() as u64).map(|msg| (s, msg)));
-    let (href, caption) = if let Some((s, msg)) = active {
-        let _ = label.set_attribute("data-session", if s.paused { "paused" } else { "running" });
-        (format!("{TIMER}#{}", s.mode), msg)
+    let active = saved.and_then(|s| timer::summary(s, now.get_time() as u64));
+    let (href, caption) = if let Some(summary) = active {
+        let _ = label.set_attribute("data-session", summary.status.name());
+        (format!("{TIMER}#{}", summary.mode.name()), summary.caption)
     } else {
         let _ = label.remove_attribute("data-session");
         (TIMER.to_owned(), date_label(now))
@@ -233,7 +104,7 @@ struct Widgets {
     clock: Element,
     visible: bool,
     suspended: bool,
-    saved: Vec<Session>,
+    saved: Option<ui::timer::Snapshot>,
     timeout: Option<i32>,
     tick: Closure<dyn FnMut()>,
 }
@@ -253,7 +124,7 @@ impl Widgets {
         let now = Date::new_0();
         self.calendar.update(&now);
         let delay = if self.visible {
-            paint_clock(&now, &self.saved);
+            paint_clock(&now, self.saved.as_ref());
             1000 - now.get_milliseconds() as i32
         } else if !self.calendar.pending {
             let midnight = Date::new_with_year_month_day(
@@ -337,7 +208,7 @@ pub fn mount() {
             clock: clock.clone(),
             visible: true,
             suspended: false,
-            saved: sessions(),
+            saved: timer::load(),
             timeout: None,
             tick: Closure::new(move || {
                 if let Some(w) = weak.upgrade() {
@@ -382,7 +253,7 @@ pub fn mount() {
         listen(&window(), event, move |_| {
             let mut state = w.borrow_mut();
             if event == "storage" || (event == "pageshow" && state.suspended) {
-                state.saved = sessions();
+                state.saved = timer::load();
             }
             if event != "storage" {
                 state.suspended = event == "pagehide";
@@ -396,28 +267,4 @@ pub fn mount() {
     });
     widgets.borrow().calendar.render();
     widgets.borrow_mut().sync();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn countdown_rounds_up_and_stops_at_deadline() {
-        let timer = Session {
-            mode: "countdown",
-            paused: false,
-            base: 80_000,
-            anchor: 100_000,
-        };
-        assert_eq!(timer.caption(20_001).as_deref(), Some("Countdown · 01:20"));
-        assert_eq!(timer.caption(100_000), None);
-        let watch = Session {
-            mode: "precision",
-            paused: true,
-            base: 3_661_999,
-            anchor: 0,
-        };
-        assert_eq!(watch.caption(88_000).as_deref(), Some("Paused · 01:01:01"));
-    }
 }

@@ -1,6 +1,6 @@
 //! Both recovery paths use the same two permits as normal preheating.
 //! Opening a photo reuses its job or starts a foreground request immediately.
-use crate::{drag, photos, preview};
+use crate::{animation, photos, preview};
 use asyncband::{
     completion::{self, Completer, Completion},
     semaphore::{Semaphore, SemaphorePermit},
@@ -273,7 +273,7 @@ pub(super) fn install(root: HtmlElement) {
     // CSS alone releases the wall if WASM never starts. Do not rewind a
     // visible fallback or hide static photos under reduced motion.
     let first = &photos()[0].card;
-    let elapsed = drag::entrance(first)
+    let elapsed = animation::entrance(first)
         .and_then(|a| a.current_time())
         .unwrap_or_default() as i32;
     let waiting = window()

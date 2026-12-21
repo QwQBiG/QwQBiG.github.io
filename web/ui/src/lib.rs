@@ -1,7 +1,8 @@
-//! Shared glass-card motion and page-scoped DOM listeners.
+//! Shared browser UI, civil date helpers and the timer snapshot format.
 mod dom;
 pub mod footer;
 pub mod home_date;
+pub mod timer;
 pub use dom::{by_id, document, focus, listen, scroll_behavior, window};
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};

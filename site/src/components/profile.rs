@@ -5,14 +5,14 @@ use dioxus::prelude::*;
 macro_rules! profile_css {
     ($($file:literal),+) => {
         concat!(
-            include_str!("../../static/styles/foundation/inner-page.css"),
-            include_str!("../../static/styles/foundation/document.css"),
-            include_str!("../../static/styles/foundation/motion.css"),
-            include_str!("../../static/styles/foundation/preflight.css"),
-            include_str!("../../static/styles/foundation/document-utilities.css"),
-            include_str!("../../static/styles/components/glass.css"),
-            include_str!("../../static/styles/components/floating-nav.css"),
-            $(include_str!(concat!("../../static/styles/", $file)),)+
+            include_str!("../../../static/styles/foundation/inner-page.css"),
+            include_str!("../../../static/styles/foundation/document.css"),
+            include_str!("../../../static/styles/foundation/motion.css"),
+            include_str!("../../../static/styles/foundation/preflight.css"),
+            include_str!("../../../static/styles/foundation/document-utilities.css"),
+            include_str!("../../../static/styles/components/glass.css"),
+            include_str!("../../../static/styles/components/floating-nav.css"),
+            $(include_str!(concat!("../../../static/styles/", $file)),)+
         )
     };
 }

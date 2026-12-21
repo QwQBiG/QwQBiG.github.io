@@ -1,10 +1,10 @@
 //! A tag counts each work once, irrespective of spelling variants or pinning.
 use super::count;
 use crate::{
-    articles::{self, Post},
+    articles::Post,
     content::{Poem, tag_url},
     listing::{Preview, search_header},
-    reader,
+    publication, reader,
 };
 use anyhow::Result;
 use dioxus::prelude::*;
@@ -13,7 +13,7 @@ use icu_locale::locale;
 use percent_encoding::percent_decode_str;
 use std::collections::{BTreeMap, BTreeSet};
 
-const ART: &str = include_str!("../../tags.svg");
+const ART: &str = include_str!("../../../tags.svg");
 
 struct Group<'a> {
     label: &'a str,
@@ -138,9 +138,9 @@ pub(super) fn publish(
     });
     let tags = groups(&works)?;
     let mut pages = BTreeSet::from(["/tags/".to_owned()]);
-    articles::render("/tags/", index(&tags, pkg))?;
+    publication::render("/tags/", index(&tags, pkg))?;
     for group in tags {
-        articles::render(&group.href, detail(&group, pkg))?;
+        publication::render(&group.href, detail(&group, pkg))?;
         pages.insert(group.href);
     }
     Ok(pages)

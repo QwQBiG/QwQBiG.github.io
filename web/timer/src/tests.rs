@@ -218,3 +218,36 @@ fn clock_rollback_cannot_extend_a_session_or_create_negative_elapsed_time() {
     assert_eq!(timer.time(1), 1_500_000);
     assert_eq!(timer.time(2), 1_499_999);
 }
+
+#[test]
+fn flat_custom_saves_and_nested_dials_agree_at_the_duration_limit() {
+    let flat = Timer::restore(
+        r#"{"mode":"countdown","countdown":null,"status":"paused","customSeconds":5999,"remainingMs":5999000}"#,
+        5,
+    );
+    let nested = Timer::restore(
+        r#"{"mode":"countdown","countdown":{"status":"paused","customSeconds":5999,"remainingMs":5999000}}"#,
+        5,
+    );
+    assert_eq!(flat, nested);
+    assert_eq!(flat.time(8), 5_999_000);
+    assert_eq!(flat.countdown.status, Status::Paused);
+}
+
+#[test]
+fn running_watches_saturate_at_the_last_safe_integer_and_ignore_a_broken_deadline() {
+    let limit = (1_u64 << 53) - 1;
+    let saved = json!({
+        "mode": "stopwatch",
+        "countdown": {"status":"running","customSeconds":5,"remainingMs":5000},
+        "stopwatch": {"status":"running","elapsedMs":limit - 3,"startedAt":10},
+        "precision": {"status":"paused","elapsedMs":limit + 1}
+    });
+    let mut timer = Timer::restore(&saved.to_string(), 11);
+    assert_eq!(timer.countdown, Timer::default().countdown);
+    assert_eq!(timer.precision, Timer::default().precision);
+    assert_eq!(timer.time(12), limit - 1);
+    assert_eq!(timer.time(14), limit);
+    timer.toggle(100);
+    assert_eq!(reload(&timer, 100).time(101), limit);
+}

@@ -1,5 +1,7 @@
 //! Public discovery files for a complete static build.
+mod document;
 mod missing;
+pub(crate) use document::{render, standalone};
 
 use crate::{
     articles::Post,

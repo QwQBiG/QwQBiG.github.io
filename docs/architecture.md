@@ -15,56 +15,60 @@
 ## 从内容到页面
 
 ```text
-src/content/{cs,poetry} 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
-                                              │
-site/src/home.rs + cards.rs + startup         ├─ dist/index.html
-site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
-site/src/calendar.rs + calendar_index.rs      ├─ dist/calendar/index.html
-site/src/gallery.rs + gallery/manifest.json   ├─ dist/gallery/index.html
-site/src/articles.rs + listing.rs + reader.rs ├─ dist/cs/**/index.html
-site/src/browse.rs + browse/ + listing.rs    ├─ dist/{series,tags,archives}/**/index.html
-site/src/search.rs                           ├─ dist/search/index.html + dist/posts.json
-site/src/about.rs + friends.rs + profile.rs  ├─ dist/{about,friends}/index.html
-site/src/garden.rs + garden/                 ├─ dist/garden/index.html
-site/src/poetry.rs + poetry/ + reader.rs     ├─ dist/poetry/**/index.html
-site/src/figures.rs + figures/svg.rs         ├─ dist/diagrams/mermaid-<hash>.svg
-site/src/publication.rs + publication/       └─ dist/{rss.xml,sitemap-index.xml,sitemap-0.xml,robots.txt,404.html,ZhenXun.png}
+src/content/{cs,poetry} 或 CONTENT_DIR/{cs,poetry}
+└─ site/src/content.rs
+   ├─ pages/home.rs + components/cards.rs         → dist/index.html
+   ├─ pages/timer.rs                              → dist/timer/index.html
+   ├─ pages/calendar.rs + pages/calendar_index.rs → dist/calendar/index.html
+   ├─ pages/gallery.rs + gallery/manifest.json     → dist/gallery/index.html
+   ├─ articles.rs + pages/{listing,reader}.rs     → dist/cs/**/index.html
+   ├─ pages/browse.rs + pages/browse/             → dist/{series,tags,archives}/**/index.html
+   ├─ pages/search.rs                             → dist/search/index.html + dist/posts.json
+   ├─ pages/{about,friends}.rs                    → dist/{about,friends}/index.html
+   ├─ pages/garden.rs + pages/garden/             → dist/garden/index.html
+   ├─ pages/poetry.rs + pages/poetry/             → dist/poetry/**/index.html
+   ├─ figures.rs + figures/svg.rs                 → dist/diagrams/mermaid-<hash>.svg
+   └─ publication.rs + publication/               → dist/{rss.xml,sitemap-index.xml,sitemap-0.xml,robots.txt,404.html,ZhenXun.png}
 
 web/home/ + web/ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
-web/timer/ + web/ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
-web/calendar/ + web/ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
-web/gallery/ + web/ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
-web/reading/ + web/ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
-web/search/ + web/ui/ → dist/pkg/<search-version>/{search.js,search_bg.wasm}
-web/comments/ + web/ui/ → dist/pkg/<comments-version>/{comments.js,comments_bg.wasm,comments.css}
-web/profile/ + web/ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
-web/garden/ + web/ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
-static/              → dist/{fonts,generated,music,diagrams,images}
+web/timer/ + web/ui/      → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
+web/calendar/ + web/ui/   → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
+web/gallery/ + web/ui/    → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
+web/reading/ + web/ui/    → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
+web/search/ + web/ui/     → dist/pkg/<search-version>/{search.js,search_bg.wasm}
+web/comments/ + web/ui/   → dist/pkg/<comments-version>/{comments.js,comments_bg.wasm,comments.css}
+web/profile/ + web/ui/    → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
+web/garden/ + web/ui/     → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
+static/                   → dist/{fonts,generated,music,diagrams,images}
 ```
+
+每个路由的模板放在 `pages/`，可跨页面使用的卡片、图表和个人资料放在 `components/`。`publication/document.rs` 负责通用文档外壳。调整文章解析时只改 `markdown/`，不必修改每个模板。
+
+`articles.rs` 把文章分成每批最多 32 篇，用 Rayon 在本机可用并行度内最多启动 4 个工作线程，处理 Markdown 和代码高亮。批内按目录顺序收集结果，再依次检查错误并写出页面。共享图表的写入由 `figures.rs` 串行保护。批次限制了同时保留的正文数量，编译器与浏览器端不使用这个线程池。
 
 | 模块 | 责任和边界 |
 | --- | --- |
 | `site/src/content.rs` | 从同一份 Markdown 读取元数据和正文。跳过草稿，分开保存公开作品与隐藏作品。系列单独统计，热门标签只计技术文章，每篇去重 |
 | `site/src/figures.rs`、`figures/svg.rs` | 按源码匹配已校对的图，构建时渲染新图并校验静态 SVG |
 | `site/src/publication.rs`、`publication/` | 核对成品页面和作品路径，生成 RSS、站点地图、爬虫规则和 404 页面，复制分享图 |
-| `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
+| `site/src/pages/home.rs`、`home/`、`components/cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
 | `static/styles/` | 在 foundation 放字体、重置与动效，在 components 放导航、玻璃与评论等控件，在 pages 按页面放规则。各页通过 include_str! 指定级联顺序，个人页和友链不引入文章排版 |
 | `web/startup/src/lib.rs` | 首页先显示本地时间和月份，响应播放、立绘和翻月。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/styles.rs` | 在原生端用 Lightning CSS 解析并紧凑输出完整样式，再计算版本。保留运行时类名、媒体查询和规则顺序。解析出错时中止发布 |
 | `site/src/assets.rs` | 分别为首页和画廊内嵌启动模块，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `web/ui/src/` | 共享 DOM 事件绑定、玻璃卡片倾斜、焦点、滚动和页脚返回顶部行为 |
-| `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
+| `site/src/pages/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
 | `web/timer/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
-| `site/src/calendar.rs`、`calendar_index.rs` | 渲染山水插图、日历和阅读栏，按发表时间合并文章与诗摘 |
+| `site/src/pages/calendar.rs`、`calendar_index.rs` | 渲染山水插图、日历和阅读栏，按发表时间合并文章与诗摘 |
 | `web/calendar/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
-| `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
+| `site/src/pages/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
 | `web/gallery/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
-| `site/src/garden.rs`、`web/garden/src/` | 预渲染温室和控件。浏览器按日期绘制植物、天气与访客，处理浇水、寻宝和收藏 |
-| `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
+| `site/src/pages/garden.rs`、`web/garden/src/` | 预渲染温室和控件。浏览器按日期绘制植物、天气与访客，处理浇水、寻宝和收藏 |
+| `site/src/pages/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
 | `web/reading/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
-| `site/src/search.rs`、`web/search/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
-| `site/src/about.rs`、`about/`、`friends.rs` | 从公开作品生成唱片、年份索引和作品清单，从友链名单生成站点卡片 |
-| `site/src/profile.rs`、`web/profile/src/` | 共用一份交互模块，分别加载个人页或友链样式。只在个人页预加载封面 |
+| `site/src/pages/search.rs`、`web/search/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
+| `site/src/pages/about.rs`、`about/`、`friends.rs` | 从公开作品生成唱片、年份索引和作品清单，从友链名单生成站点卡片 |
+| `site/src/components/profile.rs`、`web/profile/src/` | 共用一份交互模块，分别加载个人页或友链样式。只在个人页预加载封面 |
 | `web/comments/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
 | `web/home/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
 | `web/home/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
@@ -88,7 +92,11 @@ static/              → dist/{fonts,generated,music,diagrams,images}
 
 播放器第一次播放需要利用当下的用户手势，等 WASM 下载完成后再播放可能丢失授权。启动模块在点击回调里直接调用原生播放，始终复用同一个 audio 元素。表情按钮则暂存点击次数，模块就绪后处理。关闭脚本或模块加载失败时保留首图和普通链接，允许直接进入计时器或日历，并显示原生音频控件。
 
+播放器在 `music/playback.rs` 记录最新操作序号，避免旧的异步结果覆盖后一次操作。`music/cache.rs` 单独处理音频缓存，用户点击时直接调用原生播放，不等缓存任务结束。
+
 ## 计时器
+
+首页时钟和计时器共用 `web/ui/src/timer.rs` 的存档兼容规则。首页只读摘要，完整状态的读写由计时器负责。
 
 三个表盘独立保存。倒计时保存截止时间，秒表与毫秒计时保存累计时长和本次开始时间。前台以 performance.now() 计算间隔，回到前台后重新对齐本地时间。普通表盘在数字变化时更新，只有可见且运行中的毫秒表盘逐帧刷新。后台保留倒计时的截止提醒，浏览器冻结页面时无法保证准点出声。
 
@@ -163,7 +171,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 | --- | --- | --- |
 | 画廊 | Asyncband `semaphore`、`completion` | 预热与超时补图共享两个后台名额。主动点开的图片优先，同一高清图的解码结果供多个视图复用 |
 | 文章与评论 | Asyncband `singleflight`，文章预取另用 `semaphore` | 合并同时发生的相同读取。导航和评论各自管理请求的取消、超时与结果写回 |
-| 计时器与播放器 | Asyncband `watch` | 在同一页面内同步最新状态。用户手势、到点提示和跨标签页同步仍由浏览器事件驱动 |
+| 计时器 | Asyncband `watch` | 在同一页面内同步最新状态。到点提示和跨标签页同步仍由浏览器事件驱动 |
 | 资源版本 | Hashcrew `xxh3_128` | 为配套的浏览器模块文件生成目录版本，匹配旧图源码，为新图生成文件名。音频继续沿用原站的 SHA-256 版本规则 |
 | 内嵌模块 | Bases | 启动模块的字节按标准 Base64 直接追加到绑定代码缓冲区 |
 | 构建诊断 | Fastrace、BSize | 按需追踪原生构建阶段和当前包大小。编译、静态文件复制与生成页面分开计时 |
