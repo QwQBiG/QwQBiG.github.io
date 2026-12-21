@@ -8,7 +8,7 @@
 
 ## 本地预览
 
-Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击。页面交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
+Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击和切换日历月份。页面交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
 
 使用 Rust 1.100.1 和下列工具即可复现本地构建。无需 Node.js 或原站仓库。安装 Binaryen 后，脚本会自动调用 `wasm-opt` 压缩 WASM。
 
@@ -76,7 +76,9 @@ cargo install static-web-server --version 2.44.4 --locked
 
 技术文章可以直接写 Markdown 表格和 `$…$`。需要居中展示的公式用 `$$…$$` 单独成段，前后各留一个空行。表格和长公式可以在原处横向滑动。使用完整内容构建时，可打开 [IP 数据报格式](http://127.0.0.1:4391/cs/posts/linuxnetwork/hm01basicconcepts/#17-ip-数据报格式) 查看协议字段。加入新类型的手写 HTML 时，先核对[允许的排版结构](site/src/markdown/markup.rs)。
 
-滚到[评论区](http://127.0.0.1:4391/cs/posts/webcommentssection/#waline)附近才会下载评论模块。读者可以在 Waline 的登录页完成登录，再回到文章里发言、回复或附图。手机上点输入框会展开底部编辑器。文字草稿按文章和回复对象分开保存在当前标签页，图片刷新后需重新选择。
+平常读文章时，滚到[评论区](http://127.0.0.1:4391/cs/posts/webcommentssection/#waline)附近才会下载评论模块。直接打开评论链接时会提前加载，自动展开对应的回复页。每页有 8 条一级评论，每条下面的回复每页显示 5 条。点引用可以跳到对方那条留言。
+
+读者可以在 Waline 的登录页完成登录，再回到文章里发言、回复或附图。手机上点输入框会展开底部编辑器。文字草稿按文章和回复对象分开保存在当前标签页，图片刷新后需重新选择。
 
 **本地预览连接原站 Waline 服务。** 发表评论和点赞会影响线上数据。做写入回归时请拦截请求并使用模拟响应，具体场景见[验证记录](docs/verification.md)。
 
