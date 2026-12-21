@@ -39,6 +39,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/cppseries/cppbasics/
   title: C++基础知识与常用库函数
   description: ""
@@ -229,6 +230,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/database/redis001/
   title: Redis001 基础概念
   description: ""
@@ -301,6 +303,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/embeddedseries/android-motion-data-trust-boundaries/
   title: 校园运动数据：定位、传感器与可信边界
   description: 从一次设备实验出发，梳理 Android 定位与传感器的数据链、时间戳、只读观测方法，以及系统异常的证据边界。
@@ -359,6 +362,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/embeddedseries/q26han01/
   title: 再一次梦开始的地方——ESP-32点灯
   description: ""
@@ -462,6 +466,7 @@
   tags:
   - 网络
   - Socket
+  - socket
   series:
   - Linux网络
   weight: 2
@@ -482,6 +487,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/professionaleditionwindows/
   title: "Windows家庭版激活成专业版 "
   description: ""
@@ -521,6 +527,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/taokeseries/javatest/
   title: 速通Java算法竞赛
   description: ""
@@ -531,6 +538,7 @@
   - 竞赛
   - 算法
   - 模板
+  - Java
   series:
   - 逃课-速通
   weight: 0
@@ -545,6 +553,7 @@
   - 语法
   - 算法
   - 语言
+  - Rust
   - 蟹教
   series:
   - 逃课-速通
@@ -563,6 +572,7 @@
   - java
   - JavaScript
   - Rust
+  - Java
   series:
   - 逃课-速通
   weight: 0
@@ -580,6 +590,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/webcommentssection/
   title: ！更新评论系统！
   description: 为 Astro 静态博客集成 Waline 评论系统，支持回复、表情、图片上传和敏感词过滤。
@@ -661,6 +672,7 @@
   series: []
   weight: 0
   collection: true
+  pin: true
 - path: /cs/posts/zhouji/
   title: 我の周报
   description: ""

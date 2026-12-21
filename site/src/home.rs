@@ -84,7 +84,7 @@ fn welcome() -> Element {
                                 }
                             }
                             a {
-                                href: "https://iqwqi.win/series/",
+                                href: "/series/",
                                 class: "group inline-flex items-center px-5 py-2.5 bg-white/40 text-purple-700 rounded-2xl font-medium text-sm tracking-wide hover:bg-white/60 hover:shadow-lg transition-all duration-300 border border-purple-200/50 font-['Home_Sans']",
                                 "data-home": "",
                                 span {
@@ -245,7 +245,7 @@ fn latest(data: &HomeData) -> Element {
                                 "Latest post"
                             }
                             a {
-                                href: "https://iqwqi.win/archives/",
+                                href: "/archives/",
                                 class: "plain-action text-xs text-purple-600 font-['Home_Sans']",
                                 "data-home": "",
                                 span {

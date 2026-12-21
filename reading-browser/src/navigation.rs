@@ -15,6 +15,19 @@ use web_sys::{
     SupportedType,
 };
 
+const SECTIONS: [&str; 5] = ["/cs/", "/poetry/", "/tags/", "/series/", "/archives/"];
+
+// The public links encode plus signs in tag keys, while canonical URLs
+// use literal plus signs. Never treat a space or a slash as a separator here.
+fn canonical(path: &str) -> String {
+    if path.starts_with("/tags/") {
+        let path = path.replace("%2B", "+").replace("%2b", "+");
+        format!("https://iqwqi.win{path}")
+    } else {
+        format!("https://iqwqi.win{path}")
+    }
+}
+
 struct Page {
     visit: u32,
     path: String,
@@ -53,7 +66,7 @@ impl Page {
             .ok()?;
         let css = "link[rel=stylesheet]";
         if attr(&next, css, "href")? != attr(&document(), css, "href")?
-            || attr(&next, "link[rel=canonical]", "href")? != format!("https://iqwqi.win{path}")
+            || attr(&next, "link[rel=canonical]", "href")? != canonical(path)
         {
             return None;
         }
@@ -74,7 +87,7 @@ impl Page {
         CURRENT.set(self.visit);
         PATH.set(self.path.clone());
         doc.set_title(&self.title);
-        let url = format!("https://iqwqi.win{}", self.path);
+        let url = canonical(&self.path);
         for (selector, key, value) in [
             ("link[rel=canonical]", "href", url.as_str()),
             ("meta[property='og:url']", "content", &url),
@@ -97,7 +110,7 @@ impl Page {
                 let _ = meta.set_attribute(key, value);
             }
         }
-        for section in ["/cs/", "/poetry/"] {
+        for section in SECTIONS {
             let selector = format!("#floatingNavCard .nav-link-item[href='{section}']");
             if let Ok(Some(link)) = doc.query_selector(&selector) {
                 let active = self.path.starts_with(section);
@@ -148,12 +161,12 @@ fn visit_id() -> Option<u32> {
     id.as_f64().map(|n| n as u32)
 }
 
-pub(crate) fn poem_query() -> Option<String> {
+pub(crate) fn saved_query(key: &str) -> Option<String> {
     let state = window().history().ok()?.state().ok()?;
-    Reflect::get(&state, &"poemQuery".into()).ok()?.as_string()
+    Reflect::get(&state, &key.into()).ok()?.as_string()
 }
 
-pub(crate) fn remember_poem_query(value: &str) {
+pub(crate) fn remember_query(key: &str, value: &str) {
     let Ok(history) = window().history() else {
         return;
     };
@@ -163,13 +176,18 @@ pub(crate) fn remember_poem_query(value: &str) {
         .filter(JsValue::is_object)
         .unwrap_or_else(|| Object::new().into());
     let _ = Reflect::set(&state, &"readerVisit".into(), &CURRENT.get().into());
-    let _ = Reflect::set(&state, &"poemQuery".into(), &value.into());
+    let _ = Reflect::set(&state, &key.into(), &value.into());
     let _ = history.replace_state(&state, "");
 }
 
 fn reader_path(path: &str) -> bool {
     path.ends_with('/')
-        && (matches!(path, "/cs/" | "/poetry/")
+        && !path.contains(['?', '#'])
+        && (SECTIONS.contains(&path)
+            || path
+                .strip_prefix("/tags/")
+                .and_then(|key| key.strip_suffix('/'))
+                .is_some_and(|key| !matches!(key, "" | "." | "..") && !key.contains('/'))
             || ["/cs/posts/", "/poetry/posts/", "/poetry/genres/"]
                 .iter()
                 .any(|prefix| path.starts_with(prefix) && path.len() > prefix.len()))
@@ -233,6 +251,17 @@ fn prefetch(path: String) {
         }
     });
 }
+// Direct entries and native jumps such as #month-2026-03 can have null
+// history state. Identify them before leaving so a second visit to the
+// same URL cannot replace the first one's filter and scroll position.
+fn push_visit(path: &str, id: u32) -> Result<(), JsValue> {
+    let history = window().history()?;
+    if history.state()?.is_null() {
+        history.replace_state(&CURRENT.get().into(), "")?;
+    }
+    history.push_state_with_url(&id.into(), "", Some(path))
+}
+
 fn click(event: Event) {
     let Some(m) = event.dyn_ref::<MouseEvent>() else {
         return;
@@ -262,10 +291,7 @@ fn click(event: Event) {
             return;
         }
         if let Some(page) = text.and_then(|t| Page::parse(&path, &t, id))
-            && let Ok(history) = window().history()
-            && history
-                .push_state_with_url(&wasm_bindgen::JsValue::from(id), "", Some(&path))
-                .is_ok()
+            && push_visit(&path, id).is_ok()
             && page.activate().is_some()
         {
             return;
@@ -353,8 +379,10 @@ pub fn mount() {
     SUGGESTIONS.with(|slot| {
         if let Some(observer) = slot {
             observer.disconnect();
-            if let Ok(links) = document().query_selector_all("#poem-list a.poem:nth-child(-n+2)") {
-                for i in 0..links.length() {
+            if let Ok(links) = document().query_selector_all(
+                "#poem-list a.poem, .post-preview, .series-overview, .archive-item",
+            ) {
+                for i in 0..links.length().min(2) {
                     if let Some(link) = links.item(i) {
                         observer.observe(link.unchecked_ref());
                     }
@@ -366,7 +394,29 @@ pub fn mount() {
 
 #[cfg(test)]
 mod tests {
-    use super::reader_path;
+    use super::{canonical, reader_path};
+
+    #[test]
+    fn tag_canonicals_only_decode_plus_signs() {
+        for key in ["c++", "c%2B%2B", "c%2b%2b"] {
+            assert_eq!(
+                canonical(&format!("/tags/{key}/")),
+                "https://iqwqi.win/tags/c++/"
+            );
+        }
+        assert_eq!(
+            canonical("/tags/github%20pages/"),
+            "https://iqwqi.win/tags/github%20pages/"
+        );
+        assert_eq!(
+            canonical("/tags/%E8%AF%8D/"),
+            "https://iqwqi.win/tags/%E8%AF%8D/"
+        );
+        assert_eq!(
+            canonical("/cs/posts/x%2B/"),
+            "https://iqwqi.win/cs/posts/x%2B/"
+        );
+    }
 
     #[test]
     fn only_routes_with_a_shared_reader_surface_swap_in_place() {
@@ -376,6 +426,12 @@ mod tests {
             "/poetry/",
             "/poetry/posts/first/",
             "/poetry/genres/%E8%AF%8D/",
+            "/series/",
+            "/archives/",
+            "/tags/",
+            "/tags/c%2B%2B/",
+            "/tags/github%20pages/",
+            "/tags/%E8%AF%8D/",
         ] {
             assert!(reader_path(path), "{path}");
         }
@@ -384,7 +440,12 @@ mod tests {
             "/poetry/genres/",
             "/poetry/posts/",
             "/poetry/tags/abc/",
-            "/tags/",
+            "/tags",
+            "/tags//",
+            "/tags/rust/other/",
+            "/series/other/",
+            "/archives/#year-2026",
+            "/archives/2026/",
             "/calendar/",
             "/",
         ] {
