@@ -3,7 +3,7 @@ use chrono::{DateTime, FixedOffset};
 use dioxus::prelude::*;
 
 const ART: &str = include_str!("../posts.svg");
-pub fn page(catalog: &[Post], pkg: &str, css: &str) -> Element {
+pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
     let member = |p: &Post| {
         p.record.series.iter().any(|name| {
             catalog
@@ -19,7 +19,7 @@ pub fn page(catalog: &[Post], pkg: &str, css: &str) -> Element {
         ("series", "In series", series),
     ];
     rsx! {
-        {reader::head("Computer Science","Notes on algorithms, programming languages, and systems administration.","/cs/",pkg,css,false)}
+        {reader::head("Computer Science","Notes on algorithms, programming languages, and systems administration.","/cs/",pkg,false)}
         body{ class: reader::SHELL,
             {crate::timer::floating_nav("cs")}
             main{class:"flex-1 pt-24 pb-12","data-reader":"",tabindex:"-1",

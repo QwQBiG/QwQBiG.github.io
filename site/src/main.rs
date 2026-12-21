@@ -6,6 +6,8 @@ mod calendar;
 mod calendar_index;
 mod cards;
 mod content;
+#[cfg(feature = "diagnostics")]
+mod diagnostics;
 mod diagram;
 mod figures;
 mod friends;
@@ -74,6 +76,17 @@ fn page(data: &content::HomeData, pkg: &str, startup: &str, css: &str, passive: 
 }
 
 fn main() -> Result<()> {
+    #[cfg(feature = "diagnostics")]
+    {
+        diagnostics::measure(build)
+    }
+    #[cfg(not(feature = "diagnostics"))]
+    {
+        build()
+    }
+}
+
+fn build() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let root = match args.as_slice() {
         [] => Path::new(content::DEFAULT),
@@ -98,7 +111,11 @@ fn main() -> Result<()> {
     let home_pkg = publish("home")?;
     let gallery_pkg = publish("gallery")?;
     let timer_pkg = publish("timer")?;
-    let reading_pkg = publish("reading")?;
+    let reading_pkg = assets::ReaderAssets::new(
+        publish("reading")?,
+        publish("comments")?,
+        publish("search")?,
+    );
     let calendar_pkg = publish("calendar")?;
     let profile_pkg = publish("profile")?;
     let garden_pkg = publish("garden")?;
@@ -164,7 +181,7 @@ fn main() -> Result<()> {
             "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\" data-home style=\"color-scheme:only light\">{markup}</html>\n"
         ),
     )?;
-    publication::publish(&posts, &poems, &hidden_paths, &reading_pkg)?;
+    publication::publish(&posts, &poems, &hidden_paths, &reading_pkg.reading)?;
     println!(
         "{} posts, {} series, {} tags, {} poems",
         data.posts, data.series, data.tags, data.poems

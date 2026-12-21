@@ -52,8 +52,8 @@ impl Page {
             .ok()?
             .parse_from_string(text, SupportedType::TextHtml)
             .ok()?;
-        let css = "link[rel=stylesheet]";
-        if attr(&next, css, "href")? != attr(&document(), css, "href")?
+        if attr(&next, "#reader-module", "data-revision")?
+            != attr(&document(), "#reader-module", "data-revision")?
             || attr(&next, "link[rel=canonical]", "href")? != canonical(path)
         {
             return None;

@@ -1,6 +1,6 @@
 //! Keep a generated binding and its exact binary together, even across refreshes.
 use anyhow::{Context, Result, ensure};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use bases::Base64;
 use hashcrew::xxhash::Xxh3_128;
 use std::{fs, path::Path};
 
@@ -27,8 +27,16 @@ pub fn startup(input: &Path, entry: &str) -> Result<String> {
         glue.matches(&filename).count() == 1 && !glue.to_lowercase().contains("</script"),
         "Unexpected inline module"
     );
-    let uri = format!("'data:application/wasm;base64,{}'", STANDARD.encode(wasm));
-    Ok(glue.replace(&filename, &uri))
+    let (prefix, suffix) = glue
+        .split_once(&filename)
+        .context("Missing inline WASM URL")?;
+    let mut script = String::with_capacity(glue.len() + wasm.len().div_ceil(3) * 4 + 32);
+    script.push_str(prefix);
+    script.push_str("'data:application/wasm;base64,");
+    Base64::encode_append(&wasm, &mut script);
+    script.push('\'');
+    script.push_str(suffix);
+    Ok(script)
 }
 
 fn version(files: &[(&str, &[u8])]) -> String {
@@ -42,13 +50,49 @@ fn version(files: &[(&str, &[u8])]) -> String {
     format!("{:032x}", hash.digest())
 }
 
+/// All pages sharing a live reader must agree on the optional entry points.
+/// The compatibility key is metadata only, never part of an asset URL.
+pub struct ReaderAssets {
+    pub reading: String,
+    pub comments: String,
+    pub search: String,
+    pub revision: String,
+}
+
+impl ReaderAssets {
+    pub fn new(reading: String, comments: String, search: String) -> Self {
+        let revision = version(&[
+            ("reading", reading.as_bytes()),
+            ("comments", comments.as_bytes()),
+            ("search", search.as_bytes()),
+        ]);
+        Self {
+            reading,
+            comments,
+            search,
+            revision,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn fixture() -> Self {
+        Self::new(
+            "/pkg/test".into(),
+            "/pkg/discussion".into(),
+            "/pkg/lookup".into(),
+        )
+    }
+}
+
 pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("assets");
     let js = format!("{name}.js");
     let wasm = format!("{name}_bg.wasm");
     let mut glue = fs::read_to_string(input.join(&js))?;
     if matches!(
         name,
-        "timer" | "reading" | "gallery" | "calendar" | "profile" | "garden"
+        "timer" | "reading" | "search" | "comments" | "gallery" | "calendar" | "profile" | "garden"
     ) {
         glue = automatic(&glue)?;
     }
@@ -58,7 +102,7 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
         (wasm.as_str(), binary.as_slice()),
     ];
     let mut sheets = Vec::new();
-    let (css, comments, binary_comments, search, binary_search);
+
     if name == "garden" {
         sheets.push((
             "garden.css",
@@ -84,7 +128,7 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
             crate::styles::compact("gallery.css", crate::gallery::CSS)?,
         ));
     } else if name == "reading" {
-        css = [
+        let css = [
             crate::reader::CSS,
             include_str!("../../static/styles/pages/reading/listing.css"),
             include_str!("../../static/styles/pages/reading/series.css"),
@@ -97,27 +141,20 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
         ]
         .join("\n");
         sheets.push(("reading.css", crate::styles::compact("reading.css", &css)?));
-        // Navigation checks reading.css to decide whether it can reuse this
-        // document. Keep both optional modules under that same key.
-        search = automatic(&fs::read_to_string(input.join("search.js"))?)?;
-        binary_search = fs::read(input.join("search_bg.wasm"))?;
-        pair.push(("search.js", search.as_bytes()));
-        pair.push(("search_bg.wasm", &binary_search));
-        comments = automatic(&fs::read_to_string(input.join("comments.js"))?)?;
-        binary_comments = fs::read(input.join("comments_bg.wasm"))?;
+    } else if name == "comments" {
         let style = concat!(
             include_str!("../../static/styles/components/comments/discussion.css"),
             "\n",
             include_str!("../../static/styles/components/comments/composer.css")
         );
-        pair.push(("comments.js", comments.as_bytes()));
-        pair.push(("comments_bg.wasm", &binary_comments));
         sheets.push((
             "comments.css",
             crate::styles::compact("comments.css", style)?,
         ));
     }
     pair.extend(sheets.iter().map(|(name, css)| (*name, css.as_bytes())));
+    #[cfg(feature = "diagnostics")]
+    crate::diagnostics::size(name, pair.iter().map(|(_, bytes)| bytes.len()).sum());
     let id = version(&pair);
     let dir = output.join(&id);
     fs::create_dir_all(&dir)?;
@@ -130,7 +167,13 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
     let manifest = format!("{name}.versions");
     let mut versions = id.clone();
     if let Some(previous) = previous {
-        let old = fs::read_to_string(previous.join(&manifest)).unwrap_or_default();
+        // During the first upgrade both optional entries still live under the
+        // old reader key. Never copy additional files from that directory.
+        let mut old = previous.join(&manifest);
+        if matches!(name, "comments" | "search") && !old.exists() {
+            old = previous.join("reading.versions");
+        }
+        let old = fs::read_to_string(old).unwrap_or_default();
         for key in old.lines().filter(|key| {
             *key != id && key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
         }) {
@@ -166,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn optional_modules_share_the_reader_revision() -> Result<()> {
+    fn optional_modules_change_only_their_own_urls() -> Result<()> {
         let root = std::env::current_exe()?.with_extension("reader-test");
         let output = root.join("pkg");
         fs::create_dir_all(&root)?;
@@ -177,21 +220,59 @@ mod tests {
             )?;
             fs::write(root.join(format!("{entry}_bg.wasm")), [0])?;
         }
-        let first = publish(&root, &output, None, "reading")?;
+        let build = || -> Result<ReaderAssets> {
+            let module = |name| publish(&root, &output, None, name);
+            Ok(ReaderAssets::new(
+                module("reading")?,
+                module("comments")?,
+                module("search")?,
+            ))
+        };
+        let first = build()?;
         fs::write(root.join("comments_bg.wasm"), [1])?;
-        let second = publish(&root, &output, None, "reading")?;
-        assert_ne!(first, second);
-        for (index, url) in [first, second].iter().enumerate() {
-            let dir = root.join(url.trim_start_matches('/'));
-            assert_eq!(fs::read(dir.join("comments_bg.wasm"))?, [index as u8]);
-            assert_eq!(fs::read(dir.join("search_bg.wasm"))?, [0]);
-            assert!(fs::read_to_string(dir.join("search.js"))?.ends_with("await __wbg_init();\n"));
-            assert!(
-                fs::read_to_string(dir.join("comments.js"))?.ends_with("await __wbg_init();\n")
-            );
-            assert!(fs::read_to_string(dir.join("comments.css"))?.contains(".wl-card"));
-            assert!(!fs::read_to_string(dir.join("reading.css"))?.contains(".wl-card"));
+        let second = build()?;
+        assert_ne!(first.revision, second.revision);
+        assert_ne!(first.comments, second.comments);
+        assert_eq!(first.search, second.search);
+        assert_eq!(first.reading, second.reading);
+        fs::write(root.join("reading_bg.wasm"), [2])?;
+        let third = build()?;
+        assert_ne!(second.revision, third.revision);
+        assert_ne!(second.reading, third.reading);
+        assert_eq!(second.search, third.search);
+        assert_eq!(second.comments, third.comments);
+        let dir = |key: &str| root.join(key.trim_start_matches('/'));
+        assert!(!dir(&third.reading).join("comments.js").exists());
+        assert!(
+            fs::read_to_string(dir(&third.comments).join("comments.css"))?.contains(".wl-card")
+        );
+        assert!(!fs::read_to_string(dir(&third.reading).join("reading.css"))?.contains(".wl-card"));
+        assert!(
+            fs::read_to_string(dir(&third.search).join("search.js"))?
+                .ends_with("await __wbg_init();\n")
+        );
+
+        // An open tab from the combined layout can still load its optional entry.
+        let legacy = root.join("legacy");
+        let old_id = "a".repeat(32);
+        let old = legacy.join(&old_id);
+        fs::create_dir_all(&old)?;
+        fs::write(legacy.join("reading.versions"), &old_id)?;
+        for file in [
+            "comments.js",
+            "comments.css",
+            "comments_bg.wasm",
+            "unrelated",
+        ] {
+            fs::write(old.join(file), "legacy")?;
         }
+        publish(&root, &output, Some(&legacy), "comments")?;
+        assert_eq!(
+            fs::read_to_string(output.join(&old_id).join("comments.js"))?,
+            "legacy"
+        );
+        assert!(!output.join(old_id).join("unrelated").exists());
+        fs::remove_dir_all(root)?;
         Ok(())
     }
 

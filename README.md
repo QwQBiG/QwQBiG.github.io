@@ -39,6 +39,7 @@ cargo install static-web-server --version 2.44.4 --locked
 | --- | --- |
 | `./build.sh` | 构建静态站点到 `dist/` |
 | `./build.sh check` | 检查格式、运行原生和 WASM 目标的 Clippy、测试并构建 |
+| `./build.sh bench` 或 `cargo x bench` | 用同一批输入运行三次原生渲染，输出阶段耗时和包大小，保留当前预览 |
 | `./preview.sh` | 构建并启动本地预览 |
 
 在仓库根目录执行 `export PATH="$PWD/tools:$PATH"` 后，也可用 `cargo x build`、`cargo x check` 和 `cargo x preview`。两组命令共用同一个临时目录管理入口。`cargo x clean` 检查清理结果，遇到其他构建的临时目录只报告路径。

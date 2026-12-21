@@ -50,12 +50,16 @@ pub fn render(work: &Path, binary: &Path, content: &Path, bench: bool) -> Result
     let staged = work.join("dist");
     let variants = if bench { 3 } else { 1 };
     for index in 1..=variants {
+        let copy = Instant::now();
         fs::create_dir(&staged)?;
         for dir in ["fonts", "generated", "music", "diagrams", "images"] {
             let source = Path::new("static").join(dir);
             if dir != "images" || source.exists() {
                 run(Command::new("cp").arg("-R").arg(source).arg(&staged))?;
             }
+        }
+        if bench {
+            eprintln!("Copied static files in {:.2?}", copy.elapsed());
         }
         let start = Instant::now();
         run(Command::new(binary)

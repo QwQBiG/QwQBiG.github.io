@@ -43,7 +43,7 @@ fn directory(catalog: &[Post]) -> Vec<Series<'_>> {
     groups
 }
 
-pub(super) fn page(posts: &[Post], pkg: &str, css: &str) -> Element {
+pub(super) fn page(posts: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
     let groups = directory(posts);
     let unique: BTreeSet<_> = groups
         .iter()
@@ -54,7 +54,7 @@ pub(super) fn page(posts: &[Post], pkg: &str, css: &str) -> Element {
     let n = groups.len();
 
     rsx! {
-        {reader::head("Series", "Browse posts by series.", "/series/", pkg, css, false)}
+        {reader::head("Series", "Browse posts by series.", "/series/", pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("series")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
@@ -167,7 +167,8 @@ mod tests {
         assert_eq!(groups[1].members[0].record.title, "Introduction");
         assert_eq!(groups[1].latest.unwrap().record.title, "Update");
         assert!(groups[2].members.is_empty());
-        let html = dioxus_ssr::render_element(page(&posts, "/pkg", "/reading.css"));
+        let html =
+            dioxus_ssr::render_element(page(&posts, &crate::assets::ReaderAssets::fixture()));
         assert!(html.contains("3 posts across 3 series"));
         assert_eq!(html.matches("class=\"series-shortcut\"").count(), 3);
     }

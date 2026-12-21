@@ -141,22 +141,30 @@ jobs:
           grep -Fq 'data-path="/cs/posts/rustseries/rustbasics/"' "$reader"
           grep -Fq 'class="code-search-btn' "$reader"
           grep -Fq 'data-discussion-fallback' "$reader"
+          optional=$(head -n 1 dist/pkg/comments.versions)
+          test "$optional" != "$version"
+          grep -Fq "data-comments=\"/pkg/$optional\"" "$reader"
+          grep -Fq 'data-revision=' "$reader"
           for file in comments.js comments_bg.wasm comments.css; do
-            test -s "dist/pkg/$version/$file"
+            test -s "dist/pkg/$optional/$file"
             if grep -Fq "/$file" "$reader"; then exit 1; fi
           done
-          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$version/comments_bg.wasm"; then
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$optional/comments_bg.wasm"; then
             exit 1
           fi
           search=dist/search/index.html
           grep -Fq 'id="search-input"' "$search"
           grep -Fq 'href="/posts.json"' "$search"
           grep -Fq 'href="/search/"' "$reader"
+          optional=$(head -n 1 dist/pkg/search.versions)
+          test "$optional" != "$version"
+          grep -Fq "data-search=\"/pkg/$optional\"" "$reader"
+          grep -Fq 'data-revision=' "$reader"
           for file in search.js search_bg.wasm; do
-            test -s "dist/pkg/$version/$file"
-            grep -Fq "/pkg/$version/$file" "$search"
+            test -s "dist/pkg/$optional/$file"
+            grep -Fq "/pkg/$optional/$file" "$search"
           done
-          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$version/search_bg.wasm"; then
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$optional/search_bg.wasm"; then
             exit 1
           fi
           if grep -Fq -e '/posts.json' -e '/search.js' -e '/search_bg.wasm' dist/index.html dist/cs/index.html "$reader" "$poem"; then

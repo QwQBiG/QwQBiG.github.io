@@ -79,18 +79,14 @@ pub fn request(name: &str) -> Result<(), JsValue> {
     if doc.get_element_by_id(&module).is_some() {
         return Ok(());
     }
-    let Some(src) = doc
+    let base = doc
         .get_element_by_id("reader-module")
-        .and_then(|s| s.get_attribute("src"))
-    else {
-        return Ok(());
-    };
-    let Some(base) = src
-        .strip_suffix("/reading.js")
-        .filter(|s| s.starts_with("/pkg/"))
-    else {
-        return Ok(());
-    };
+        .and_then(|entry| entry.get_attribute(&format!("data-{name}")))
+        .filter(|url| {
+            url.strip_prefix("/pkg/")
+                .is_some_and(|key| key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+        .ok_or_else(|| JsValue::from_str("Missing reader module URL"))?;
     let head = doc.head().ok_or(JsValue::NULL)?;
     if name == "comments" {
         let style = doc.create_element("link")?;

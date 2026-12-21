@@ -46,7 +46,9 @@
 
 **音频**　[原站](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/components/widgets/MusicWidget.astro#L6-L17)对每种编码分别计算 SHA-256，取十六进制前 12 位。[Rust 首页](../site/src/home/widgets.rs)暂时手写这两个值。实算 MP3 为 `e2b3de65066e`，AAC 为 `c1872a1531e4`，目前均匹配。以后同名换歌若漏改版本，[播放器](../web/home/src/music.rs)仍可能读到旧缓存。迁移时在原生构建阶段按原规则生成，验证未改的格式仍命中缓存、只更新一种格式时只变一个 URL。
 
-**模块**　[静态构建端](../site/src/assets.rs)用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `Xxh3_128` 依次读取绑定文件和 WASM 的名称、长度和最终字节。任一文件改变，两者的 URL 一起切换到 `/pkg/<version>/`。首页和计时器分别计算版本，启动模块直接嵌入首页。哈希只用于缓存版本。
+**模块**　[静态构建端](../site/src/assets.rs)用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `Xxh3_128` 依次读取绑定文件和 WASM 的名称、长度和最终字节。任一文件改变，两者的 URL 一起切换到 `/pkg/<version>/`。阅读、评论、搜索独立计算版本，再把三者的联合版本写入文档。切换页面时，如目标文档版本不同，浏览器重新载入整页。首次从合并版本升级时，保留上一版的可选资源供旧标签页使用。
+
+首页与画廊的启动模块使用 [Bases](https://github.com/fast/bases) 直接向目标字符串追加标准 Base64。和旧实现相比，省去了中间编码字符串和替换时复制整个脚本的步骤。两页产物已按字节比对。
 
 连续构建复用 dist 时，每页保留当前和上一个版本。新建工作区不会自动带回旧文件，正式部署前需单独验证旧 HTML。构建测试覆盖重复输入、单独修改 JS 或 WASM、旧文件清理和无关文件保护。
 
@@ -68,7 +70,7 @@
 
 ## 原生构建诊断
 
-在 `site` 中将 [Fastrace](https://github.com/fast/fastrace) 设为可选依赖，默认关闭。诊断模式分别记录内容解析、页面渲染、索引和资源复制，在构建进程退出前刷新记录。Cargo 编译耗时单独统计。用相同输入对比开关前后的发布文件，确保输出一致，浏览器包不含构建追踪代码。
+在 `site` 中将 [Fastrace](https://github.com/fast/fastrace) 设为可选依赖，默认关闭。执行 `./build.sh bench` 时记录解析、代码高亮、公式、图表、CSS、页面渲染和索引，进程退出前刷新记录。[BSize](https://github.com/fast/bsize) 统计当前各模块的未压缩大小，不包含上版备份。编译与复制资源单独计时。每轮启动新的原生渲染进程，输出随临时目录清理。嵌套阶段的累计耗时会重叠，整个生成过程看 site 一行。
 
 ## 隔离实验记录
 
