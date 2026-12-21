@@ -77,7 +77,7 @@ jobs:
             grep -Fq 'data-reader' "$page"
           done
           reader=dist/cs/posts/rustseries/rustbasics/index.html
-          for entry in home timer gallery calendar reading; do
+          for entry in home timer gallery calendar profile reading; do
             page=dist/index.html
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
             if [ "$entry" = calendar ]; then
@@ -98,6 +98,21 @@ jobs:
               grep -Fq 'href="/gallery/"' dist/index.html
               grep -Fq 'data-photo-wall' "$page"
               diff -qr static/generated/gallery dist/generated/gallery
+            fi
+            if [ "$entry" = profile ]; then
+              page=dist/about/index.html
+              pkg="/pkg/$(head -n 1 dist/pkg/profile.versions)"
+              for route in friends about; do
+                grep -Fq "href=\"/$route/\"" dist/index.html
+                test -s "dist$pkg/$route.css"
+                for asset in "$route.css" profile.js profile_bg.wasm; do
+                  grep -Fq "$pkg/$asset" "dist/$route/index.html"
+                done
+              done
+              grep -Fq 'data-site-details' dist/friends/index.html
+              grep -Fq 'data-copy-site' dist/friends/index.html
+              grep -Fq 'href="/friends/"' "$reader"
+              if grep -Fq "$pkg/" dist/index.html "$reader" "$poem"; then exit 1; fi
             fi
             if [ "$entry" = reading ]; then
               page=$reader
@@ -148,12 +163,21 @@ jobs:
           fi
           poems=$(awk '/^poems:/ {print $2}' site/home.yaml)
           python3 - "$posts" "$poems" <<'PY'
-          import json, sys
+          import json, re, sys
           from collections import Counter
+          from html import unescape
           from pathlib import Path
+          from urllib.parse import unquote
 
           entries = json.loads(Path("dist/posts.json").read_text())
           assert Counter(e["collection"] for e in entries) == {"cs": int(sys.argv[1]), "poetry": int(sys.argv[2])}
+          about = Path("dist/about/index.html").read_text()
+          assert sum(map(int, re.findall(r'data-marks="(\d+)"', about))) == len(entries)
+          links = re.findall(r'<li><a href="([^"]+)"><time ', about)
+          assert Counter(unquote(unescape(url)) for url in links) == Counter(
+              ("https://iqwqi.win" if e.get("live") else "") + f'/{e["collection"]}/{e["slug"]}/'
+              for e in entries
+          )
           paths = set()
           for entry in entries:
               page = Path("dist", entry["collection"], entry["slug"], "index.html")
@@ -163,7 +187,7 @@ jobs:
           PY
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
-            dist/{series,tags,archives,search}/index.html dist/posts.json dist/tags/c++/index.html \
+            dist/{series,tags,archives,search,about,friends}/index.html dist/posts.json dist/tags/c++/index.html \
             dist/poetry/index.html "$genre" "$poem" site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot

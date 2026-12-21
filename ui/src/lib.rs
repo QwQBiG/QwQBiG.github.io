@@ -1,6 +1,7 @@
 //! Shared glass-card motion and page-scoped DOM listeners.
 mod dom;
-pub use dom::{by_id, document, listen, window};
+pub mod footer;
+pub use dom::{by_id, document, focus, listen, scroll_behavior, window};
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{HtmlElement, MediaQueryList, PointerEvent};

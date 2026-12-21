@@ -1,5 +1,7 @@
 use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{Document, Event, EventTarget, HtmlElement, Window};
+use web_sys::{
+    Document, Element, Event, EventTarget, FocusOptions, HtmlElement, ScrollBehavior, Window,
+};
 
 pub fn window() -> Window {
     web_sys::window().expect("browser window")
@@ -24,4 +26,20 @@ pub fn listen(target: &EventTarget, event: &str, f: impl FnMut(Event) + 'static)
         .add_event_listener_with_callback(event, callback.as_ref().unchecked_ref())
         .unwrap();
     callback.forget();
+}
+
+pub fn focus(element: &Element) {
+    if let Some(el) = element.dyn_ref::<HtmlElement>() {
+        let options = FocusOptions::new();
+        options.set_prevent_scroll(true);
+        let _ = el.focus_with_options(&options);
+    }
+}
+
+pub fn scroll_behavior() -> ScrollBehavior {
+    if crate::query("(prefers-reduced-motion: reduce)").matches() {
+        ScrollBehavior::Instant
+    } else {
+        ScrollBehavior::Smooth
+    }
 }

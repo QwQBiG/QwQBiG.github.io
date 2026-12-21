@@ -5,13 +5,10 @@ mod search;
 mod toc;
 
 use std::cell::Cell;
-use ui::{document, listen, window};
+use ui::{document, focus, listen, scroll_behavior as motion, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{
-    Element, Event, FocusOptions, HtmlDialogElement, HtmlElement, HtmlTextAreaElement, MouseEvent,
-    NodeList, ScrollBehavior,
-};
+use web_sys::{Element, Event, HtmlDialogElement, HtmlTextAreaElement, MouseEvent, NodeList};
 
 fn one(selector: &str) -> Option<Element> {
     document().query_selector(selector).ok().flatten()
@@ -23,22 +20,6 @@ fn elements(nodes: NodeList) -> impl Iterator<Item = Element> {
 
 fn target(event: &Event) -> Option<Element> {
     event.target()?.dyn_into().ok()
-}
-
-fn focus(element: &Element) {
-    if let Some(el) = element.dyn_ref::<HtmlElement>() {
-        let options = FocusOptions::new();
-        options.set_prevent_scroll(true);
-        let _ = el.focus_with_options(&options);
-    }
-}
-
-fn motion() -> ScrollBehavior {
-    if ui::query("(prefers-reduced-motion: reduce)").matches() {
-        ScrollBehavior::Instant
-    } else {
-        ScrollBehavior::Smooth
-    }
 }
 
 fn fold(pre: &Element, folded: bool) {

@@ -1,6 +1,6 @@
 # MyWeb-Rust
 
-我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，按系列、标签和月份找文章，点 Poetry 翻诗集，用 Search 搜索文章和诗歌，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。还没迁移的页面继续打开原站。
+我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，按系列、标签和月份找文章，点 Poetry 翻诗集，用 Search 搜索文章和诗歌，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。点导航卡片上的头像可以看历年作品，点 Friends 进入友链。
 
 [手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -43,6 +43,12 @@ cargo install static-web-server --version 2.44.4 --locked
 打开[画廊](http://127.0.0.1:4391/gallery/)，七张照片会从中心依次展开。拖动照片后，同一浏览器下次会把它送回你摆好的位置。点击照片放大，左右滑动或按方向键翻页，按 Esc 关闭。系统开启“减少动态效果”时会直接显示照片墙。
 
 [图片清单](static/generated/gallery/manifest.json)和各尺寸的 AVIF、WebP 已随仓库保存。更新图片时请一起更新清单和对应文件，保留原照片的 `id`，旧布局才能继续使用。
+
+## 个人页与友链
+
+在 [About](http://127.0.0.1:4391/about/) 里，每一圈代表一年，每道刻线对应一篇文章或一首诗。点圆环或下方的年份就能换年。点 View works 翻到当年的作品，复制地址栏里的链接可以分享[某一年](http://127.0.0.1:4391/about/#year-2023)。每张唱片最多六年，写到第七年会自动多一张。
+
+[友链](http://127.0.0.1:4391/friends/)的名单在 [friends.rs](site/src/friends.rs) 的 `FRIENDS` 里。添加站点时填写名称、地址（省略 `https://`）、简介和缩写。点 Copy site details 可复制本站信息，也可以展开 Site details 手动复制。
 
 ## 全站搜索
 
