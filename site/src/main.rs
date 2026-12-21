@@ -10,6 +10,7 @@ mod diagram;
 mod figures;
 mod friends;
 mod gallery;
+mod garden;
 mod home;
 mod listing;
 mod markdown;
@@ -90,6 +91,17 @@ fn main() -> Result<()> {
     let reading_pkg = assets::publish(&input, output, "reading")?;
     let calendar_pkg = assets::publish(&input, output, "calendar")?;
     let profile_pkg = assets::publish(&input, output, "profile")?;
+    let garden_pkg = assets::publish(&input, output, "garden")?;
+    let garden = dioxus_ssr::render_element(garden::page(&garden_pkg));
+    fs::create_dir_all("dist/garden")?;
+    fs::write(
+        "dist/garden/index.html",
+        format!(
+            r#"<!doctype html>
+<html lang="en">{garden}</html>
+"#
+        ),
+    )?;
     let posts = articles::catalog(catalog)?;
     articles::render("/about/", about::page(&profile_pkg, &posts, &poems))?;
     articles::render("/friends/", friends::page(&profile_pkg))?;

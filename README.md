@@ -50,6 +50,12 @@ cargo install static-web-server --version 2.44.4 --locked
 
 [友链](http://127.0.0.1:4391/friends/)的名单在 [friends.rs](site/src/friends.rs) 的 `FRIENDS` 里。添加站点时填写名称、地址（省略 `https://`）、简介和缩写。点 Copy site details 可复制本站信息，也可以展开 Site details 手动复制。
 
+## 植物园
+
+直接打开[今天的温室](http://127.0.0.1:4391/garden/)，或者看看 [2026 年 11 月 7 日的月光仙人掌](http://127.0.0.1:4391/garden/?date=2026-11-07)。点窗边的小访客读便签，点 Save plant 把这一天收进窗台。收藏和印章保存在当前浏览器中。
+
+温室的插画、样式和日期规则沿用 [Daily Green](https://github.com/QwQBiG/daily-green) 的设计，见 [MIT 许可](docs/daily-green-LICENSE.txt)。每日提交和审阅仍由原仓库处理。
+
 ## 全站搜索
 
 打开[搜索](http://127.0.0.1:4391/search/)，点一个系列名，或者输入 `Ｃ＋＋`、`Rust 基础`、`半瓶子醋`。搜索范围包括标题、系列、标签、简介和诗摘。几个词可以分散在不同字段里。读完作品后点浏览器后退，回到刚才的结果和阅读位置。

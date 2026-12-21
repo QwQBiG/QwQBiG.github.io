@@ -6,7 +6,7 @@
 
 ## 架构决策
 
-1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、`/search/`、`/about/`、`/friends/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
+1. 原生 Rust 使用 Dioxus 组件和 dioxus-ssr 输出 `/`、`/timer/`、`/gallery/`、`/calendar/`、`/cs/`、`/poetry/`、`/series/`、`/tags/`、`/archives/`、`/search/`、`/about/`、`/friends/`、`/garden/`、各标签和体裁的列表及公开作品路径。路由由内容清单枚举，部署只需要静态文件。
 2. 浏览器只接收静态文档、CSS、媒体及当前页面的交互模块。用 Rust、wasm-bindgen、web-sys 为现有节点绑定行为，避免为 11 个首页区域重建整页或把构建期依赖带入 WASM。用标准 HTML 链接和浏览器原生媒体能力兜底。
 3. 资源在本项目独立保存，复用原图的多分辨率版本和本地字体。首页只预加载首张立绘和关键字体。后续表情按屏幕尺寸加载，切换前解码。音乐要在用户手势内启动，禁止自动出声。
 4. 内容与 UI 分离。静态页面在构建时生成，站内检索在浏览器本地完成。文章、诗歌统计与索引共用 Rust 内容模型，保留历史链接、评论路径及 Markdown。
@@ -25,6 +25,7 @@ site/src/articles.rs + listing.rs + reader.rs ├─ dist/cs/**/index.html
 site/src/browse.rs + browse/ + listing.rs    ├─ dist/{series,tags,archives}/**/index.html
 site/src/search.rs                           ├─ dist/search/index.html + dist/posts.json
 site/src/about.rs + friends.rs + profile.rs  ├─ dist/{about,friends}/index.html
+site/src/garden.rs + garden/                 ├─ dist/garden/index.html
 site/src/poetry.rs + poetry/ + reader.rs     └─ dist/poetry/**/index.html
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
@@ -35,6 +36,7 @@ reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.was
 search-browser/ + ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
 profile-browser/ + ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
+garden-browser/ + ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
 static/              → dist/{fonts,generated,music,diagrams}
 ```
 
@@ -52,6 +54,7 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `calendar-browser/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
 | `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
 | `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
+| `site/src/garden.rs`、`garden-browser/src/` | 预渲染温室和控件。浏览器按日期绘制植物、天气与访客，处理浇水、寻宝和收藏 |
 | `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
 | `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
 | `site/src/search.rs`、`search-browser/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
@@ -99,6 +102,14 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 唱片和年份按钮共用 `#year-YYYY` 锚点。加载期间用 `:target` 和 `:has()` 选中对应的唱片、轨道和清单。模块就绪后，选年通过 History API 写入地址并转动反光层，保留各年已展开的清单。刷新或返回时按地址恢复。切换唱片时，若焦点在旧唱片内，焦点随之移到新盘的年份按钮。
 
 友链的站点信息和复制文本使用同一份数据。模块绑定点击事件后才启用复制按钮。剪贴板调用失败时展开原生 `details`，连续点击只显示最后一次操作的结果。
+
+## 植物园
+
+独立地址 `/garden/` 沿用 Daily Green 的日期参数 `?date=YYYY-MM-DD`。未指定日期或日期无效时，使用上海当天的日期。RustCrypto 的 `sha2` 保留原版 v1 种子与取值顺序，确保旧链接、叶片数和印章能对应到原来那一天。日期计算和插画生成均在本地完成，页面无需访问 GitHub。
+
+同源下继续读写 `daily-green-greenhouse-v1` 和 `daily-green-visitors-v1`，分别保存最多 48 个收藏日期和四位访客的初遇日期。翻页只更新场景、标本和当前日期标识。存储不可用时，收藏在本次打开期间仍可使用。
+
+温室使用独立的样式、SVG 场景和 WASM 入口，不引入博客导航或阅读模块。部署时由静态服务器同时提供 HTML 和版本目录中的资源，单独下载 HTML 无法运行。
 
 ## 阅读系统
 
@@ -151,6 +162,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 7. **系列、标签和归档**。已接入阅读系统，使用同一份公开内容索引。
 8. **全站搜索**。已接入文章和诗歌检索，文章内的代码搜索独立运行。
 9. **个人页与友链**。已接入唱片选年、年度作品清单和友链资料复制。
-10. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+10. **植物园**。已接入独立温室和旧日期链接，保留 Daily Green 的收藏与印章。
+11. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
 
 目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。

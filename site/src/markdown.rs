@@ -226,6 +226,7 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
                         | "/poetry/"
                         | "/calendar/"
                         | "/gallery/"
+                        | "/garden/"
                 ) || is_local(path);
                 destination(dest_url, local);
             }
