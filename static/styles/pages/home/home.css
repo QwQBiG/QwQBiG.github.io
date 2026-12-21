@@ -373,13 +373,6 @@ home-clock[data-clock]:not([data-ticking]) .clock-seconds[data-clock] {
   outline: 2px solid #8b5cf6;
   outline-offset: 3px;
 }
-.volume-slider[data-music] {
-  background: #0000000f;
-  box-shadow: inset 1px 1px 2px #00000014;
-}
-.volume-fill[data-music] {
-  background: linear-gradient(90deg,#a78bfa,#f472b6);
-}
 [data-home] {
   margin: 0;
   padding: 0;
@@ -579,11 +572,6 @@ body:has(#navCard.nav-card-layout-change) {
   backface-visibility: hidden;
   perspective: 1000px;
 }
-.nav-card-moving[data-home] {
-  will-change: transform,opacity;
-  transition: transform .5s cubic-bezier(.22,1,.36,1),opacity .4s ease-out;
-  transform: translateZ(0);
-}
 #navCard[data-home].nav-card-layout-change .glass-card[data-home] {
   animation: navCardPadding .7s cubic-bezier(.34,1.56,.64,1) forwards;
   will-change: padding;
@@ -770,9 +758,6 @@ body:has(#navCard.nav-card-layout-change) {
     display: none;
   }
 }
-.nav-card-moving[data-home] .glass-card[data-home] {
-  animation: navGlowPulse .7s ease-out;
-}
 html[data-home-return-motion] #navCard[data-home] {
   position: fixed!important;
   top: 16px!important;
@@ -817,26 +802,6 @@ html[data-home-return-motion] #navCard[data-home] .nav-link[data-home] span[data
 }
 #navCard[data-home][data-home-return-reset] [data-home] {
   transition: none!important;
-}
-@keyframes navGlowPulse {
-  0% {
-    box-shadow: 0 20px 40px -15px #00000026,0 40px 60px -20px #0000001a,inset 0 1px 1px #ffffffb3;
-  }
-  50% {
-    box-shadow: 0 30px 60px -15px #8b5cf64d,0 50px 80px -20px #8b5cf633,inset 0 1px 1px #ffffffe6,0 0 30px #8b5cf666;
-  }
-  to {
-    box-shadow: 0 20px 40px -15px #00000026,0 40px 60px -20px #0000001a,inset 0 1px 1px #ffffffb3;
-  }
-}
-.page-fade-out[data-home] {
-  animation: fadeOut .4s ease-out forwards;
-}
-@keyframes fadeOut {
-  to {
-    opacity: 0;
-    transform: scale(.98);
-  }
 }
 
 /* A normal link remains usable if the optional interaction bundle is unavailable. */

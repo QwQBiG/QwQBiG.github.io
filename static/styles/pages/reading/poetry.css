@@ -1,4 +1,4 @@
-/* Reading page from MyWeb 0c220e6, scoped to the poem card. */
+/* Styles scoped to the poem card. */
 .poetry-reader { max-width: 56rem; }
 .poetry-article header { text-align: center; margin-bottom: 3rem; }
 .poetry-article h1 {
