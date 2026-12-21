@@ -1,0 +1,3 @@
+# Compatibility entry points. The build implementation lives in tools/xtask.
+/build.sh -linguist-detectable
+/preview.sh -linguist-detectable

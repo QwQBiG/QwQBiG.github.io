@@ -7,13 +7,16 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[lints]
+workspace = true
+
 [dependencies]
-ui = { path = "../ui" }
-asyncband = { version = "=0.8.1", features = ["singleflight"] }
-wasm-bindgen = "=0.2.130"
-wasm-bindgen-futures = "0.4"
-js-sys = "0.3"
-web-sys = { version = "0.3", features = [
+ui.workspace = true
+asyncband = { workspace = true, features = ["singleflight"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
   "Window", "Document", "Element", "Event", "EventTarget", "Node", "NodeList", "Location",
   "Url", "MessageEvent", "Storage", "StorageEvent", "Navigator", "HtmlElement", "HtmlInputElement",
   "HtmlTextAreaElement", "HtmlDialogElement", "HtmlImageElement", "HtmlLinkElement", "StyleSheet", "CssStyleSheet", "CssRuleList",
