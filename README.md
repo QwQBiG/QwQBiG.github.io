@@ -1,10 +1,10 @@
 # QwQBiG's World
 
+[![GitHub Pages 发布状态][pages-status]](https://github.com/QwQBiG/QwQBiG.github.io/actions/workflows/deploy.yml)
 [![Rust 工具链][rust-version]](https://github.com/rust-lang/rust)
 [![Dioxus 版本][dioxus-version]](https://github.com/DioxusLabs/dioxus)
-[![wasm-bindgen 版本][bindgen-version]](https://github.com/wasm-bindgen/wasm-bindgen)
 [![Asyncband 版本][asyncband-version]](https://github.com/apache/asyncband)
-[![GitHub Pages 发布状态][pages-status]](https://github.com/QwQBiG/QwQBiG.github.io/actions/workflows/deploy.yml)
+[![wasm-bindgen 版本][bindgen-version]](https://github.com/wasm-bindgen/wasm-bindgen)
 
 我是 iqwqi。我把写程序时碰到的问题记在这里，也把这些年写的诗收进了《随吐集》。
 
@@ -70,8 +70,8 @@ draft: true
 
 本站原创源码采用 [Apache License 2.0](LICENSE)。文章、诗歌、图片和音乐等内容的权利归各自作者或权利人所有。另见[版权说明](NOTICE)、[字体许可](static/fonts/licenses/)和[第三方许可](static/licenses/)。
 
+[pages-status]: https://img.shields.io/github/actions/workflow/status/QwQBiG/QwQBiG.github.io/deploy.yml?branch=main&label=Pages&labelColor=39364D
 [rust-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/rust-toolchain.toml&query=$.toolchain.channel&label=Rust&labelColor=39364D&color=B74C32
 [dioxus-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/site/Cargo.toml&query=$.dependencies.dioxus.version&label=Dioxus&labelColor=39364D&color=B23D78
-[bindgen-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/Cargo.toml&query=$.workspace.dependencies.wasm-bindgen&label=wasm-bindgen&labelColor=39364D&color=6551BC
-[asyncband-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/Cargo.toml&query=$.workspace.dependencies.asyncband&label=Asyncband&labelColor=39364D&color=246C89
-[pages-status]: https://img.shields.io/github/actions/workflow/status/QwQBiG/QwQBiG.github.io/deploy.yml?branch=main&label=Pages&labelColor=39364D&logo=github&logoColor=white
+[asyncband-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/Cargo.toml&query=$.workspace.dependencies.asyncband&label=Asyncband&labelColor=39364D&color=6551BC
+[bindgen-version]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/QwQBiG/QwQBiG.github.io/main/Cargo.toml&query=$.workspace.dependencies.wasm-bindgen&label=wasm-bindgen&labelColor=39364D&color=246C89
