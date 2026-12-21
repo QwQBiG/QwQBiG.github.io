@@ -1,6 +1,6 @@
 # Rust 技术选型与实验
 
-迁移采用 [Apache Asyncband](https://github.com/apache/asyncband/tree/v0.8.1) 协调浏览器中的异步任务，采用 [FastLabs](https://github.com/fast) 的 Hashcrew 和 Fastrace 处理构建期的资源版本与耗时分析。各库随对应模块接入。[架构文档](../ARCHITECTURE.md)列出分工和迁移顺序。
+迁移采用 [Apache Asyncband](https://github.com/apache/asyncband/tree/v0.8.1) 协调浏览器中的异步任务，采用 [FastLabs](https://github.com/fast) 的 Hashcrew 和 Fastrace 处理构建期的资源版本与耗时分析。各库随对应模块接入。[架构文档](architecture.md)列出分工和迁移顺序。
 
 下文以 [Rust 首页](https://github.com/QwQBiG/MyWeb-Rust/tree/5cf1d69) 和 [Astro 原站](https://github.com/QwQBiG/QwQBiG.github.io/tree/0c220e6) 为对照。隔离实验只验证了库的行为，实际加载速度要等页面接入后再测。
 
@@ -31,7 +31,7 @@
 
 这是脚本层的任务数。浏览器如何调度网络和解码、真机上多久能看清图片，仍须单独测量。原站[已经共享同一图片的解码结果](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/gallery-images.ts#L33-L81)，迁移时应保留。
 
-[Rust 版调度器](../gallery-browser/src/images.rs)已接入同一批图片。拦住高清图的响应，分别让缩略图正常加载、超时或全部失败，点击前都只有两张高清图开始请求。点击第七张时，它可以马上发起请求。实测条件见[画廊验证](verification.md#画廊)。
+[Rust 版调度器](../web/gallery/src/images.rs)已接入同一批图片。拦住高清图的响应，分别让缩略图正常加载、超时或全部失败，点击前都只有两张高清图开始请求。点击第七张时，它可以马上发起请求。实测条件见[画廊验证](verification.md#画廊)。
 
 ### Rust 版的调度规则
 
@@ -44,7 +44,7 @@
 
 ## 让缓存跟随文件变化
 
-**音频**　[原站](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/components/widgets/MusicWidget.astro#L6-L17)对每种编码分别计算 SHA-256，取十六进制前 12 位。[Rust 首页](../site/src/home/widgets.rs)暂时手写这两个值。实算 MP3 为 `e2b3de65066e`，AAC 为 `c1872a1531e4`，目前均匹配。以后同名换歌若漏改版本，[播放器](../browser/src/music.rs)仍可能读到旧缓存。迁移时在原生构建阶段按原规则生成，验证未改的格式仍命中缓存、只更新一种格式时只变一个 URL。
+**音频**　[原站](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/components/widgets/MusicWidget.astro#L6-L17)对每种编码分别计算 SHA-256，取十六进制前 12 位。[Rust 首页](../site/src/home/widgets.rs)暂时手写这两个值。实算 MP3 为 `e2b3de65066e`，AAC 为 `c1872a1531e4`，目前均匹配。以后同名换歌若漏改版本，[播放器](../web/home/src/music.rs)仍可能读到旧缓存。迁移时在原生构建阶段按原规则生成，验证未改的格式仍命中缓存、只更新一种格式时只变一个 URL。
 
 **模块**　[静态构建端](../site/src/assets.rs)用 [Hashcrew](https://github.com/fast/hashcrew/tree/v0.3.0) 的 `Xxh3_128` 依次读取绑定文件和 WASM 的名称、长度和最终字节。任一文件改变，两者的 URL 一起切换到 `/pkg/<version>/`。首页和计时器分别计算版本，启动模块直接嵌入首页。哈希只用于缓存版本。
 
@@ -60,7 +60,7 @@
 
 ## 计时器与播放器
 
-[计时器](../timer-browser/src/lib.rs)使用 [watch](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/watch/mod.rs#L18-L39) 在同一页面内分发最新状态。控件订阅模式、截止时间和暂停状态，表盘每次刷新按当前时间计算数字。播放器目前仍由原生媒体事件同步，后续再接入播放状态订阅。
+[计时器](../web/timer/src/lib.rs)使用 [watch](https://github.com/apache/asyncband/blob/v0.8.1/asyncband/src/watch/mod.rs#L18-L39) 在同一页面内分发最新状态。控件订阅模式、截止时间和暂停状态，表盘每次刷新按当前时间计算数字。播放器目前仍由原生媒体事件同步，后续再接入播放状态订阅。
 
 `watch` 会合并中间更新。每次点击和到点提示单独处理，播放仍在用户手势中启动。计时器保留[单调时钟和恢复逻辑](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/focus-timer.ts#L33-L45)、`iqwqi.focus-timer.v1` 和跨标签页存储事件。浏览器继续使用原生时钟。[Fastant](https://github.com/fast/fastant/blob/08e79814d392d4f5c2cd7662ce1485f57f684db5/src/lib.rs#L49-L82) 的硬件计数器加速仅适用于 Linux x86 系列平台。
 

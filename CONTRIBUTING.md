@@ -6,7 +6,7 @@ Keep each change small enough to test and revert on its own. Use English for iss
 
 Use the [selected libraries](docs/library-review.md) when implementing the corresponding features. For new work, look first at [Apache Asyncband](https://github.com/apache/asyncband) for coordination between tasks and [FastLabs](https://github.com/fast) for reusable Rust libraries, tooling and engineering practices. Prefer a maintained upstream implementation over duplicating it locally.
 
-Enable only the features the module uses. Keep build tools out of browser bundles. If a platform constraint, a compatibility requirement or measured overhead calls for a different approach, explain the trade-off in the pull request. Update the [architecture guide](ARCHITECTURE.md) when the choice changes.
+Enable only the features the module uses. Keep build tools out of browser bundles. If a platform constraint, a compatibility requirement or measured overhead calls for a different approach, explain the trade-off in the pull request. Update the [architecture guide](docs/architecture.md) when the choice changes.
 
 ## From issue to merge
 

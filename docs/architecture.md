@@ -30,15 +30,15 @@ site/src/poetry.rs + poetry/ + reader.rs     ├─ dist/poetry/**/index.html
 site/src/figures.rs + figures/svg.rs         ├─ dist/diagrams/mermaid-<hash>.svg
 site/src/publication.rs + publication/       └─ dist/{rss.xml,sitemap-index.xml,sitemap-0.xml,robots.txt,404.html,ZhenXun.png}
 
-browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
-timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
-calendar-browser/ + ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
-gallery-browser/ + ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
-reading-browser/ + ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
-search-browser/ + ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
-comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
-profile-browser/ + ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
-garden-browser/ + ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
+web/home/ + web/ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
+web/timer/ + web/ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
+web/calendar/ + web/ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
+web/gallery/ + web/ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
+web/reading/ + web/ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
+web/search/ + web/ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
+web/comments/ + web/ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
+web/profile/ + web/ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
+web/garden/ + web/ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
 static/              → dist/{fonts,generated,music,diagrams,images}
 ```
 
@@ -49,31 +49,31 @@ static/              → dist/{fonts,generated,music,diagrams,images}
 | `site/src/publication.rs`、`publication/` | 核对成品页面和作品路径，生成 RSS、站点地图、爬虫规则和 404 页面，复制分享图 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
 | `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集、技术文章、个人页和友链 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
-| `startup/src/lib.rs` | 首页先显示本地时间和月份，响应播放、立绘和翻月。主模块接管后解除临时监听，失败时恢复原生播放器 |
+| `web/startup/src/lib.rs` | 首页先显示本地时间和月份，响应播放、立绘和翻月。主模块接管后解除临时监听，失败时恢复原生播放器 |
 | `site/src/assets.rs` | 分别为首页和画廊内嵌启动模块，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
-| `ui/src/` | 共享 DOM 事件绑定、玻璃卡片倾斜、焦点、滚动和页脚返回顶部行为 |
+| `web/ui/src/` | 共享 DOM 事件绑定、玻璃卡片倾斜、焦点、滚动和页脚返回顶部行为 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |
-| `timer-browser/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
+| `web/timer/src/` | 状态机、存档、跨标签同步、计时调度、表盘和 Web Audio 提示 |
 | `site/src/calendar.rs`、`calendar_index.rs` | 渲染山水插图、日历和阅读栏，按发表时间合并文章与诗摘 |
-| `calendar-browser/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
+| `web/calendar/src/` | 按本地日期标注月历、处理键盘与触控、恢复阅读位置 |
 | `site/src/gallery.rs` | 从本地图片清单生成照片链接、首图预加载和各尺寸候选。布局和浏览器选图共用一组断点 |
-| `gallery-browser/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
-| `site/src/garden.rs`、`garden-browser/src/` | 预渲染温室和控件。浏览器按日期绘制植物、天气与访客，处理浇水、寻宝和收藏 |
+| `web/gallery/src/` | 恢复照片位置、调度解码，处理拖动、放大和触摸翻页 |
+| `site/src/garden.rs`、`web/garden/src/` | 预渲染温室和控件。浏览器按日期绘制植物、天气与访客，处理浇水、寻宝和收藏 |
 | `site/src/poetry.rs`、`poetry/` | 按发表时间排列体裁，置顶只影响诗集和体裁内的作品顺序。通过共享 Markdown 渲染器输出诗行、段落和长文 |
-| `reading-browser/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
-| `site/src/search.rs`、`search-browser/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
+| `web/reading/src/` | 诗歌和文章导航、诗题与诗摘筛选、代码搜索、目录、图表交互，按需加载全站搜索和讨论区 |
+| `site/src/search.rs`、`web/search/src/` | 生成公开索引，在本地匹配、排序、高亮，恢复当前历史条目的查询和焦点 |
 | `site/src/about.rs`、`about/`、`friends.rs` | 从公开作品生成唱片、年份索引和作品清单，从友链名单生成站点卡片 |
-| `site/src/profile.rs`、`profile-browser/src/` | 共用一份交互模块，分别加载个人页或友链样式。只在个人页预加载封面 |
-| `comments-browser/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
-| `browser/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
-| `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
-| `browser/src/date.rs` | 与启动入口共用 `ui/src/home_date.rs` 的月份运算和日期格式。启动期间把已选月份存在标题上，主模块只接收最终选择，手机日历到视口附近再填充 |
-| `browser/src/motion.rs` | 处理玻璃卡片倾斜、圆环跟随、导航转场和返回时的动画清理，尊重减少动态效果偏好 |
-| `build.sh` | 编译 WASM、准备资源、执行渲染。在独立临时目录完成渲染和检查，成功后替换预览，退出时清理中间文件 |
+| `site/src/profile.rs`、`web/profile/src/` | 共用一份交互模块，分别加载个人页或友链样式。只在个人页预加载封面 |
+| `web/comments/src/` | Waline 会话、评论读写、附件、折叠回复和手机编辑器 |
+| `web/home/src/portrait.rs` | 选择合适的图片尺寸，解码后用两层图片做 220 ms 交叉淡化。快速点击以最后一次请求为准 |
+| `web/home/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
+| `web/home/src/date.rs` | 与启动入口共用 `web/ui/src/home_date.rs` 的月份运算和日期格式。启动期间把已选月份存在标题上，主模块只接收最终选择，手机日历到视口附近再填充 |
+| `web/home/src/motion.rs` | 处理玻璃卡片倾斜、圆环跟随、导航转场和返回时的动画清理，尊重减少动态效果偏好 |
+| `tools/xtask/` | 编译 WASM、准备资源、执行渲染。在独立临时目录完成渲染和检查，成功后替换预览，退出时清理中间文件 |
 
 ## 内容与静态产物
 
-`./build.sh` 默认从 [src/content](src/content/) 读取完整内容。可选的 `CONTENT_DIR` 替换本次构建的输入根目录，两种方式共用同一条处理路径。根目录下需要同时有 `cs/` 和 `poetry/`。文件格式和图表示例见[写文章和诗](README.md#写文章和诗)。
+`./build.sh` 默认从 [src/content](../src/content/) 读取完整内容。可选的 `CONTENT_DIR` 替换本次构建的输入根目录，两种方式共用同一条处理路径。根目录下需要同时有 `cs/` 和 `poetry/`。文件格式和图表示例见[写文章和诗](../README.md#写文章和诗)。
 
 - **作品路径**　技术文章和诗歌分别放在 `cs/posts/` 和 `poetry/posts/`。技术文章目录下的 `index.md` 或 `_index.md` 对应所在系列的路径。日期接受 `YYYY-MM-DD`（UTC 零点）或带时区的 RFC 3339 时间。无效日期、重复路径、空标题或缺少正文会让构建失败，系列目录可省略正文。
 - **可见性**　`draft: true` 跳过生成。`hidden: true` 保留直达页并设置 `noindex, nofollow`。站内导航切换和后退时同步更新该标记。统计、日历、目录、个人页、搜索和 RSS 只读取公开作品。隐藏页面仍可通过链接访问，仓库里的 Markdown 也公开可见。
@@ -136,7 +136,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 - **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。公式转换失败时报告错误，保留上次成功的预览。
 - **Mermaid**　现有 12 处图块通过源码指纹复用 11 份已校对的静态 SVG。新增或修改的图块由构建端的 `mmdflux` 渲染，支持流程图、时序图、类图和状态图的常用语法。拒绝 `click` 指令、未闭合的流程图子图和解析器警告。`roxmltree` 校验输出的元素、属性、文字和尺寸，再按最终 SVG 的内容指纹生成文件名。页面预留图像尺寸，旧图和新图共用缩放与全屏操作。浏览器无需加载 Mermaid。图表错误会中止构建并标出作品路径和图块序号。
 - **长代码**　每行用一个容器承载行号、选中状态和高亮片段。同一行内的相邻同类片段可合并，配对括号单独保留。32 行起，构建端写入实际显示行数。支持 `content-visibility` 和固有尺寸的屏幕浏览器按行高和内边距预留高度，工具栏与标题保持正常排版。代码行不自动折行，修改行距和内边距需同步检查预留高度。搜索用小写文本匹配，按原始 UTF-8 字节边界标记结果。
-- **手写 HTML**　[正文标记模块](site/src/markdown/markup.rs) 只处理 Markdown 中的作者标记。构建时用 `html5gum` 解析块级标签和属性，按允许的结构重新输出。脚本、事件属性、未知标签与任意样式保留为文本。行内排版标签在段落或单元格内配对，代码示例与泛型尖括号保留原文。
+- **手写 HTML**　[正文标记模块](../site/src/markdown/markup.rs) 只处理 Markdown 中的作者标记。构建时用 `html5gum` 解析块级标签和属性，按允许的结构重新输出。脚本、事件属性、未知标签与任意样式保留为文本。行内排版标签在段落或单元格内配对，代码示例与泛型尖括号保留原文。
 - **协议图与宽内容**　IPv4、UDP、TCP 使用同一套 32 位网格。字段百分比转换为整数位宽，位号定位到对应的列。已有名称的表格滚动区沿用原标签，普通表格自动加一层容器。行内公式与独立公式共用一个只读转换器，每个表达式使用独立状态。页面布局及滚动交给浏览器，离开时只缓存发生横移的元素和偏移，随本次阅读历史恢复。
 - **诗歌**　构建时复用文章的页面外壳与讨论区。诗摘保留换行，日历单独折叠空白。诗集按需建立标题和诗摘索引，只在前两张卡片可见并停留时预取。筛选词存入各自的历史记录。Waline 请求沿用原客户端解码一次后的路径，规范链接保留 URL 编码。
 - **导航**　阅读区共用基础样式和阅读入口，讨论区按需加载。预取和点击通过 Asyncband singleflight 合并。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
@@ -156,7 +156,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 
 迁移以下功能时直接采用表中的选型。开发新功能时，异步任务协调优先复用 [Apache Asyncband](https://github.com/apache/asyncband)，通用库、开发工具和工程实践优先从 [FastLabs](https://github.com/fast) 选取。上游已有合适实现时，站点只负责业务逻辑和浏览器适配。
 
-构建与运行模块见 [Cargo 工作区](Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
+构建与运行模块见 [Cargo 工作区](../Cargo.toml)。浏览器端按页面启用所需功能，原生构建工具留在构建端。
 
 | 模块 | 选型 | 职责 |
 | --- | --- | --- |
@@ -166,12 +166,12 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 | 资源版本 | Hashcrew `xxh3_128` | 为配套的浏览器模块文件生成目录版本，匹配旧图源码，为新图生成文件名。音频继续沿用原站的 SHA-256 版本规则 |
 | 构建诊断 | Fastrace | 按需开启原生构建追踪，分别观察内容解析、渲染、索引和资源复制 |
 
-[技术选型与实验](docs/library-review.md)记录了各模块的实现约束、原站对照数据和验收方法。[贡献指南](CONTRIBUTING.md)已采纳 FastLabs Rust Style 的异步测试建议。
+[技术选型与实验](library-review.md)记录了各模块的实现约束、原站对照数据和验收方法。[贡献指南](../CONTRIBUTING.md)已采纳 FastLabs Rust Style 的异步测试建议。
 
 ## 迁移顺序
 
 1. **首页**。保留现有 DOM 层级和 924px 断点。下一项是真机核验 iOS 音频许可、Android 低端设备和弱网首次操作。
-2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](docs/verification.md)，仍需用真机核对锁屏唤醒和音频权限。
+2. **计时器**。三种模式已接入。桌面和触控模拟结果见[验证记录](verification.md)，仍需用真机核对锁屏唤醒和音频权限。
 3. **阅读系统**。技术文章和系列阅读已接入。下一步用真机和隔离服务验证 OAuth 跳转、软键盘、真实写入和长时间阅读的内存占用。
 4. **画廊**。照片墙、入场、拖动和预览已接入。仍需核验手机浏览器回收图片后的重解码和低内存设备的手势表现。
 5. **四季阅读日历**。日历已接入，作品链接指向本次生成的阅读页面。

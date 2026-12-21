@@ -2,13 +2,24 @@
 
 这是[我的博客](https://iqwqi.win/)的 Rust 版。文章、诗歌和静态资源都在这个仓库里，下载后就能独立构建。现在可以从首页点 Posts 看技术文章，按系列、标签和月份找文章，点 Poetry 翻诗集，用 Search 搜索文章和诗歌，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。点导航卡片上的头像可以看历年作品，点 Friends 进入友链。
 
-[手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
+[手机长图](docs/mobile.png) · [架构与迁移顺序](docs/architecture.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
 ![桌面首页，中央立绘周围是导航、日历、最新文章和音乐播放器](docs/desktop.png)
 
+## 项目结构
+
+| 目录 | 内容 |
+| --- | --- |
+| [src/content](src/content/) | 技术文章和诗歌的 Markdown 原稿 |
+| [site](site/src/) | 内容解析、页面渲染和静态发布 |
+| [web](web/) | 独立的 WASM 页面模块、首屏交互和共用 UI |
+| [static](static/) | 样式、字体、图片、音乐和校对过的图表 |
+| [tools/xtask](tools/xtask/) | 原生 Rust 构建、检查与预览工具 |
+| [docs](docs/) | 架构、选型和双端验证记录 |
+
 ## 本地预览
 
-Dioxus 在构建时生成静态 HTML。首页的[启动模块](startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击和切换日历月份。页面交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
+Dioxus 在构建时生成静态 HTML。首页的[启动模块](web/startup/src/lib.rs)随文档一起送到浏览器，主模块还在下载时就能播放音乐、记住立绘点击和切换日历月份。页面交互都用 Rust 编写，构建时会生成浏览器加载 WebAssembly 用的 JavaScript。
 
 使用 Rust 1.100.1 和下列工具即可复现本地构建。无需 Node.js 或原站仓库。安装 Binaryen 后，脚本会自动调用 `wasm-opt` 压缩 WASM。
 
@@ -29,6 +40,8 @@ cargo install static-web-server --version 2.44.4 --locked
 | `./build.sh` | 构建静态站点到 `dist/` |
 | `./build.sh check` | 检查格式、运行原生和 WASM 目标的 Clippy、测试并构建 |
 | `./preview.sh` | 构建并启动本地预览 |
+
+在仓库根目录执行 `export PATH="$PWD/tools:$PATH"` 后，也可用 `cargo x build`、`cargo x check` 和 `cargo x preview`。两组命令共用同一个临时目录管理入口。`cargo x clean` 检查清理结果，遇到其他构建的临时目录只报告路径。
 
 每次构建都在临时目录里生成整个站点，成功后替换 `dist/`，失败时保留上一版预览。请把改动写在源文件里，别直接编辑 `dist/`。脚本退出时会清理本次编译的临时文件，下次编译会花更多时间。
 

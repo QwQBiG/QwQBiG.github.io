@@ -1,10 +1,23 @@
 [workspace]
-members = ["site", "startup", "ui", "browser", "timer-browser", "reading-browser", "search-browser", "comments-browser", "gallery-browser", "calendar-browser", "profile-browser", "garden-browser"]
+members = ["site", "web/*", "tools/xtask"]
 resolver = "3"
 
 [workspace.package]
 edition = "2024"
 publish = false
+
+[workspace.dependencies]
+asyncband = "=0.8.1"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ui = { path = "web/ui" }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = "0.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
 
 [profile.dev]
 debug = 0
