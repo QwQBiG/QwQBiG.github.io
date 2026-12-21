@@ -144,7 +144,6 @@ pub(super) fn publish(
         articles::render(&group.href, detail(&group, pkg, css))?;
         pages.insert(group.href);
     }
-    articles::finish_routes("dist/pkg/tags.routes", &pages, &["/tags/"])?;
     Ok(pages)
 }
 
@@ -163,7 +162,7 @@ mod tests {
             pin: false,
             mood: vec![],
             excerpt: Some(excerpt.into()),
-            body: None,
+            body: String::new(),
         };
         let a = poem(
             "/poetry/posts/a/",

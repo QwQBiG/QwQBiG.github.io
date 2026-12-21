@@ -10,14 +10,14 @@ Enable only the features the module uses. Keep build tools out of browser bundle
 
 ## From issue to merge
 
-The [standalone homepage build](https://github.com/QwQBiG/MyWeb-Rust/issues/1) is an example of one change that crosses the content and build layers.
+The [local Markdown library](https://github.com/QwQBiG/MyWeb-Rust/issues/41) is an example of one change that crosses the content and build layers.
 
 | Item | Convention | Example |
 | --- | --- | --- |
-| Issue | Describe one observable outcome | Build the Rust homepage from a fresh clone |
-| Branch | Use a short area and a lowercase, hyphenated name | `homepage/static-build` |
-| Commit | Start with a verb and reference the issue | `Read a public snapshot when no content directory is supplied (#1)` |
-| Pull request | Summarize the result and link the issue in the body | `Build the homepage without a second checkout` |
+| Issue | Describe one observable outcome | Read every published article from a fresh clone |
+| Branch | Use a short area and a lowercase, hyphenated name | `build/standalone-site` |
+| Commit | Start with a verb and reference the issue | `Build all article and poem pages from local Markdown (#41)` |
+| Pull request | Summarize the result and link the issue in the body | `Build the full library without a second checkout` |
 
 ### 1. Define the change
 
@@ -37,7 +37,7 @@ Use the relevant checks from the README and record the results. A passing build 
 
 | Change | Evidence to include |
 | --- | --- |
-| Content or build | A clean build, representative URLs and expected output. Check explicit content input separately from the snapshot. |
+| Content or build | Build from the checked-in Markdown. Check representative URLs, comment paths, feeds and the search index. Test an explicit `CONTENT_DIR` separately when changing the content reader. |
 | Layout or input | Desktop and narrow-screen observations. Include the viewport and input method. Check both sides of an affected breakpoint. |
 | Loading or playback | Cold and warm visits. Delay or block the interaction module and check what the first tap does. |
 | Reading or comments | A direct link, rapid navigation, Back and the original comment path. Check for late responses on the wrong page. |
@@ -55,10 +55,10 @@ Mark the pull request ready when the latest revision has been checked. Follow th
 
 ## Keep build artifacts short-lived
 
-Run `./build.sh` for a preview update, `./build.sh check` for verification and `./preview.sh` to build and serve. Refresh the snapshot with `CONTENT_DIR=path/to/content ./build.sh snapshot`. Use these entry points for local work and CI. Direct Cargo commands skip the cleanup.
+Run `./build.sh` for a preview update, `./build.sh check` for verification and `./preview.sh` to build and serve. The default input is `src/content/`. To preview a different library for one build, run `CONTENT_DIR=path/to/content ./build.sh` with both `cs/` and `poetry/` under that directory. Use these entry points for local work and CI. Direct Cargo commands skip the cleanup.
 
 - Check the available space and output directory before compiling. The script prints both. Group related checks in one run so they can share compiled dependencies.
 - Each run owns one `target/run.*` directory. The exit handler removes it after success, failure, HUP, INT or TERM. Local development builds omit debug symbols and incremental output. Each new run recompiles dependencies.
-- Keep `dist/` for the preview. Preserve the Rust toolchain, shared Cargo registry and other jobs' files. A project-local `.tools/cargo` installation reuses the registry index and compressed downloads and unpacks sources inside the temporary directory.
+- Treat `dist/` as generated output. A successful build replaces the preview and keeps the preceding version of each browser module for open tabs. A failed build leaves the last good preview in place. Preserve the Rust toolchain, shared Cargo registry and other jobs' files. A project-local `.tools/cargo` installation reuses the registry index and compressed downloads and unpacks sources inside the temporary directory.
 - After a run, check `du -sh target dist` if the preview exists. The run directory printed at startup should be gone. If a power loss or SIGKILL prevented cleanup, identify the exact directory from the log and confirm no process is using it before running `cargo clean --target-dir "$PWD/target/run.EXAMPLE"` with the actual directory name. Never clear the entire target directory or Cargo home to recover a single run.
 - Keep new build steps inside the same cleanup boundary. Check a normal run, an invalid input and a handled interrupt. Verify that unrelated files survive and that the preview works without temporary files.

@@ -76,6 +76,12 @@ fn repeat_fragment(event: Event) {
     let Some(target) = event.target().and_then(|v| v.dyn_into::<Element>().ok()) else {
         return;
     };
+    // A second navigation to the same fragment cannot retry a failed
+    // module. Reload the document and keep the reader's comment permalink.
+    if target.has_attribute("data-discussion-fallback") && window().location().reload().is_ok() {
+        event.prevent_default();
+        return;
+    }
     let Ok(Some(action)) =
         target.closest("#waline :is(a.comment-reply-reference, [data-retry-fragment])")
     else {

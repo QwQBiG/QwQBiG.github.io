@@ -12,7 +12,7 @@ pub(super) fn page(catalog: &[Post], pkg: &str, css: &str) -> Element {
     let series: SeriesUrls<'_> = catalog
         .iter()
         .filter(|p| p.record.collection)
-        .map(|p| (p.record.title.as_str(), p.href.as_str()))
+        .map(|p| (p.record.title.as_str(), p.record.path.as_str()))
         .collect();
     let posts: Vec<_> = catalog.iter().filter(|p| !p.record.collection).collect();
     let years: Vec<_> = posts
@@ -123,7 +123,7 @@ fn day(posts: &[&Post], series: &SeriesUrls<'_>) -> Element {
                     a { class: "shared-series", href: "{href}", "{name} →" }
                 }
                 for post in posts {
-                    a { class: "archive-item", href: "{post.href}",
+                    a { class: "archive-item", href: "{post.record.path}",
                         span { "{post.record.title}" }
                         if let Some(name) = post.record.series.first().filter(|name| shared.is_none() && !name.is_empty()) {
                             small { "{name}" }
@@ -141,7 +141,9 @@ mod tests {
 
     #[test]
     fn only_posts_are_grouped_and_shared_links_require_a_public_series() -> anyhow::Result<()> {
-        let mut rows = crate::content::examples()?;
+        let mut rows = crate::content::scan(std::path::Path::new(crate::content::DEFAULT))?
+            .public
+            .articles;
         rows.truncate(4);
         for (i, row) in rows.iter_mut().enumerate() {
             row.date = match i {
@@ -150,7 +152,7 @@ mod tests {
                 2 => "2023-12-31T15:59:59Z",
                 _ => "2022-02-01T00:00:00Z",
             }
-            .into();
+            .parse()?;
             row.series = vec!["Books".into()];
             row.collection = i == 3;
             if row.collection {

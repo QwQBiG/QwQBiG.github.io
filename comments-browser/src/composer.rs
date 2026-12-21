@@ -27,7 +27,6 @@ fn path() -> String {
 
 fn status(message: &str) {
     by_id("comment-status").set_text_content(Some(message));
-    by_id("composer-fallback").set_hidden(true);
 }
 
 fn draft_key() -> String {
@@ -209,10 +208,7 @@ fn send() {
     status("");
     if session::token().is_none() || session::user().is_none() {
         if !session::sign_in() {
-            status("Allow pop-ups to sign in, or open the original discussion.");
-            let link = by_id("composer-fallback");
-            let _ = link.set_attribute("href", &format!("https://iqwqi.win{}#waline", path()));
-            link.set_hidden(false);
+            status("Allow pop-ups for this site, then select Sign in again.");
         }
         return;
     }

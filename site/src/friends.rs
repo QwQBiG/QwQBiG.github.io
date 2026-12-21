@@ -86,7 +86,7 @@ fn site_card() -> Element {
                     width: "56", height: "56", "decoding": "async" }
                 div {
                     h2 { id: "site-card-title", "{NAME}" }
-                    a { class: "site-address", href: "{WEBSITE}", "iqwqi.win" }
+                    a { class: "site-address", href: "/", "iqwqi.win" }
                 }
             }
             button { "type": "button", disabled: true, class: "copy-button", "data-copy-site": "", "data-copy-text": "{text}",

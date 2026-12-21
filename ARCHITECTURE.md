@@ -2,7 +2,7 @@
 
 ## 目标与边界
 
-在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊、四季阅读日历、诗集、技术文章、系列、标签和归档。首页首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。测试阶段只发布到本机，未迁移的链接指向原站。
+在 GitHub Pages 可直接托管的 HTML 中重建 iqwqi.win 的首页、计时器、画廊、四季阅读日历、诗集、技术文章、系列、标签和归档。首页首屏不等待 WASM。读者在脚本失败时仍应看到完整的卡片、第一张立绘，并能打开链接。保留既有字体、渐变、玻璃、呼吸动效和 924px 断点。仓库包含完整的 Markdown 和静态资源。当前阶段只在本地和 CI 中构建，线上站点保持独立。
 
 ## 架构决策
 
@@ -15,7 +15,7 @@
 ## 从内容到页面
 
 ```text
-site/{home,reading,poems}.yaml + samples/ + poems/ 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
+src/content/{cs,poetry} 或 CONTENT_DIR/{cs,poetry} → site/src/content.rs
                                               │
 site/src/home.rs + cards.rs + startup         ├─ dist/index.html
 site/src/timer.rs + cards.rs                  ├─ dist/timer/index.html
@@ -26,7 +26,9 @@ site/src/browse.rs + browse/ + listing.rs    ├─ dist/{series,tags,archives}/
 site/src/search.rs                           ├─ dist/search/index.html + dist/posts.json
 site/src/about.rs + friends.rs + profile.rs  ├─ dist/{about,friends}/index.html
 site/src/garden.rs + garden/                 ├─ dist/garden/index.html
-site/src/poetry.rs + poetry/ + reader.rs     └─ dist/poetry/**/index.html
+site/src/poetry.rs + poetry/ + reader.rs     ├─ dist/poetry/**/index.html
+site/src/figures.rs + figures/svg.rs         ├─ dist/diagrams/mermaid-<hash>.svg
+site/src/publication.rs + publication/       └─ dist/{rss.xml,sitemap-index.xml,sitemap-0.xml,robots.txt,404.html,ZhenXun.png}
 
 browser/ + ui/       → dist/pkg/<home-version>/{home.js,home_bg.wasm}
 timer-browser/ + ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
@@ -37,12 +39,14 @@ search-browser/ + ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
 comments-browser/ + ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
 profile-browser/ + ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
 garden-browser/ + ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
-static/              → dist/{fonts,generated,music,diagrams}
+static/              → dist/{fonts,generated,music,diagrams,images}
 ```
 
 | 模块 | 责任和边界 |
 | --- | --- |
-| `site/src/content.rs` | 默认读取首页快照、公开目录和样本文本。指定内容目录时，从 Markdown 的 YAML 头读取元数据，排除草稿和隐藏内容。系列单独统计，热门标签只计技术文章，每篇去重 |
+| `site/src/content.rs` | 从同一份 Markdown 读取元数据和正文。跳过草稿，分开保存公开作品与隐藏作品。系列单独统计，热门标签只计技术文章，每篇去重 |
+| `site/src/figures.rs`、`figures/svg.rs` | 按源码匹配已校对的图，构建时渲染新图并校验静态 SVG |
+| `site/src/publication.rs`、`publication/` | 核对成品页面和作品路径，生成 RSS、站点地图、爬虫规则和 404 页面，复制分享图 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
 | `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集、技术文章、个人页和友链 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
 | `startup/src/lib.rs` | 首页先显示本地时间和月份，响应播放、立绘和翻月。主模块接管后解除临时监听，失败时恢复原生播放器 |
@@ -65,7 +69,17 @@ static/              → dist/{fonts,generated,music,diagrams}
 | `browser/src/music.rs` | 管理原生 audio、播放进度、静音、预热和带版本的缓存。缓存不可用时使用媒体地址。托管环境需支持 Range |
 | `browser/src/date.rs` | 与启动入口共用 `ui/src/home_date.rs` 的月份运算和日期格式。启动期间把已选月份存在标题上，主模块只接收最终选择，手机日历到视口附近再填充 |
 | `browser/src/motion.rs` | 处理玻璃卡片倾斜、圆环跟随、导航转场和返回时的动画清理，尊重减少动态效果偏好 |
-| `build.sh` | 编译 WASM、准备资源、执行渲染。每次使用独立的临时目录，退出时清除中间文件，保留静态站点 |
+| `build.sh` | 编译 WASM、准备资源、执行渲染。在独立临时目录完成渲染和检查，成功后替换预览，退出时清理中间文件 |
+
+## 内容与静态产物
+
+`./build.sh` 默认从 [src/content](src/content/) 读取完整内容。可选的 `CONTENT_DIR` 替换本次构建的输入根目录，两种方式共用同一条处理路径。根目录下需要同时有 `cs/` 和 `poetry/`。文件格式和图表示例见[写文章和诗](README.md#写文章和诗)。
+
+- **作品路径**　技术文章和诗歌分别放在 `cs/posts/` 和 `poetry/posts/`。技术文章目录下的 `index.md` 或 `_index.md` 对应所在系列的路径。日期接受 `YYYY-MM-DD`（UTC 零点）或带时区的 RFC 3339 时间。无效日期、重复路径、空标题或缺少正文会让构建失败，系列目录可省略正文。
+- **可见性**　`draft: true` 跳过生成。`hidden: true` 保留直达页并设置 `noindex, nofollow`。站内导航切换和后退时同步更新该标记。统计、日历、目录、个人页、搜索和 RSS 只读取公开作品。隐藏页面仍可通过链接访问，仓库里的 Markdown 也公开可见。
+- **站点索引**　全部页面生成后，`publication.rs` 核对公开作品和隐藏作品的实际路径，从站点地图中排除隐藏页。RSS 收录最新的 20 篇公开文章与诗歌。规范地址、订阅和站点地图使用 `https://iqwqi.win/`，正文中指向该站的普通绝对链接转为站内路径。
+- **旧书签**　自定义 404 页面提供首页和归档链接。旧标签地址因大小写不同而落到 404 时，阅读模块只对照本次生成的公开标签恢复链接，保留查询参数和锚点。
+- **构建目录**　`dist/` 由脚本管理。每次在 `target/run.*` 内生成一份新站点，成功后整体替换旧预览，删除的文章和生成的图表不会残留。为已打开的标签页保留上一版浏览器模块。构建失败时继续使用上次成功的预览。
 
 ## 首屏与交互
 
@@ -79,7 +93,7 @@ static/              → dist/{fonts,generated,music,diagrams}
 
 Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直接读取当前值。模式链接只决定当前标签页打开哪个表盘。跨标签页用 storage 事件，刷新或从历史缓存恢复时读取 `iqwqi.focus-timer.v1`，兼容旧的单计时器存档。浏览器按来源隔离数据，本地预览不能直接读取线上存档。
 
-静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示重试和原站入口。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
+静态表盘保留原尺寸。加载完成前表单不可提交，超过五秒仍未就绪会显示本站重试入口。关闭脚本时提示启用 JavaScript。从首页点击时钟时尝试预取计时器文档，让请求和导航动画同时进行。
 
 ## 四季阅读日历
 
@@ -87,7 +101,7 @@ Rust 使用 Asyncband watch 同步表盘状态和按钮，计时中的数字直�
 
 `/calendar/` 跟随访客当地日期，`#YYYY-MM-DD` 固定某一天。日期运算复用 Chrono 的 `NaiveDate`，定时器只负责唤醒到下一个本地午夜。页面隐藏时取消唤醒，恢复时重新读取时间。日历按月日查找当天或往年作品，空白日根据距 1970 年元旦的天数轮换诗摘。
 
-阅读栏使用浏览器原生滚动吸附。通过 `history.state.calendarReading` 保存日期和链接，在同一条历史记录中恢复位置。关闭脚本时立即显示原站日历与阅读链接，模块未就绪时等待五秒再显示。首页保留普通链接，不下载日历专用模块。
+阅读栏使用浏览器原生滚动吸附。通过 `history.state.calendarReading` 保存日期和链接，在同一条历史记录中恢复位置。关闭脚本时直接提供文章与诗集链接。模块在五秒后仍未就绪时，显示日历重试入口和阅读链接。首页保留普通链接，不下载日历专用模块。
 
 ## 画廊
 
@@ -114,14 +128,13 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 ## 阅读系统
 
 - **系列**　系列目录和正文共用章节排序。置顶系列排在前面，同组按最新成员的发表时间排序，空系列使用目录日期。汇总篇数按文章路径去重。
-- **标签**　汇合公开文章和诗歌，排除系列目录。每篇作品内同一标签只计一次，卡片保留作者第一次使用的拼写。标签按数量降序、同数按中文排序，详情按发表时间排序。链接保留 `/tags/c%2B%2B/`，规范地址使用 `/tags/c++/`。构建只清理上次标签清单中已失效的页面。
+- **标签**　汇合公开文章和诗歌，排除系列目录。每篇作品内同一标签只计一次，卡片保留作者第一次使用的拼写。标签按数量降序、同数按中文排序，详情按发表时间排序。链接保留 `/tags/c%2B%2B/`，规范地址使用 `/tags/c++/`。
 - **归档**　只按技术文章的发表日期分组。年、月使用原生锚点，每一天链接到日历，日期保持东八区口径。
-- **全站搜索**　`/posts.json` 只收录公开技术文章与诗歌，用已发布的系列名补充检索。诗摘优先补齐缺失或与标题重复的简介。快照缺正文时用 `live` 标记指向原站的结果。完整标题、完整短语、跨字段匹配依次排列，同级沿用索引的发表顺序。
+- **全站搜索**　`/posts.json` 只收录公开技术文章与诗歌，用已发布的系列名补充检索。诗摘优先补齐缺失或与标题重复的简介。每条结果都对应本次构建的正文。完整标题、完整短语、跨字段匹配依次排列，同级沿用索引的发表顺序。
 - **加载与返回**　直接打开 `/search/` 时并行请求索引和搜索模块。站内切换由阅读模块按需加载，同一文档复用索引。输入法合成结束后再筛选。返回时优先恢复缓存的节点，超出缓存范围时从历史条目恢复查询与滚动位置。只有键盘打开结果后返回才主动恢复结果焦点。用户已操作时取消延迟定位。
 - **导航**　三个目录复用阅读模块。标签与诗歌过滤器共用交互逻辑，各自把查询词存进当前历史记录。无脚本时所有列表和卡片仍可打开。
-
-- **输入与输出**　`content.rs` 只把白名单元数据写入快照，正文另从本地公开 Markdown 或经过检查的样本读取。刷新快照不会复制文章。每次构建都记录实际生成的路径，切回样本构建时清除上次多出的正文。缺正文或内容不受支持时保留线上链接。
-- **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。现有 12 处 Mermaid 图使用 11 份从原站导出的静态 SVG，由源文本指纹匹配。修改或增加图表后需核对 SVG 并更新 `figures.rs`，否则该篇继续打开原站。浏览器无需执行 Mermaid。
+- **构建期渲染**　`pulldown-cmark` 解析 Markdown，标题与目录共享锚点。代码使用 `syntect` 和 `two-face` 输出静态高亮与行号，`math-core` 输出带原始公式标注的 MathML。公式转换失败时报告错误，保留上次成功的预览。
+- **Mermaid**　现有 12 处图块通过源码指纹复用 11 份已校对的静态 SVG。新增或修改的图块由构建端的 `mmdflux` 渲染，支持流程图、时序图、类图和状态图的常用语法。拒绝 `click` 指令、未闭合的流程图子图和解析器警告。`roxmltree` 校验输出的元素、属性、文字和尺寸，再按最终 SVG 的内容指纹生成文件名。页面预留图像尺寸，旧图和新图共用缩放与全屏操作。浏览器无需加载 Mermaid。图表错误会中止构建并标出作品路径和图块序号。
 - **长代码**　每行用一个容器承载行号、选中状态和高亮片段。同一行内的相邻同类片段可合并，配对括号单独保留。32 行起，构建端写入实际显示行数。支持 `content-visibility` 和固有尺寸的屏幕浏览器按行高和内边距预留高度，工具栏与标题保持正常排版。代码行不自动折行，修改行距和内边距需同步检查预留高度。搜索用小写文本匹配，按原始 UTF-8 字节边界标记结果。
 - **手写 HTML**　[正文标记模块](site/src/markdown/markup.rs) 只处理 Markdown 中的作者标记。构建时用 `html5gum` 解析块级标签和属性，按允许的结构重新输出。脚本、事件属性、未知标签与任意样式保留为文本。行内排版标签在段落或单元格内配对，代码示例与泛型尖括号保留原文。
 - **协议图与宽内容**　IPv4、UDP、TCP 使用同一套 32 位网格。字段百分比转换为整数位宽，位号定位到对应的列。已有名称的表格滚动区沿用原标签，普通表格自动加一层容器。行内公式与独立公式共用一个只读转换器，每个表达式使用独立状态。页面布局及滚动交给浏览器，离开时只缓存发生横移的元素和偏移，随本次阅读历史恢复。
@@ -137,7 +150,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 
 页面、事件处理、状态和加载失败处理使用 Rust。保留 Markdown、CSS、字体和媒体。构建脚本用 wasm-bindgen 生成浏览器绑定。原生构建端将 web 目标的默认初始化函数改为模块自动调用，并把首页和画廊各自的启动 WASM 编为 data URL。该步骤依赖固定的 CLI 输出格式，升级工具时要重验。页面仍需要浏览器执行生成的 JS。
 
-评论编辑器的预览显示原文与本地图片，服务端按 Markdown 处理。一次可选一张不超过 128,000 字节的 PNG、JPEG 或 WebP。评论列表与引用摘要共用解析逻辑。正文仅用文本节点、强调、行内代码、受限的 HTTP(S) 链接和内嵌位图，不把服务端 HTML 直接写入文档。样式或模块失败时保留原站同一路径入口。
+评论编辑器的预览显示原文与本地图片，服务端按 Markdown 处理。一次可选一张不超过 128,000 字节的 PNG、JPEG 或 WebP。评论列表与引用摘要共用解析逻辑。正文仅用文本节点、强调、行内代码、受限的 HTTP(S) 链接和内嵌位图，不把服务端 HTML 直接写入文档。评论模块未正常接管时，读者可以在当前页面重新加载，保留评论链接和锚点。
 
 ## 已确定的技术选型
 
@@ -150,7 +163,7 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 | 画廊 | Asyncband `semaphore`、`completion` | 预热与超时补图共享两个后台名额。主动点开的图片优先，同一高清图的解码结果供多个视图复用 |
 | 文章与评论 | Asyncband `singleflight` | 合并同时发生的相同读取。导航和评论各自管理请求的取消、超时与结果写回 |
 | 计时器与播放器 | Asyncband `watch` | 在同一页面内同步最新状态。用户手势、到点提示和跨标签页同步仍由浏览器事件驱动 |
-| 资源版本 | Hashcrew `xxh3_128` | 为最终的 JS 和 WASM 生成同一个目录版本。音频继续沿用原站的 SHA-256 版本规则 |
+| 资源版本 | Hashcrew `xxh3_128` | 为配套的浏览器模块文件生成目录版本，匹配旧图源码，为新图生成文件名。音频继续沿用原站的 SHA-256 版本规则 |
 | 构建诊断 | Fastrace | 按需开启原生构建追踪，分别观察内容解析、渲染、索引和资源复制 |
 
 [技术选型与实验](docs/library-review.md)记录了各模块的实现约束、原站对照数据和验收方法。[贡献指南](CONTRIBUTING.md)已采纳 FastLabs Rust Style 的异步测试建议。
@@ -167,6 +180,6 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 8. **全站搜索**。已接入文章和诗歌检索，文章内的代码搜索独立运行。
 9. **个人页与友链**。已接入唱片选年、年度作品清单和友链资料复制。
 10. **植物园**。已接入独立温室和旧日期链接，保留 Daily Green 的收藏与印章。
-11. **其他页面**。按页面拆分 WASM 入口。多个入口有共同需求时再提取共享库。
+11. **独立构建**。仓库包含文章、系列目录、诗歌和媒体，独立生成全部正文、索引、订阅、分享图和错误页面。新增 Mermaid 图表由 Rust 构建端处理。
 
-目前没有替换任何线上路径。原 Astro 站点独立可部署，关闭本地预览即可退出实验。首页通过不代表文章路由、评论、全站缓存和历史链接均已验证。
+下一阶段先在真实设备和隔离的评论环境中验收。仓库历史整合、部署切换与回退演练另行安排。当前构建不会替换线上站点。

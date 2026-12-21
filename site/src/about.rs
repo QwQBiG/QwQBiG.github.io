@@ -32,14 +32,14 @@ fn works<'a>(posts: &'a [Post], poems: &'a [Poem]) -> Vec<Work<'a>> {
         .map(|post| Work {
             when: post.when,
             title: &post.record.title,
-            href: post.href.clone(),
+            href: post.record.path.clone(),
             poem: false,
             excerpt: None,
         });
     let poems = poems.iter().map(|poem| Work {
         when: poetry::when(poem),
         title: &poem.title,
-        href: poetry::href(poem),
+        href: poem.path.clone(),
         poem: true,
         excerpt: poem
             .excerpt
@@ -48,8 +48,6 @@ fn works<'a>(posts: &'a [Post], poems: &'a [Poem]) -> Vec<Work<'a>> {
             .filter(|s| !s.is_empty()),
     });
     let mut entries: Vec<_> = notes.chain(poems).collect();
-    // A snapshot may point some works at the live site. The destination
-    // must not affect how the original slugs break publication-time ties.
     entries.sort_by(|a, b| {
         b.when
             .cmp(&a.when)
@@ -60,11 +58,7 @@ fn works<'a>(posts: &'a [Post], poems: &'a [Poem]) -> Vec<Work<'a>> {
 
 impl Work<'_> {
     fn path(&self) -> std::borrow::Cow<'_, str> {
-        let path = self
-            .href
-            .strip_prefix("https://iqwqi.win")
-            .unwrap_or(&self.href);
-        percent_decode_str(path).decode_utf8_lossy()
+        percent_decode_str(&self.href).decode_utf8_lossy()
     }
 }
 
@@ -328,7 +322,7 @@ mod tests {
         let date = "2026-04-05T08:00:00+08:00";
         let post = |name: &str, collection| Record {
             path: format!("/cs/posts/{name}/"),
-            date: date.into(),
+            date: date.parse().unwrap(),
             title: name.into(),
             description: String::new(),
             tags: vec![],
@@ -336,12 +330,12 @@ mod tests {
             weight: 0,
             collection,
             pin: false,
-            body: None,
+            body: String::new(),
         };
         let posts = articles::catalog(vec![post("series", true), post("note", false)])?;
         let mut song = poem("song", date);
         song.excerpt = Some("first\r\nsecond\nthird".into());
-        song.body = Some("body".into());
+        song.body = "body".into();
         let poems = [song];
         let entries = works(&posts, &poems);
         assert_eq!(entries.len(), 2);
@@ -350,7 +344,7 @@ mod tests {
         let html = dioxus_ssr::render_element(disc::platter(&years));
         assert_eq!(html.matches("data-marks=\"1\"").count(), 2);
         let html = dioxus_ssr::render_element(catalogue::panel(&years[0]));
-        assert!(html.contains("href=\"https://iqwqi.win/cs/posts/note/\""));
+        assert!(html.contains("href=\"/cs/posts/note/\""));
         assert!(html.contains("href=\"/poetry/posts/song/\""));
         assert!(html.contains("first\nsecond</blockquote>"));
         assert!(!html.contains("<figure"));
@@ -366,7 +360,7 @@ mod tests {
         let html = dioxus_ssr::render_element(page("/pkg", &[], &poems));
         assert!(!html.contains("<blockquote"));
         assert!(html.contains("Show 1 more poem"));
-        assert!(html.contains("href=\"https://iqwqi.win/poetry/posts/4/\""));
+        assert!(html.contains("href=\"/poetry/posts/4/\""));
         poems[0].excerpt = Some("A verse".into());
         let html = dioxus_ssr::render_element(page("/pkg", &[], &poems));
         assert!(html.contains("poem-list has-verse"));

@@ -4,6 +4,19 @@
 
 下文以 [Rust 首页](https://github.com/QwQBiG/MyWeb-Rust/tree/5cf1d69) 和 [Astro 原站](https://github.com/QwQBiG/QwQBiG.github.io/tree/0c220e6) 为对照。隔离实验只验证了库的行为，实际加载速度要等页面接入后再测。
 
+## Markdown 里的新图怎么处理
+
+先把两篇网络笔记中的 12 个 Mermaid 代码块原样交给两个 Rust 库，分别关闭默认功能，用原生调试构建导出 SVG。原文有一处重复，共 11 张不同的图。
+
+| 候选库 | 这组输入的结果 | 取舍 |
+| --- | --- | --- |
+| [mmdflux 2.6.1](https://docs.rs/mmdflux/2.6.1/mmdflux/) | 12 个图块均输出 SVG，另测中文流程图、时序图、类图、状态图通过 | 采用。能读取解析器警告，仍需额外检查未闭合的子图和点击指令 |
+| [mermaid-rs-renderer 0.3.1](https://docs.rs/mermaid-rs-renderer/0.3.1/mermaid_rs_renderer/) | 两个复杂网络图触发布局断言 | 暂不采用。每次发布都要能够处理完整的文章集合 |
+
+导出成功只能证明这批输入能生成文件。连线、布局和文字排版仍需目视检查。现有文章保留已校对的图片，源码变动后才重新排版。[图表模块](../site/src/figures.rs)将解析警告转为构建错误，再用 [roxmltree](https://docs.rs/roxmltree/) 检查 SVG 元素、属性、文字和画布尺寸。读者可以直接打开 SVG，因此不允许脚本、外部链接或嵌入 HTML。
+
+用 FastLabs 的 [Hashcrew](https://github.com/fast/hashcrew) 分别识别已校对的源码和新文件的最终字节。相同输出共用一个 URL，图像改变后换新 URL。生成过程只读本地 Markdown，在原生构建端同步执行。浏览器沿用现有的图像加载和缩放逻辑，不再引入渲染运行时或新的异步任务。
+
 ## 画廊的两条预热链为何会变成七个任务
 
 [入场逻辑](https://github.com/QwQBiG/QwQBiG.github.io/blob/0c220e6/src/scripts/gallery-entrance.ts#L13-L59)正常时由两个循环按顺序预热高清图。缩略图失败时，每个失败回调都会直接启动高清图。等待 1,600 ms 后，计时器还会为所有未就绪的卡片启动高清图。这两条补救路径都绕开了正常队列。

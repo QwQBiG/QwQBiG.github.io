@@ -1,5 +1,4 @@
-//! Optional article discussion. If either asset fails, the static article
-//! keeps its link to the same thread on the production site.
+//! Keep the article's local retry available until the discussion is ready.
 mod api;
 mod composer;
 mod discussion;

@@ -42,7 +42,7 @@ fn version(files: &[(&str, &[u8])]) -> String {
     format!("{:032x}", hash.digest())
 }
 
-pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
+pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str) -> Result<String> {
     let js = format!("{name}.js");
     let wasm = format!("{name}_bg.wasm");
     let mut glue = fs::read_to_string(input.join(&js))?;
@@ -105,35 +105,30 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         fs::write(dir.join(file), bytes)?;
     }
 
-    // Retain the preceding revision for tabs that already have its HTML.
-    // Only prune our own known files in directories from this page's list.
-    let manifest = output.join(format!("{name}.versions"));
-    let old = fs::read_to_string(&manifest).unwrap_or_default();
-    let mut keep = vec![id.as_str()];
-    for other in old
-        .lines()
-        .filter(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-    {
-        if keep.contains(&other) {
-            continue;
-        }
-        if keep.len() < 2 {
-            keep.push(other);
-        } else {
-            let stale = output.join(other);
-            if stale.is_symlink() {
+    // The staging directory starts empty. Carry over one complete, known
+    // revision for older tabs, never arbitrary files left in the old build.
+    let manifest = format!("{name}.versions");
+    let mut versions = id.clone();
+    if let Some(previous) = previous {
+        let old = fs::read_to_string(previous.join(&manifest)).unwrap_or_default();
+        for key in old.lines().filter(|key| {
+            *key != id && key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
+        }) {
+            let from = previous.join(key);
+            if !pair.iter().all(|(file, _)| from.join(file).is_file()) {
                 continue;
             }
+            let to = output.join(key);
+            fs::create_dir_all(&to)?;
             for (file, _) in &pair {
-                let path = stale.join(file);
-                if path.is_file() {
-                    fs::remove_file(path)?;
-                }
+                fs::copy(from.join(file), to.join(file))?;
             }
-            let _ = fs::remove_dir(stale);
+            versions.push('\n');
+            versions.push_str(key);
+            break;
         }
     }
-    fs::write(manifest, keep.join("\n"))?;
+    fs::write(output.join(manifest), versions)?;
     Ok(format!("/pkg/{id}"))
 }
 
@@ -162,9 +157,9 @@ mod tests {
             )?;
             fs::write(root.join(format!("{entry}_bg.wasm")), [0])?;
         }
-        let first = publish(&root, &output, "reading")?;
+        let first = publish(&root, &output, None, "reading")?;
         fs::write(root.join("comments_bg.wasm"), [1])?;
-        let second = publish(&root, &output, "reading")?;
+        let second = publish(&root, &output, None, "reading")?;
         assert_ne!(first, second);
         for (index, url) in [first, second].iter().enumerate() {
             let dir = root.join(url.trim_start_matches('/'));
@@ -184,29 +179,32 @@ mod tests {
     fn rebuild_keeps_exactly_one_previous_pair_and_leaves_unrelated_files() -> Result<()> {
         // Stay inside the checked build's disposable Cargo output directory.
         let root = std::env::current_exe()?.with_extension("asset-test");
-        let published = root.join("pkg");
         fs::create_dir_all(&root)?;
         let binding = root.join("home.js");
         let wasm = root.join("home_bg.wasm");
-        let rebuild = || publish(&root, &published, "home");
         fs::write(&binding, b"binding")?;
         fs::write(&wasm, [0])?;
-        let first = rebuild()?;
-        let old = root.join(first.trim_start_matches('/'));
-        fs::write(old.join("other"), b"keep")?;
+        let initial = root.join("initial");
+        let first = publish(&root, &initial, None, "home")?;
+        let old = initial.join(first.strip_prefix("/pkg/").unwrap());
+        fs::write(old.join("index.html"), b"unrelated")?;
         fs::write(&binding, b"new binding")?;
-        let second = rebuild()?;
+        let next = root.join("next");
+        let second = publish(&root, &next, Some(&initial), "home")?;
         assert_ne!(first, second);
-        assert_eq!(rebuild()?, second);
-        assert!(old.join("home.js").is_file());
+        let same = root.join("same");
+        assert_eq!(publish(&root, &same, Some(&next), "home")?, second);
+        let kept = same.join(first.strip_prefix("/pkg/").unwrap());
+        assert!(kept.join("home.js").is_file());
+        assert!(!kept.join("index.html").exists());
+        assert_eq!(fs::read(old.join("index.html"))?, b"unrelated");
         fs::write(&wasm, [1])?;
-        let third = rebuild()?;
+        let last = root.join("last");
+        let third = publish(&root, &last, Some(&same), "home")?;
         assert_ne!(second, third);
-        assert_eq!(fs::read(old.join("other"))?, b"keep");
-        assert!(!old.join("home.js").exists());
-        assert!(!old.join("home_bg.wasm").exists());
+        assert!(!last.join(first.strip_prefix("/pkg/").unwrap()).exists());
         for url in [second, third] {
-            let dir = root.join(url.trim_start_matches('/'));
+            let dir = last.join(url.strip_prefix("/pkg/").unwrap());
             assert!(dir.join("home.js").is_file() && dir.join("home_bg.wasm").is_file());
         }
         fs::remove_dir_all(root)?;

@@ -27,6 +27,18 @@ pub(crate) fn head(
     css: &str,
     has_code: bool,
 ) -> Element {
+    head_with_visibility(title, description, path, pkg, css, has_code, false)
+}
+
+pub(crate) fn head_with_visibility(
+    title: &str,
+    description: &str,
+    path: &str,
+    pkg: &str,
+    css: &str,
+    has_code: bool,
+    hidden: bool,
+) -> Element {
     let name = format!("{title} - QwQBiG's World");
     let description = if description.is_empty() {
         "Computer science notes by QwQBiG."
@@ -41,6 +53,9 @@ pub(crate) fn head(
             meta { name: "color-scheme", content: "only light" }
             title { "{name}" }
             meta { name: "description", content: "{description}" }
+            if hidden {
+                meta { name: "robots", content: "noindex, nofollow" }
+            }
             link { rel: "canonical", href: "{canonical}" }
             meta { "property": "og:title", content: "{name}" }
             meta { "property": "og:description", content: "{description}" }
@@ -75,7 +90,8 @@ pub(crate) fn discussion(path: &str) -> Element {
             div { id: "waline", "data-path": "{path}",
                 {composer::view()}
                 div { "data-discussion": "" }
-                a { "data-discussion-fallback": "", href: "https://iqwqi.win{path}#waline", "Join the discussion" }
+                noscript { "Enable JavaScript to load comments." }
+                a { "data-discussion-fallback": "", href: "{path}", "Reload to view comments" }
             }
         }
     }
@@ -85,7 +101,7 @@ pub fn page(post: &Article, pkg: &str, css: &str) -> Element {
     let chapters = contents::group(&post.content.headings);
     let has_code = post.content.html.contains("<pre");
     rsx! {
-        {head(&post.title, &post.description, &post.path, pkg, css, has_code)}
+        {head_with_visibility(&post.title, &post.description, &post.path, pkg, css, has_code, post.hidden)}
         body { class: SHELL,
             {crate::timer::floating_nav("cs")}
             main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
@@ -328,6 +344,24 @@ mod tests {
     }
 
     #[test]
+    fn unlisted_works_keep_their_canonical_url_but_opt_out_of_indexing() {
+        for hidden in [false, true] {
+            let html = dioxus_ssr::render_element(head_with_visibility(
+                "Title",
+                "",
+                "/cs/posts/note/",
+                "/pkg",
+                "/reader.css",
+                false,
+                hidden,
+            ));
+            assert!(html.contains("href=\"https://iqwqi.win/cs/posts/note/\""));
+            assert_eq!(html.contains("name=\"robots\""), hidden);
+            assert_eq!(html.contains("content=\"noindex, nofollow\""), hidden);
+        }
+    }
+
+    #[test]
     fn a_direct_visit_has_the_article_navigation_and_comment_path_before_wasm() {
         let entries: Vec<_> = ["one", "two", "three"]
             .map(|slug| Link {
@@ -345,6 +379,7 @@ mod tests {
             series: vec![],
             tags: vec![],
             collection: false,
+            hidden: false,
             entries,
             current: Some(1),
             content: crate::markdown::render("## Chapter\n\nBody text.").unwrap(),
@@ -358,7 +393,9 @@ mod tests {
         assert!(html.contains("rel=\"prev\""));
         assert!(html.contains("rel=\"next\""));
         assert!(html.contains("data-path=\"/cs/posts/example/two/\""));
-        assert!(html.contains("href=\"https://iqwqi.win/cs/posts/example/two/#waline\""));
+        assert!(html.contains("href=\"/cs/posts/example/two/\""));
+        assert!(!html.contains("https://iqwqi.win/cs/posts/example/two/#waline"));
+        assert!(html.contains("Enable JavaScript to load comments."));
         assert!(html.contains("/pkg/test/reading.js"));
         assert!(html.contains("data-composer"));
         assert!(html.contains("data-discussion-fallback"));

@@ -39,11 +39,12 @@ pub fn page(pkg: &str) -> Element {
                     {actions()}
                 }
                 p { class: "timer-unavailable", role: "status",
-                    "The timer hasn’t loaded. "
-                    a { href: "/timer/", "Try again" }
-                    " or "
-                    a { href: "https://iqwqi.win/timer/", "open the original timer" }
-                    "."
+                    noscript { "Enable JavaScript to use the timer." }
+                    span {
+                        "The timer hasn’t loaded. "
+                        a { href: "/timer/", "Try again" }
+                        "."
+                    }
                 }
             }
         }
@@ -242,7 +243,9 @@ mod tests {
             .find(|s| s.contains("data-primary"))
             .unwrap();
         assert!(start.contains("disabled"));
-        assert!(fallback.contains("href=\"https://iqwqi.win/timer/\""));
+        assert!(fallback.contains("href=\"/timer/\""));
+        assert!(fallback.contains("Enable JavaScript to use the timer."));
+        assert!(!fallback.contains("https://iqwqi.win/"));
         assert!(html.contains("src=\"/pkg/timer.js\""));
         assert!(!html.contains("/pkg/home"));
     }

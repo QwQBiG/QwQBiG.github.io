@@ -402,4 +402,5 @@
 @keyframes calendar-notice { to { visibility: visible; } }
 @media (scripting: none) {
   .calendar-card:not([data-ready]) + .calendar-unavailable { animation: none; visibility: visible; }
+  .calendar-unavailable span { display: none; }
 }

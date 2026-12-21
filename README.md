@@ -1,6 +1,6 @@
 # MyWeb-Rust
 
-我在这里用 Rust 逐页重写[我的博客](https://iqwqi.win/)。现在可以从首页点 Posts 看技术文章，按系列、标签和月份找文章，点 Poetry 翻诗集，用 Search 搜索文章和诗歌，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。点导航卡片上的头像可以看历年作品，点 Friends 进入友链。
+这是[我的博客](https://iqwqi.win/)的 Rust 版。文章、诗歌和静态资源都在这个仓库里，下载后就能独立构建。现在可以从首页点 Posts 看技术文章，按系列、标签和月份找文章，点 Poetry 翻诗集，用 Search 搜索文章和诗歌，点时钟打开计时器，点照片进入画廊，也可以从日历翻到某一天的作品。点导航卡片上的头像可以看历年作品，点 Friends 进入友链。
 
 [手机长图](docs/mobile.png) · [架构与迁移顺序](ARCHITECTURE.md) · [双端验证](docs/verification.md) · [技术选型与实验](docs/library-review.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -30,13 +30,53 @@ cargo install static-web-server --version 2.44.4 --locked
 | `./build.sh check` | 检查格式、运行原生和 WASM 目标的 Clippy、测试并构建 |
 | `./preview.sh` | 构建并启动本地预览 |
 
-每条命令都会在构建结束后清理自己的临时文件。下次编译会花更多时间。静态托管只需要 `dist/`，从域名根路径提供文件，并支持 `application/wasm`、压缩和音频分段请求。
+每次构建都在临时目录里生成整个站点，成功后替换 `dist/`，失败时保留上一版预览。请把改动写在源文件里，别直接编辑 `dist/`。脚本退出时会清理本次编译的临时文件，下次编译会花更多时间。
+
+## 写文章和诗
+
+在[技术文章](src/content/cs/posts/)或[诗歌](src/content/poetry/posts/)目录下新建 Markdown 文件。例如，`src/content/cs/posts/Notebook.md` 会生成 `/cs/posts/notebook/`。文件开头填写 YAML，正文直接用 Markdown 写。
+
+```markdown
+---
+title: "读书笔记"
+date: 2026-01-21T10:00:00+08:00
+tags: ["Rust"]
+---
+
+今天读到了一段有意思的代码。
+```
+
+- 只写日期时，`2026-01-21` 按 UTC 零点计算。要指定发表时间，用带时区的 RFC 3339 格式。日历和归档按东八区分日。
+- 写系列时，可以参考 [Rust 系列目录](src/content/cs/posts/RustSeries/index.md)。写诗时，可以参考[《前言》](src/content/poetry/posts/folder-01/ST000_前言.md)的体裁、诗摘和置顶设置。
+- `draft: true` 跳过页面生成。`hidden: true` 会生成可直达的页面，标记为 `noindex, nofollow`，不进入公开目录、搜索、RSS 和站点地图。两者都不能保护隐私，公开仓库里的源文件人人可读。
+- 把插图放进 `static/images/`，正文用 `![说明](/images/example.webp)` 引用。已发表作品尽量保留原路径，旧链接和 Waline 评论都靠它定位。
+
+保存后执行 `./build.sh`，首页统计、日历、目录和搜索索引都会一起更新。若要试用另一份内容，可执行 `CONTENT_DIR=path/to/content ./build.sh`。该目录必须同时包含 `cs/` 和 `poetry/`，仅本次构建使用它。再次执行 `./build.sh` 就会读回仓库里的内容。
+
+### 画图
+
+在正文写一个 `mermaid` 代码块即可。
+
+````markdown
+```mermaid
+flowchart LR
+    A[浏览器] --> B[下载]
+```
+````
+
+构建时，Rust 用 `mmdflux` 把新图和修改过的图转成静态 SVG。支持流程图（`flowchart`、`graph`）、时序图（`sequenceDiagram`）、类图（`classDiagram`）和状态图（`stateDiagram-v2`）的常用语法。旧图的源码保持不变时，继续使用已校对的 SVG。请在预览中检查连线和文字位置。
+
+不支持 `click` 交互，也不保证兼容 Mermaid 的所有语法。遇到不支持的图种、解析警告或无效输出，构建会停止并指出文章路径和图块序号。修改 Markdown 后重新构建即可。
+
+### 构建结果
+
+`dist/` 包含静态页面、媒体、浏览器模块、[搜索索引](http://127.0.0.1:4391/posts.json)、[最新 20 篇作品的 RSS](http://127.0.0.1:4391/rss.xml)、[站点地图](http://127.0.0.1:4391/sitemap-index.xml)、`robots.txt`、`404.html` 和分享图 `ZhenXun.png`。静态托管需从域名根路径提供这些文件，并支持 `application/wasm`、压缩和音频分段请求。本地构建不会发布到线上。
 
 ## 四季阅读日历
 
 点首页月历里的日期，或直接打开[同一天的九篇文章](http://127.0.0.1:4391/calendar/#2026-03-05)。点月份可以跳到其他年份，按方向键逐日或逐周移动。手机上左右滑动下方的阅读栏就能换篇，读完返回会停在原来的位置。
 
-[日历](http://127.0.0.1:4391/calendar/)跟随本地日期。当天没有新作时，先看往年同日的作品，再从[公开诗摘](site/poems.yaml)里选一句。点诗题就能读到全文。
+[日历](http://127.0.0.1:4391/calendar/)跟随本地日期。当天没有新作时，先看往年同日的作品，再从[公开诗歌](src/content/poetry/posts/)里挑一句。点诗题就能读到全文。
 
 ## 画廊
 
@@ -64,38 +104,21 @@ cargo install static-web-server --version 2.44.4 --locked
 
 [诗集](http://127.0.0.1:4391/poetry/)收录 110 篇作品。可以先选[体裁](http://127.0.0.1:4391/poetry/genres/词/)，再输入题名或卡片上的诗句。试试搜「半瓶子醋」，按回车读《前言》，后退回到刚才的结果。《前言》在诗集置顶，在[日历](http://127.0.0.1:4391/calendar/#2023-10-01)里仍属于 2023 年 10 月 1 日。
 
-默认构建从[诗歌索引](site/poems.yaml)和[公开正文](site/poems/)生成静态页面。刷新快照只会更新索引。添加正文时，按解码后的作品路径保存 Markdown，例如 [folder-01/st000_前言.md](site/poems/folder-01/st000_前言.md)，文件里只放正文。尚未收录正文的作品会链接到原站。使用下方的 `CONTENT_DIR` 构建时，元数据和正文都来自指定目录。
-
 ## 阅读技术文章
 
 [系列](http://127.0.0.1:4391/series/)有两个阅读入口。Start here 从第一章开始，Latest 打开最近发布的一篇。如果两篇是同一篇，只显示第一个入口。[归档](http://127.0.0.1:4391/archives/)只收录技术文章，点日期可以在日历里查看当天的全部作品。
 
-在[标签](http://127.0.0.1:4391/tags/)里输入 \`C++\`，回车会打开这个标签下的文章列表。后退时保留刚才输入的内容。标签页收录技术文章和诗歌，首页热门标签只统计技术文章。
+在[标签](http://127.0.0.1:4391/tags/)里输入 `C++`，回车会打开这个标签下的文章列表。后退时保留刚才输入的内容。标签页收录技术文章和诗歌，首页热门标签只统计技术文章。
 
 打开[文章列表](http://127.0.0.1:4391/cs/)，试试在 [Rust 与 Axum](http://127.0.0.1:4391/cs/posts/rustseries/rustbasics/) 的代码里找 `cargo`，或在 [C++ 系列](http://127.0.0.1:4391/cs/posts/cppseries/) 连续切换文章再后退。正文、代码、目录和系列链接都在静态 HTML 里。浏览器加载阅读模块后，可以折叠代码、搜索和放大图表。
 
-技术文章可以直接写 Markdown 表格和 `$…$`。需要居中展示的公式用 `$$…$$` 单独成段，前后各留一个空行。表格和长公式可以在原处横向滑动。使用完整内容构建时，可打开 [IP 数据报格式](http://127.0.0.1:4391/cs/posts/linuxnetwork/hm01basicconcepts/#17-ip-数据报格式) 查看协议字段。加入新类型的手写 HTML 时，先核对[允许的排版结构](site/src/markdown/markup.rs)。
+技术文章可以直接写 Markdown 表格和 `$…$`。需要居中展示的公式用 `$$…$$` 单独成段，前后各留一个空行。表格和长公式可以在原处横向滑动。可打开 [IP 数据报格式](http://127.0.0.1:4391/cs/posts/linuxnetwork/hm01basicconcepts/#17-ip-数据报格式) 查看协议字段。加入新类型的手写 HTML 时，先核对[允许的排版结构](site/src/markdown/markup.rs)。
 
 平常读文章时，滚到[评论区](http://127.0.0.1:4391/cs/posts/webcommentssection/#waline)附近才会下载评论模块。直接打开评论链接时会提前加载，自动展开对应的回复页。每页有 8 条一级评论，每条下面的回复每页显示 5 条。点引用可以跳到对方那条留言。
 
 读者可以在 Waline 的登录页完成登录，再回到文章里发言、回复或附图。手机上点输入框会展开底部编辑器。文字草稿按文章和回复对象分开保存在当前标签页，图片刷新后需重新选择。
 
 **本地预览连接原站 Waline 服务。** 发表评论和点赞会影响线上数据。做写入回归时请拦截请求并使用模拟响应，具体场景见[验证记录](docs/verification.md)。
-
-默认构建使用[公开索引](site/reading.yaml)和 [15 份 Markdown 样本](site/samples/)，可以在本机打开全部 8 个系列目录和 7 篇技术文章。其余 36 篇技术文章的链接会打开原站。要在本机阅读全部 51 页，把原站仓库放在旁边，按下面的第一条命令构建。已有预览服务会直接读到新页面。
-
-## 更新公开数据
-
-默认读取 [site/home.yaml](site/home.yaml)，里面只有公开统计、热门标签和最新作品摘要。要使用本地 Markdown，请把 `CONTENT_DIR` 指向包含 `cs/` 和 `poetry/` 的目录。
-
-```sh
-# 仅预览这份内容
-CONTENT_DIR=../MyWeb/src/content ./build.sh
-
-# 更新公开快照，提交前核对差异
-CONTENT_DIR=../MyWeb/src/content ./build.sh snapshot
-git diff -- site/home.yaml site/reading.yaml site/poems.yaml
-```
 
 ## 致谢
 

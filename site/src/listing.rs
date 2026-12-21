@@ -108,7 +108,7 @@ impl<'a> Preview<'a> {
             tags: &r.tags,
             when: post.when,
             poem: false,
-            href: post.href.clone(),
+            href: post.record.path.clone(),
             summary: r.description.trim().to_owned(),
             series: r.series.first().map(String::as_str),
         }
@@ -126,7 +126,7 @@ impl<'a> Preview<'a> {
             tags: &poem.tags,
             when: poetry::when(poem),
             poem: true,
-            href: poetry::href(poem),
+            href: poem.path.clone(),
             summary,
             series: None,
         }
