@@ -5,16 +5,24 @@ use dioxus::prelude::*;
 macro_rules! profile_css {
     ($($file:literal),+) => {
         concat!(
-            include_str!("../../static/styles/reader-base.css"),
-            include_str!("../../static/styles/reader-utilities.css"),
-            include_str!("../../static/styles/floating-nav.css"),
+            include_str!("../../static/styles/foundation/inner-page.css"),
+            include_str!("../../static/styles/foundation/document.css"),
+            include_str!("../../static/styles/foundation/motion.css"),
+            include_str!("../../static/styles/foundation/preflight.css"),
+            include_str!("../../static/styles/foundation/document-utilities.css"),
+            include_str!("../../static/styles/components/glass.css"),
+            include_str!("../../static/styles/components/floating-nav.css"),
             $(include_str!(concat!("../../static/styles/", $file)),)+
         )
     };
 }
 
-pub const ABOUT_CSS: &str = profile_css!("fonts.css", "about.css");
-pub const FRIENDS_CSS: &str = profile_css!("friends.css");
+pub const ABOUT_CSS: &str = profile_css!(
+    "components/footer.css",
+    "foundation/sans.css",
+    "pages/about.css"
+);
+pub const FRIENDS_CSS: &str = profile_css!("pages/friends.css");
 
 const SIZES: &str = "(max-width: 700px) 52vw, (max-width: 1220px) 26vw, 310px";
 const AVIF: &str = "/generated/site/about-240.avif 240w, /generated/site/about-400.avif 400w, /generated/site/about-600.avif 600w";

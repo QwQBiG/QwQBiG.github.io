@@ -48,8 +48,9 @@ static/              → dist/{fonts,generated,music,diagrams,images}
 | `site/src/figures.rs`、`figures/svg.rs` | 按源码匹配已校对的图，构建时渲染新图并校验静态 SVG |
 | `site/src/publication.rs`、`publication/` | 核对成品页面和作品路径，生成 RSS、站点地图、爬虫规则和 404 页面，复制分享图 |
 | `site/src/home.rs`、`home/`、`cards.rs` | 生成 11 个区域、SVG、响应式图片和普通链接。标题和标签由渲染器转义 |
-| `static/styles/` | 基于原站 0c220e6 的首页、计时器、日历、画廊、诗集、技术文章、个人页和友链 CSS，作用域标记改用稳定属性。字体、玻璃、工具类和关键帧保存在本地，上游样式变化需手动同步 |
+| `static/styles/` | 在 foundation 放字体、重置与动效，在 components 放导航、玻璃与评论等控件，在 pages 按页面放规则。各页通过 include_str! 指定级联顺序，个人页和友链不引入文章排版 |
 | `web/startup/src/lib.rs` | 首页先显示本地时间和月份，响应播放、立绘和翻月。主模块接管后解除临时监听，失败时恢复原生播放器 |
+| `site/src/styles.rs` | 在原生端用 Lightning CSS 解析并紧凑输出完整样式，再计算版本。保留运行时类名、媒体查询和规则顺序。解析出错时中止发布 |
 | `site/src/assets.rs` | 分别为首页和画廊内嵌启动模块，用 Hashcrew 为每页配对的绑定文件与 WASM 生成版本目录 |
 | `web/ui/src/` | 共享 DOM 事件绑定、玻璃卡片倾斜、焦点、滚动和页脚返回顶部行为 |
 | `site/src/timer.rs` | 输出 SVG 表盘、输入框、浮动导航和静态恢复入口 |

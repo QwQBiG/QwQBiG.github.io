@@ -57,30 +57,46 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
         (js.as_str(), glue.as_bytes()),
         (wasm.as_str(), binary.as_slice()),
     ];
+    let mut sheets = Vec::new();
     let (css, comments, binary_comments, search, binary_search);
     if name == "garden" {
-        pair.push(("garden.css", crate::garden::CSS.as_bytes()));
+        sheets.push((
+            "garden.css",
+            crate::styles::compact("garden.css", crate::garden::CSS)?,
+        ));
     } else if name == "profile" {
-        pair.push(("about.css", crate::profile::ABOUT_CSS.as_bytes()));
-        pair.push(("friends.css", crate::profile::FRIENDS_CSS.as_bytes()));
+        sheets.push((
+            "about.css",
+            crate::styles::compact("about.css", crate::profile::ABOUT_CSS)?,
+        ));
+        sheets.push((
+            "friends.css",
+            crate::styles::compact("friends.css", crate::profile::FRIENDS_CSS)?,
+        ));
     } else if name == "calendar" {
-        pair.push(("calendar.css", crate::calendar::CSS.as_bytes()));
+        sheets.push((
+            "calendar.css",
+            crate::styles::compact("calendar.css", crate::calendar::CSS)?,
+        ));
     } else if name == "gallery" {
-        pair.push(("gallery.css", crate::gallery::CSS.as_bytes()));
+        sheets.push((
+            "gallery.css",
+            crate::styles::compact("gallery.css", crate::gallery::CSS)?,
+        ));
     } else if name == "reading" {
         css = [
             crate::reader::CSS,
-            include_str!("../../static/styles/listing.css"),
-            include_str!("../../static/styles/series.css"),
-            include_str!("../../static/styles/archives.css"),
-            include_str!("../../static/styles/tags.css"),
-            include_str!("../../static/styles/search.css"),
-            include_str!("../../static/styles/poetry-list.css"),
-            include_str!("../../static/styles/poetry.css"),
-            include_str!("../../static/styles/diagram.css"),
+            include_str!("../../static/styles/pages/reading/listing.css"),
+            include_str!("../../static/styles/pages/reading/series.css"),
+            include_str!("../../static/styles/pages/reading/archives.css"),
+            include_str!("../../static/styles/pages/reading/tags.css"),
+            include_str!("../../static/styles/pages/reading/search.css"),
+            include_str!("../../static/styles/pages/reading/poetry-list.css"),
+            include_str!("../../static/styles/pages/reading/poetry.css"),
+            include_str!("../../static/styles/pages/reading/diagram.css"),
         ]
         .join("\n");
-        pair.push(("reading.css", css.as_bytes()));
+        sheets.push(("reading.css", crate::styles::compact("reading.css", &css)?));
         // Navigation checks reading.css to decide whether it can reuse this
         // document. Keep both optional modules under that same key.
         search = automatic(&fs::read_to_string(input.join("search.js"))?)?;
@@ -90,14 +106,18 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
         comments = automatic(&fs::read_to_string(input.join("comments.js"))?)?;
         binary_comments = fs::read(input.join("comments_bg.wasm"))?;
         let style = concat!(
-            include_str!("../../static/styles/discussion.css"),
+            include_str!("../../static/styles/components/comments/discussion.css"),
             "\n",
-            include_str!("../../static/styles/composer.css")
+            include_str!("../../static/styles/components/comments/composer.css")
         );
         pair.push(("comments.js", comments.as_bytes()));
         pair.push(("comments_bg.wasm", &binary_comments));
-        pair.push(("comments.css", style.as_bytes()));
+        sheets.push((
+            "comments.css",
+            crate::styles::compact("comments.css", style)?,
+        ));
     }
+    pair.extend(sheets.iter().map(|(name, css)| (*name, css.as_bytes())));
     let id = version(&pair);
     let dir = output.join(&id);
     fs::create_dir_all(&dir)?;

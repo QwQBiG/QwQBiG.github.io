@@ -5,10 +5,14 @@ mod landscape;
 use dioxus::prelude::*;
 
 pub const CSS: &str = concat!(
-    include_str!("../../static/styles/fonts.css"),
-    include_str!("../../static/styles/timer-shell.css"),
-    include_str!("../../static/styles/floating-nav.css"),
-    include_str!("../../static/styles/calendar.css"),
+    include_str!("../../static/styles/foundation/sans.css"),
+    include_str!("../../static/styles/foundation/serif.css"),
+    include_str!("../../static/styles/foundation/inner-page.css"),
+    include_str!("../../static/styles/foundation/compact.css"),
+    include_str!("../../static/styles/foundation/motion.css"),
+    include_str!("../../static/styles/components/glass.css"),
+    include_str!("../../static/styles/components/floating-nav.css"),
+    include_str!("../../static/styles/pages/calendar.css"),
 );
 
 const MONTHS: [&str; 12] = [

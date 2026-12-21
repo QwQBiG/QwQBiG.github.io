@@ -1,0 +1,20 @@
+/* Layers emitted by cards::glass for home cards and the floating navigation. */
+.glass-card[data-glass] {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform;
+  box-shadow: 0 20px 40px -15px #00000014, 0 40px 60px -20px #0000000d,
+    inset 0 1px 1px #ffffffb3, inset 0 -1px 1px #ffffff4d;
+  --glass-hover-shadow: 0 25px 50px -12px #0000001a, 0 50px 80px -20px #0000000f,
+    inset 0 1px 1px #fffc, inset 0 -1px 1px #fff6;
+}
+.glass-sheen[data-glass] {
+  background: linear-gradient(165deg,#ffffff80,#fff3 30%,#ffffff0d 60%,#fff0);
+}
+.glass-base-glow[data-glass] {
+  background: linear-gradient(to top,rgba(255,255,255,.15),transparent);
+}
+.glare[data-glass] { mix-blend-mode: soft-light; }
+.glass-card[data-glass]>[data-glass] {
+  transform-style: preserve-3d;
+}
