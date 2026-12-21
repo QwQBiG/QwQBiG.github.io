@@ -1,0 +1,27 @@
+[package]
+name = "home-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ui.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+  "Document", "Element", "Event", "EventTarget", "Node", "Window", "HtmlElement",
+  "CssStyleDeclaration", "Storage", "IntersectionObserver", "IntersectionObserverEntry",
+  "IntersectionObserverInit", "HtmlMediaElement", "MediaError", "HtmlInputElement",
+  "NodeList", "DomTokenList", "ResizeObserver", "Navigator", "CacheStorage", "Cache",
+  "Request", "RequestInit", "RequestCache", "Response", "Headers", "Blob", "Url",
+  "AbortController", "AbortSignal", "PageTransitionEvent", "HtmlImageElement", "MediaQueryList",
+  "MouseEvent", "PointerEvent", "HtmlSourceElement", "HtmlCollection", "Location", "History",
+  "HtmlAnchorElement", "DomRect", "DeviceOrientationEvent", "Performance", "console",
+] }

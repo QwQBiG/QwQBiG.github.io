@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="402" height="1032" viewBox="-8 -8 402 1032">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<rect width="157.1171875" height="1016" x="0" y="0" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(40.66796875, 0)">
+<text x="0" y="19" fill="#333333" textLength="75.78" lengthAdjust="spacingAndGlyphs">TCP服务端</text>
+</g>
+<rect width="209.1015625" height="754" x="177.1171875" y="119" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(243.77734375, 119)">
+<text x="0" y="19" fill="#333333" textLength="75.78" lengthAdjust="spacingAndGlyphs">TCP客户端</text>
+</g>
+<path d="M265.863,188L265.863,192.167C265.863,196.333,265.863,204.667,265.863,212.117C265.863,219.567,265.863,226.133,265.863,229.417L265.863,232.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M273.92,282L276.91,290.167C279.901,298.333,285.882,314.667,288.873,330.117C291.863,345.567,291.863,360.133,291.863,367.417L291.863,374.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M301.558,424L304.276,430.167C306.993,436.333,312.428,448.667,315.146,464.667C317.863,480.667,317.863,500.333,317.863,518C317.863,535.667,317.863,551.333,317.863,567C317.863,582.667,317.863,598.333,317.863,616C317.863,633.667,317.863,653.333,317.863,668.45C317.863,683.567,317.863,694.133,317.863,699.417L317.863,704.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M317.863,754L317.863,758.167C317.863,762.333,317.863,770.667,317.863,778.117C317.863,785.567,317.863,792.133,317.863,795.417L317.863,798.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M70.559,69L70.559,73.167C70.559,77.333,70.559,85.667,70.559,94C70.559,102.333,70.559,110.667,70.559,118.117C70.559,125.567,70.559,132.133,70.559,135.417L70.559,138.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M70.559,188L70.559,192.167C70.559,196.333,70.559,204.667,70.559,212.117C70.559,219.567,70.559,226.133,70.559,229.417L70.559,232.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M70.559,282L70.559,290.167C70.559,298.333,70.559,314.667,70.559,330.117C70.559,345.567,70.559,360.133,70.559,367.417L70.559,374.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M70.559,424L70.559,430.167C70.559,436.333,70.559,448.667,70.559,460.117C70.559,471.567,70.559,482.133,70.559,487.417L70.559,492.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M70.559,542L70.559,546.167C70.559,550.333,70.559,558.667,70.559,566.117C70.559,573.567,70.559,580.133,70.559,583.417L70.559,586.7" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M60.864,636L58.146,642.167C55.429,648.333,49.994,660.667,47.276,676.667C44.559,692.667,44.559,712.333,44.559,730C44.559,747.667,44.559,763.333,44.559,779C44.559,794.667,44.559,810.333,44.559,826C44.559,841.667,44.559,857.333,44.559,871.333C44.559,885.333,44.559,897.667,46.92,909.192C49.281,920.717,54.004,931.433,56.365,936.792L58.726,942.15" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M257.807,282L254.816,290.167C251.826,298.333,245.845,314.667,221.137,331.94C196.43,349.214,152.997,367.429,131.28,376.536L109.563,385.643" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M282.168,424L279.451,430.167C276.733,436.333,271.298,448.667,241.101,463.135C210.903,477.603,155.944,494.206,128.464,502.507L100.984,510.809" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M80.254,636L82.971,642.167C85.689,648.333,91.124,660.667,125.646,675.313C160.169,689.959,223.78,706.917,255.585,715.397L287.391,723.876" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M317.863,848L317.863,852.167C317.863,856.333,317.863,864.667,280.979,875C244.095,885.333,170.327,897.667,131.081,909.192C91.836,920.717,87.113,931.433,84.752,936.792L82.391,942.15" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<g transform="translate(239.86328125, 331)">
+<g transform="translate(-32, -24)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">建立链接</text>
+<rect x="0" y="32.44" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="47.44" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">三次握手</text>
+</g>
+</g>
+<g transform="translate(265.86328125, 461)">
+<g transform="translate(-32, -12)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">数据请求</text>
+</g>
+</g>
+<g transform="translate(96.55859375, 673)">
+<g transform="translate(-32, -12)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">数据应答</text>
+</g>
+</g>
+<g transform="translate(96.55859375, 910)">
+<g transform="translate(-32, -12)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">结束通知</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 47)">
+<rect width="66.125" height="44" x="-33.0625" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-23.0625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="46.13" lengthAdjust="spacingAndGlyphs">socket</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 166)">
+<rect width="51.140625" height="44" x="-25.5703125" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-15.5703125, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="31.14" lengthAdjust="spacingAndGlyphs">bind</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 260)">
+<rect width="59.578125" height="44" x="-29.7890625" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-19.7890625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="39.58" lengthAdjust="spacingAndGlyphs">listen</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 402)">
+<rect width="68.234375" height="44" x="-34.1171875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-24.1171875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48.23" lengthAdjust="spacingAndGlyphs">accept</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 520)">
+<rect width="50.703125" height="44" x="-25.3515625" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-15.3515625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="30.7" lengthAdjust="spacingAndGlyphs">recv</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 614)">
+<rect width="52.859375" height="44" x="-26.4296875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-16.4296875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="32.86" lengthAdjust="spacingAndGlyphs">send</text>
+</g>
+</g>
+<g transform="translate(70.55859375, 969)">
+<rect width="56.4375" height="44" x="-28.21875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-18.21875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="36.44" lengthAdjust="spacingAndGlyphs">close</text>
+</g>
+</g>
+<g transform="translate(265.86328125, 166)">
+<rect width="66.125" height="44" x="-33.0625" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-23.0625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="46.13" lengthAdjust="spacingAndGlyphs">socket</text>
+</g>
+</g>
+<g transform="translate(265.86328125, 260)">
+<rect width="76.984375" height="44" x="-38.4921875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-28.4921875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="56.98" lengthAdjust="spacingAndGlyphs">connect</text>
+</g>
+</g>
+<g transform="translate(291.86328125, 402)">
+<rect width="52.859375" height="44" x="-26.4296875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-16.4296875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="32.86" lengthAdjust="spacingAndGlyphs">send</text>
+</g>
+</g>
+<g transform="translate(317.86328125, 732)">
+<rect width="50.703125" height="44" x="-25.3515625" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-15.3515625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="30.7" lengthAdjust="spacingAndGlyphs">recv</text>
+</g>
+</g>
+<g transform="translate(317.86328125, 826)">
+<rect width="56.4375" height="44" x="-28.21875" y="-22" rx="0" ry="0" fill="#ececff" stroke="#9370db"/>
+<g transform="translate(-18.21875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="36.44" lengthAdjust="spacingAndGlyphs">close</text>
+</g>
+</g>
+</svg>

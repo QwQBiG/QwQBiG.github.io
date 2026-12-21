@@ -1,0 +1,18 @@
+/* Keep the home selector as specific as its touch rule. */
+.gradient-bg[data-home],
+.gradient-bg {
+  background: linear-gradient(135deg, #cdb4db, #ffc8dd, #ffafcc, #bde0fe, #a2d2ff);
+  background-size: 400% 400%;
+  animation: gradientShift 15s ease infinite;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes plain-action-bounce {
+  0%, 100% { translate: 0; }
+  36% { translate: 0 -3px; }
+  70% { translate: 0 1px; }
+}

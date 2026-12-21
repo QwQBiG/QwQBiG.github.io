@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="881" height="218" viewBox="-10 -8 881 218">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<marker id="arrow2" viewBox="0 0 10 10" refX="4.5" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 5 L 10 10 L 10 0 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<g transform="translate(-10, -8)">
+<rect width="864.859375" height="202" x="8" y="8" rx="0" ry="0" fill="#ffffff" stroke="#ec4899" stroke-width="3px"/>
+<g transform="translate(394.59375, 8)">
+<text x="0" y="19" fill="#333333" textLength="91.67" lengthAdjust="spacingAndGlyphs">ARP通信场景</text>
+</g>
+<rect width="238.703125" height="162" x="33" y="28" rx="0" ry="0" fill="#fff5f7" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(128.3515625, 28)">
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">源主机</text>
+</g>
+<rect width="235.703125" height="162" x="612.15625" y="28" rx="0" ry="0" fill="#faf5fb" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(698.0078125, 28)">
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">目的主机</text>
+</g>
+<path d="M252.003,109L255.286,109C258.57,109,265.136,109,280.925,109C296.714,109,321.724,109,345.851,109C369.978,109,393.222,109,404.844,109L416.466,109" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)" marker-start="url(#arrow2)"/>
+<path d="M495.066,109L504.382,109C513.697,109,532.329,109,551.844,109C571.359,109,591.758,109,605.24,109C618.723,109,625.29,109,628.573,109L631.856,109" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)" marker-start="url(#arrow2)"/>
+<g transform="translate(346.734375, 109)">
+<g transform="translate(-50.03125, -12)">
+<rect x="0" y="4" width="100.06" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="100.06" lengthAdjust="spacingAndGlyphs">ARP请求/应答</text>
+</g>
+</g>
+<g transform="translate(550.9609375, 109)">
+<g transform="translate(-36.1953125, -12)">
+<rect x="0" y="4" width="72.39" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="72.39" lengthAdjust="spacingAndGlyphs">广播/单播</text>
+</g>
+</g>
+<g transform="translate(152.3515625, 109)">
+<rect width="188.703125" height="92" x="-94.3515625" y="-46" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="3px"/>
+<g transform="translate(-84.3515625, -36)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="62.38" y="19" fill="#333333" textLength="43.94" lengthAdjust="spacingAndGlyphs">PC机A</text>
+<text x="17.34" y="47.44" fill="#333333" textLength="134" lengthAdjust="spacingAndGlyphs">IP: 192.168.10.143</text>
+<text x="0" y="75.88" fill="#333333" textLength="168.7" lengthAdjust="spacingAndGlyphs">MAC: 00:0c:29:7f:37:1b</text>
+</g>
+</g>
+<g transform="translate(455.765625, 109)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#f3e5f5" stroke="#ba68c8" stroke-width="2px"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">局域网</text>
+</g>
+</g>
+<g transform="translate(730.0078125, 109)">
+<rect width="185.703125" height="92" x="-92.8515625" y="-46" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="3px"/>
+<g transform="translate(-82.8515625, -36)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="61.08" y="19" fill="#333333" textLength="43.55" lengthAdjust="spacingAndGlyphs">PC机B</text>
+<text x="15.84" y="47.44" fill="#333333" textLength="134" lengthAdjust="spacingAndGlyphs">IP: 192.168.10.149</text>
+<text x="0" y="75.88" fill="#333333" textLength="165.7" lengthAdjust="spacingAndGlyphs">MAC: 00:0c:29:7f:37:3f</text>
+</g>
+</g>
+</g>
+</svg>

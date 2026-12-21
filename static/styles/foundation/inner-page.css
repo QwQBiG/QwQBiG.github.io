@@ -1,0 +1,47 @@
+:root {
+  --site-sans: system-ui, -apple-system, sans-serif;
+  --color-primary: #e84a7a;
+  --text-primary: #2d3436;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.site-page-shell main {
+  position: relative;
+}
+
+/* Translucent scrollbar shared by the document and compact layouts. */
+.site-page-shell {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 74, 122, 0.32) transparent;
+}
+
+.site-page-shell::-webkit-scrollbar {
+  width: 7px;
+}
+
+.site-page-shell::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.site-page-shell::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.site-page-shell::-webkit-scrollbar-thumb {
+  background: rgba(232, 74, 122, 0.28);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.site-page-shell::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 74, 122, 0.48);
+  background-clip: padding-box;
+}

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="366" height="335" viewBox="-8 -8 366 335">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<rect width="118" height="319" x="0" y="0" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(38.46875, 0)">
+<text x="0" y="19" fill="#333333" textLength="41.06" lengthAdjust="spacingAndGlyphs">B机器</text>
+</g>
+<rect width="118" height="319" x="232" y="0" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(270.28125, 0)">
+<text x="0" y="19" fill="#333333" textLength="41.44" lengthAdjust="spacingAndGlyphs">A机器</text>
+</g>
+<path d="M257,84.907L252.833,86.672C248.667,88.438,240.333,91.969,226.667,93.734C213,95.5,194,95.5,175,95.5C156,95.5,137,95.5,124.147,94.079C111.293,92.658,104.587,89.816,101.233,88.395L97.88,86.975" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M93,57.822L97.167,56.268C101.333,54.715,109.667,51.607,123.333,50.054C137,48.5,156,48.5,175,48.5C194,48.5,213,48.5,225.839,49.745C238.678,50.99,245.356,53.48,248.695,54.725L252.034,55.97" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M257,178.907L252.833,180.672C248.667,182.438,240.333,185.969,226.667,187.734C213,189.5,194,189.5,175,189.5C156,189.5,137,189.5,124.147,188.079C111.293,186.658,104.587,183.816,101.233,182.395L97.88,180.975" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M93,150.093L97.167,148.328C101.333,146.562,109.667,143.031,123.333,141.266C137,139.5,156,139.5,175,139.5C194,139.5,213,139.5,225.853,140.921C238.707,142.342,245.413,145.184,248.767,146.605L252.12,148.025" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M257,271.178L252.833,272.732C248.667,274.285,240.333,277.393,226.667,278.946C213,280.5,194,280.5,175,280.5C156,280.5,137,280.5,124.161,279.255C111.322,278.01,104.644,275.52,101.305,274.275L97.966,273.03" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M93,244.093L97.167,242.328C101.333,240.562,109.667,237.031,123.333,235.266C137,233.5,156,233.5,175,233.5C194,233.5,213,233.5,225.853,234.921C238.707,236.342,245.413,239.184,248.767,240.605L252.12,242.025" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(175, 95.5)">
+<g transform="translate(-24, -12)">
+<rect x="0" y="4" width="48" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">文件名</text>
+</g>
+</g>
+<g transform="translate(175, 48.5)">
+<g transform="translate(-10, -12)">
+<rect x="0" y="4" width="20" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="20" lengthAdjust="spacingAndGlyphs">OK</text>
+</g>
+</g>
+<g transform="translate(175, 189.5)">
+<g transform="translate(-32, -12)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">文件大小</text>
+</g>
+</g>
+<g transform="translate(175, 139.5)">
+<g transform="translate(-10, -12)">
+<rect x="0" y="4" width="20" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="20" lengthAdjust="spacingAndGlyphs">OK</text>
+</g>
+</g>
+<g transform="translate(175, 280.5)">
+<g transform="translate(-32, -12)">
+<rect x="0" y="4" width="64" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">文件内容</text>
+</g>
+</g>
+<g transform="translate(175, 233.5)">
+<g transform="translate(-10, -12)">
+<rect x="0" y="4" width="20" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="20" lengthAdjust="spacingAndGlyphs">OK</text>
+</g>
+</g>
+<g transform="translate(59, 70.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第一次</text>
+</g>
+</g>
+<g transform="translate(59, 164.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第二次</text>
+</g>
+</g>
+<g transform="translate(59, 258.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第三次</text>
+</g>
+</g>
+<g transform="translate(291, 70.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第一次</text>
+</g>
+</g>
+<g transform="translate(291, 164.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第二次</text>
+</g>
+</g>
+<g transform="translate(291, 258.5)">
+<rect width="68" height="44" x="-34" y="-22" rx="0" ry="0" fill="#fff0f5" stroke="#f472b6"/>
+<g transform="translate(-24, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">第三次</text>
+</g>
+</g>
+</svg>

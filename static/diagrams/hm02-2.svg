@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="787" height="732" viewBox="-10 -8 787 732">
+<g transform="translate(-10, -8)">
+<rect width="771.140625" height="118" x="8" y="8" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(323.3359375, 8)">
+<text x="0" y="19" fill="#333333" textLength="140.47" lengthAdjust="spacingAndGlyphs">struct sockaddr_in6</text>
+</g>
+<g transform="translate(104.328125, 67)">
+<rect width="122.65625" height="68" x="-61.328125" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-51.328125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="102.66" lengthAdjust="spacingAndGlyphs">16位地址类型:</text>
+<text x="17.75" y="47.44" fill="#333333" textLength="67.14" lengthAdjust="spacingAndGlyphs">AF_INET6</text>
+</g>
+</g>
+<g transform="translate(266.046875, 67)">
+<rect width="100.78125" height="44" x="-50.390625" y="-22" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-40.390625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="80.78" lengthAdjust="spacingAndGlyphs">16位端口号</text>
+</g>
+</g>
+<g transform="translate(412.15625, 67)">
+<rect width="91.4375" height="68" x="-45.71875" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-35.71875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="19.33" y="19" fill="#333333" textLength="32.78" lengthAdjust="spacingAndGlyphs">32位</text>
+<text x="0" y="47.44" fill="#333333" textLength="71.44" lengthAdjust="spacingAndGlyphs">flow label</text>
+</g>
+</g>
+<g transform="translate(561.1484375, 67)">
+<rect width="106.546875" height="44" x="-53.2734375" y="-22" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-43.2734375, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="86.55" lengthAdjust="spacingAndGlyphs">128位IP地址</text>
+</g>
+</g>
+<g transform="translate(704.28125, 67)">
+<rect width="79.71875" height="68" x="-39.859375" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-29.859375, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="13.47" y="19" fill="#333333" textLength="32.78" lengthAdjust="spacingAndGlyphs">32位</text>
+<text x="0" y="47.44" fill="#333333" textLength="59.72" lengthAdjust="spacingAndGlyphs">scope ID</text>
+</g>
+</g>
+</g>
+<g transform="translate(215.65625, 160)">
+<rect width="319.828125" height="118" x="8" y="8" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(99.7890625, 8)">
+<text x="0" y="19" fill="#333333" textLength="136.25" lengthAdjust="spacingAndGlyphs">struct sockaddr_un</text>
+</g>
+<g transform="translate(104.328125, 67)">
+<rect width="122.65625" height="68" x="-61.328125" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-51.328125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="102.66" lengthAdjust="spacingAndGlyphs">16位地址类型:</text>
+<text x="21.23" y="47.44" fill="#333333" textLength="60.17" lengthAdjust="spacingAndGlyphs">AF_UNIX</text>
+</g>
+</g>
+<g transform="translate(254.2421875, 67)">
+<rect width="77.171875" height="68" x="-38.5859375" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-28.5859375, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="57.17" lengthAdjust="spacingAndGlyphs">108字节</text>
+<text x="4.58" y="47.44" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">路径名</text>
+</g>
+</g>
+</g>
+<g transform="translate(74.578125, 328)">
+<rect width="601.984375" height="118" x="8" y="8" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(242.953125, 8)">
+<text x="0" y="19" fill="#333333" textLength="132.08" lengthAdjust="spacingAndGlyphs">struct sockaddr_in</text>
+</g>
+<g transform="translate(104.328125, 67)">
+<rect width="122.65625" height="68" x="-61.328125" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-51.328125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="102.66" lengthAdjust="spacingAndGlyphs">16位地址类型:</text>
+<text x="21.95" y="47.44" fill="#333333" textLength="58.75" lengthAdjust="spacingAndGlyphs">AF_INET</text>
+</g>
+</g>
+<g transform="translate(266.046875, 67)">
+<rect width="100.78125" height="44" x="-50.390625" y="-22" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-40.390625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="80.78" lengthAdjust="spacingAndGlyphs">16位端口号</text>
+</g>
+</g>
+<g transform="translate(415.515625, 67)">
+<rect width="98.15625" height="44" x="-49.078125" y="-22" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-39.078125, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="78.16" lengthAdjust="spacingAndGlyphs">32位IP地址</text>
+</g>
+</g>
+<g transform="translate(544.7890625, 67)">
+<rect width="60.390625" height="68" x="-30.1953125" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-20.1953125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="40.39" lengthAdjust="spacingAndGlyphs">8字节</text>
+<text x="4.19" y="47.44" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">填充</text>
+</g>
+</g>
+</g>
+<g transform="translate(215.1796875, 496)">
+<rect width="320.78125" height="118" x="8" y="8" rx="0" ry="0" fill="#ffffde" stroke="#aaaa33"/>
+<g transform="translate(113.203125, 8)">
+<text x="0" y="19" fill="#333333" textLength="110.38" lengthAdjust="spacingAndGlyphs">struct sockaddr</text>
+</g>
+<g transform="translate(101.390625, 67)">
+<rect width="116.78125" height="44" x="-58.390625" y="-22" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-48.390625, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="96.78" lengthAdjust="spacingAndGlyphs">16位地址类型</text>
+</g>
+</g>
+<g transform="translate(251.78125, 67)">
+<rect width="84" height="68" x="-42" y="-34" rx="0" ry="0" fill="#f9a8d4" stroke="#db2777"/>
+<g transform="translate(-32, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="7.61" y="19" fill="#333333" textLength="48.78" lengthAdjust="spacingAndGlyphs">14字节</text>
+<text x="0" y="47.44" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">地址数据</text>
+</g>
+</g>
+</g>
+<g transform="translate(385.5703125, 694)">
+<rect width="62.046875" height="44" x="-31.0234375" y="-22" rx="0" ry="0" fill="#ececff" stroke="#c084fc" stroke-width="2px"/>
+<g transform="translate(-21.0234375, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="42.05" lengthAdjust="spacingAndGlyphs">struct</text>
+</g>
+</g>
+</svg>

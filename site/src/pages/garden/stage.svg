@@ -1,0 +1,122 @@
+  <defs>
+    <linearGradient id="stage-plaster" x1="78" y1="0" x2="647" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-wall-top, #faf6ec)"/><stop offset=".48" stop-color="var(--stage-wall-middle, #eae5d6)"/><stop offset="1" stop-color="var(--stage-wall-bottom, #d7d1bd)"/>
+    </linearGradient>
+    <linearGradient id="stage-reveal" x1="164" y1="69" x2="558" y2="396" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-reveal-dark, #aeb6a4)"/><stop offset=".42" stop-color="var(--stage-reveal-middle, #d0d5be)"/><stop offset="1" stop-color="var(--stage-reveal-light, #f5f1df)"/>
+    </linearGradient>
+    <linearGradient id="stage-frame-paint" x1="176" y1="54" x2="520" y2="402" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-frame-light, #e2e8d1)"/><stop offset=".48" stop-color="var(--stage-frame-middle, #bdcbb2)"/><stop offset="1" stop-color="var(--stage-frame-dark, #869b82)"/>
+    </linearGradient>
+    <linearGradient id="stage-sky-paint" x1="366" y1="62" x2="366" y2="398" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-sky-top, #a6c3c2)"/><stop offset=".54" stop-color="var(--stage-sky-middle, #cbdac5)"/><stop offset="1" stop-color="var(--stage-sky-bottom, #e1dfb9)"/>
+    </linearGradient>
+    <linearGradient id="stage-distance" x1="355" y1="262" x2="355" y2="407" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-hill-back-top, #95ad93)"/><stop offset="1" stop-color="var(--stage-hill-back-bottom, #b4c39c)"/>
+    </linearGradient>
+    <linearGradient id="stage-leaves-paint" x1="360" y1="281" x2="360" y2="414" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-hill-middle-top, #698a73)"/><stop offset="1" stop-color="var(--stage-hill-middle-bottom, #9bb187)"/>
+    </linearGradient>
+    <linearGradient id="stage-glass-glint" x1="252" y1="140" x2="458" y2="303" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-glass-reflection, #fffbed)" stop-opacity=".37"/><stop offset="1" stop-color="var(--stage-glass-reflection, #fffbed)" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="stage-sun-paint" x1="548" y1="120" x2="340" y2="442" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-sunbeam, #fff0c5)" stop-opacity=".40"/><stop offset="1" stop-color="var(--stage-sunbeam, #fff0c5)" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="stage-floor-paint" x1="360" y1="407" x2="360" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-floor-top, #c8c7ae)"/><stop offset=".4" stop-color="var(--stage-floor-middle, #e1dbc5)"/><stop offset="1" stop-color="var(--stage-floor-bottom, #eee6d3)"/>
+    </linearGradient>
+    <linearGradient id="stage-board-top" x1="358" y1="396" x2="358" y2="424" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-wood-top-light, #ddc4a0)"/><stop offset=".42" stop-color="var(--stage-wood-top-middle, #d1ad7e)"/><stop offset="1" stop-color="var(--stage-wood-top-dark, #b58a5f)"/>
+    </linearGradient>
+    <linearGradient id="stage-board-face" x1="357" y1="423" x2="357" y2="442" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-wood-face-top, #ac8055)"/><stop offset=".34" stop-color="var(--stage-wood-face-middle, #b68b5e)"/><stop offset="1" stop-color="var(--stage-wood-face-bottom, #98714d)"/>
+    </linearGradient>
+    <linearGradient id="stage-leg-paint" x1="91" y1="439" x2="113" y2="487" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--stage-wood-leg-dark, #826f51)"/><stop offset=".44" stop-color="var(--stage-wood-leg-light, #bda176)"/><stop offset="1" stop-color="var(--stage-wood-leg-middle, #a38961)"/>
+    </linearGradient>
+    <linearGradient id="stage-vase-paint" x1="38" y1="378" x2="66" y2="413" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e2b594"/><stop offset=".45" stop-color="#c78f70"/><stop offset="1" stop-color="#9f6b50"/>
+    </linearGradient>
+    <filter id="stage-recess-shadow" x="-.15" y="-.12" width="1.3" height="1.4" color-interpolation-filters="sRGB">
+      <feDropShadow dx="-4" dy="8" stdDeviation="7" flood-color="#5c604e" flood-opacity=".22"/>
+    </filter>
+    <filter id="stage-soft-shadow" x="-.25" y="-.6" width="1.5" height="2.3" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="stage-paper-grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".075"/></feComponentTransfer>
+      <feBlend in="SourceGraphic" mode="multiply"/>
+    </filter>
+    <clipPath id="stage-window-cutout"><path d="M170 399V226a190 168 0 0 1 380 0v173Z"/></clipPath>
+    <radialGradient id="stage-moon-glow"><stop stop-color="#f3ead0" stop-opacity=".22"/><stop offset="1" stop-color="#dce8d9" stop-opacity="0"/></radialGradient>
+    <radialGradient id="stage-lamplight" cx=".5" cy=".5" r=".5"><stop stop-color="#f7d99a" stop-opacity=".40"/><stop offset=".65" stop-color="#e4bf79" stop-opacity=".10"/><stop offset="1" stop-color="#dbaf66" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="M0 0H720V520H0Z" fill="url(#stage-plaster)"/>
+  <g opacity=".42" stroke="#c9c5b3" stroke-width=".6">
+    <path d="M39 81h13M648 153h16M607 298h14M80 285h9M61 196h5M659 339h5M124 70h6M589 91h7M39 341h7M613 50h5"/>
+  </g>
+  <path d="M0 414H720V520H0Z" fill="url(#stage-floor-paint)"/>
+  <path d="M0 414H720" stroke="#c8c4af" stroke-width="1"/>
+  <ellipse cx="355" cy="468" rx="286" ry="18" fill="#7a7158" opacity=".16" filter="url(#stage-soft-shadow)"/>
+  <path d="M141 405V226a219 196 0 0 1 438 0v179Z" fill="var(--stage-arch-highlight, #f7f2e3)" filter="url(#stage-recess-shadow)"/>
+  <path d="M151 402V227a209 184 0 0 1 418 0v175Z" class="stage-frame" fill="url(#stage-reveal)"/>
+  <path d="M164 399V226a196 171 0 0 1 392 0v173Z" fill="#677964" opacity=".58"/>
+  <path d="M170 399V226a190 168 0 0 1 380 0v173Z" class="stage-sky" fill="url(#stage-sky-paint)"/>
+  <g clip-path="url(#stage-window-cutout)">
+    <g class="stage-night-sky" opacity="0">
+      <circle cx="470" cy="116" r="51" fill="url(#stage-moon-glow)"/>
+      <path d="M475 94a24 24 0 1 0 16 41 27 27 0 0 1-16-41Z" fill="#f2e7bf"/>
+      <g fill="#ede7c9"><circle cx="263" cy="109" r="1.4"/><circle cx="319" cy="88" r="1"/><circle cx="408" cy="90" r="1.2"/><circle cx="514" cy="180" r="1.1"/><circle cx="234" cy="203" r="1.2"/><circle cx="405" cy="196" r=".8"/></g>
+      <path d="M289 157v7m-3.5-3.5h7m130-15v5m-2.5-2.5h5" stroke="#eee8ce" stroke-width=".9" stroke-linecap="round"/>
+    </g>
+
+    <path d="M135 325Q226 233 329 292T583 281V420H135Z" class="stage-hill stage-hill-back" fill="url(#stage-distance)"/>
+    <path d="M144 369Q253 286 357 342Q457 269 583 348V421H144Z" class="stage-hill" fill="url(#stage-leaves-paint)"/>
+    <path d="M169 391Q256 345 342 382Q436 339 551 381V414H169Z" class="stage-hill stage-hill-front" fill="var(--stage-hill-front, #9dad87)"/>
+    <g class="stage-clouds" fill="var(--stage-cloud-color, #f3f2d9)" opacity=".62">
+      <path d="M205 166q-6-12 6-16q8-3 14 5q7-14 22-10q13 3 13 15q19-5 24 6Z"/>
+      <path d="M414 122q-4-10 7-13q8-3 13 4q8-12 21-6q8 3 9 12q12-3 19 5Z"/>
+    </g>
+    <path d="M457 58 312 399H369L533 76Z" fill="url(#stage-glass-glint)"/>
+    <path d="M246 67 174 274V340L296 60Z" fill="#fff9e4" opacity=".1"/>
+    <path d="M548 118 236 520H411L560 180Z" class="stage-sunbeam" fill="url(#stage-sun-paint)"/>
+    <g opacity=".25" stroke="#e3e9cb" stroke-width="1.2" stroke-linecap="round">
+      <path d="M207 339q-2-13-11-19m11 17q8-14 14-13m-14 14v18M509 334q-4-11-10-16m10 14q7-12 13-11m-13 12v17"/>
+    </g>
+  </g>
+  <path d="M360 58V399" stroke="#6d7e68" stroke-opacity=".32" stroke-width="12"/>
+  <path d="M357 58V399" class="stage-frame" stroke="url(#stage-frame-paint)" stroke-width="8"/>
+  <path d="M354 64V395" stroke="var(--stage-frame-edge, #ecedda)" stroke-opacity=".7" stroke-width="1.5"/>
+  <path d="M170 237H550" stroke="#65765f" stroke-opacity=".25" stroke-width="10"/>
+  <path d="M170 234H550" stroke="url(#stage-frame-paint)" stroke-width="7"/>
+  <path d="M172 231H548" stroke="var(--stage-frame-edge, #edf0dd)" stroke-opacity=".65" stroke-width="1.2"/>
+  <path d="M160 399V225a200 177 0 0 1 400 0v174" class="stage-frame" stroke="url(#stage-frame-paint)" stroke-width="11"/>
+  <path d="M154 397V227a206 183 0 0 1 412 0v170" stroke="var(--stage-frame-edge, #f9f7e7)" stroke-opacity=".7" stroke-width="2"/>
+  <path d="M174 399V226a186 164 0 0 1 372 0v173" stroke="#60735b" stroke-opacity=".26" stroke-width="1.2"/>
+  <path d="M149 404H571" stroke="#6e7e61" stroke-opacity=".22" stroke-width="13" stroke-linecap="round"/>
+  <path d="M147 399H573" stroke="var(--stage-sill-edge, #c1c9ad)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M148 396H572" stroke="var(--stage-frame-edge, #e9ecd4)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M467 150 313 431H392L538 175Z" class="stage-sunbeam" fill="url(#stage-sun-paint)" opacity=".45"/>
+  <g opacity=".58" fill="#a89d80">
+    <circle cx="32" cy="104" r=".8"/><circle cx="117" cy="153" r=".55"/><circle cx="99" cy="373" r=".65"/><circle cx="584" cy="348" r=".7"/><circle cx="677" cy="207" r=".75"/><circle cx="608" cy="178" r=".55"/><circle cx="53" cy="286" r=".7"/><circle cx="636" cy="81" r=".5"/><circle cx="126" cy="320" r=".7"/><circle cx="52" cy="381" r=".5"/><circle cx="648" cy="393" r=".6"/>
+  </g>
+  <ellipse class="stage-interior-light" cx="531" cy="330" rx="235" ry="220" fill="url(#stage-lamplight)" opacity="0"/>
+  <path d="m83 438 4 45q0 6 7 6h13q5 0 5-6l-3-45Z" fill="url(#stage-leg-paint)"/>
+  <path d="m609 438-3 45q0 6 6 6h14q6 0 6-6l5-45Z" fill="url(#stage-leg-paint)"/>
+  <path d="M87 441 91 482M613 441l-3 41" stroke="#d4bc94" stroke-opacity=".48" stroke-width="2"/>
+  <path d="M47 418H673V436Q673 442 666 442H54Q47 442 47 436Z" fill="url(#stage-board-face)"/>
+  <path d="M53 404H667Q675 404 679 411L686 421Q688 426 680 426H40Q32 426 34 421L41 411Q45 404 53 404Z" fill="url(#stage-board-top)"/>
+  <path d="M45 410Q160 409 253 412T466 412Q568 407 671 412M41 419Q175 415 287 418T489 418Q586 414 679 418" stroke="#a9845b" stroke-opacity=".25" stroke-width="1.2"/>
+  <path d="M100 416q32-5 58-1m333 1q28-5 56-2m-281-4q42-5 85-1M58 432q125 3 260 0t343 1" stroke="#f0d6ac" stroke-opacity=".42" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M39 425H681" stroke="#e9cfaa" stroke-opacity=".8" stroke-width="1.2"/>
+  <path d="M54 440H666" stroke="#7d6447" stroke-opacity=".24" stroke-width="1.3"/>
+  <ellipse cx="50" cy="411" rx="15" ry="3" fill="#725d42" opacity=".19"/>
+  <path d="M42 383h16l-2 8q9 6 8 13q-1 10-14 10t-14-10q-1-7 8-13Z" fill="url(#stage-vase-paint)"/>
+  <ellipse cx="50" cy="383" rx="8" ry="2.5" fill="#ad785a"/>
+  <path d="M44 395q-5 9 0 13" stroke="#f3ceb0" stroke-width="2.2" stroke-linecap="round" opacity=".63"/>
+  <path d="M50 383v-29m0 17q-12-3-13-12m13 6q9-2 11-11" stroke="#667858" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M37 358q-5-8-13-4q2 8 13 8m23-8q10-9 17-5q-4 9-17 9" fill="#8c9d74"/>
+  <path d="M0 0H720V520H0Z" fill="#9e8e71" opacity="var(--stage-grain-opacity, .1)" filter="url(#stage-paper-grain)" style="mix-blend-mode:multiply"/>

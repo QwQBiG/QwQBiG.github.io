@@ -1,0 +1,17 @@
+[package]
+name = "ui"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = [
+  "FocusOptions", "ScrollBehavior", "ScrollToOptions",
+  "CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget",
+  "HtmlElement", "MediaQueryList", "MouseEvent", "NodeList", "PointerEvent", "Window",
+] }

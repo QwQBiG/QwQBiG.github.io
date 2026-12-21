@@ -1,0 +1,31 @@
+    <defs>
+      <linearGradient id="browse-violet" x2=".7" y2="1">
+        <stop stop-color="#e3eaff" /><stop offset=".55" stop-color="#b6a8ef" /><stop offset="1" stop-color="#9875cb" />
+      </linearGradient>
+      <linearGradient id="browse-rose" x2=".8" y2="1">
+        <stop stop-color="#fff0dc" /><stop offset=".55" stop-color="#ffaac6" /><stop offset="1" stop-color="#eb759f" />
+      </linearGradient>
+      <linearGradient id="browse-glass" x2=".9" y2="1">
+        <stop stop-color="#fff" stop-opacity=".96"/><stop offset=".58" stop-color="#fff5fc" stop-opacity=".63"/><stop offset="1" stop-color="#e9e5ff" stop-opacity=".84"/>
+      </linearGradient>
+      <linearGradient id="browse-ink" x2="1" y2=".3">
+        <stop stop-color="#7755bd" /><stop offset="1" stop-color="#da548e" />
+      </linearGradient>
+    </defs>
+      <g stroke-linejoin="round" stroke-linecap="round">
+        <g transform="rotate(12 153 66)" stroke="#fff">
+          <rect x="98" y="17" width="113" height="88" rx="13" fill="url(#browse-violet)" />
+          <path d="M112 35h85m-85 10h49m10 0h17m-76 10h24m10 0h47m-81 10h39" stroke-width="4" opacity=".68"/>
+        </g>
+        <g transform="rotate(-13 94 74)">
+          <rect x="29" y="27" width="120" height="87" rx="14" fill="url(#browse-rose)" stroke="#fffc"/>
+          <path d="M41 46h85M41 56h21m-21 10h38M41 76h56m-56 10h18" stroke="#fffb" stroke-width="4"/>
+        </g>
+        <g transform="rotate(-4 128 85)">
+          <rect x="60" y="35" width="133" height="94" rx="14" fill="#9671bd" opacity=".42"/>
+          <rect x="60" y="32" width="133" height="94" rx="14" fill="url(#browse-glass)" stroke="white" stroke-width="2"/>
+          <path d="M61 54h131" stroke="#fff" />
+          <circle cx="74" cy="44" r="3.3" fill="#eb82a9"/><circle cx="85" cy="44" r="3.3" fill="#f4bb82"/><circle cx="96" cy="44" r="3.3" fill="#81bdbb"/>
+          <path d="M108 77 95 89l13 12m38-24 13 12-13 12m-13-31-13 38" stroke="url(#browse-ink)" stroke-width="6"/>
+        </g>
+      </g>

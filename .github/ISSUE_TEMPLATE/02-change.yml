@@ -1,0 +1,30 @@
+name: Change request
+description: Suggest a feature, a build improvement or a change to the documentation.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behavior
+      description: What is difficult today, and who runs into it?
+      placeholder: Building the site on a new machine requires a second repository.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: Describe the outcome and anything that needs to stay compatible.
+      placeholder: A fresh clone can build the homepage using just the files in this repository.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checks
+      description: List practical checks for the person implementing or reviewing the change.
+      placeholder: |
+        - [ ] Build from a clean checkout.
+        - [ ] Compare the rendered links and counts with the published homepage.
+    validations:
+      required: true

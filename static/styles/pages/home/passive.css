@@ -1,0 +1,19 @@
+/* Without scripts, keep navigation, the poster and the native player usable. */
+.music-bar, .portrait-expression-button, .calendar-widget button,
+.calendar-weekdays, .calendar-days, .clock-widget > * {
+  display: none !important;
+}
+.clock-widget::after {
+  content: "Open timer";
+  color: #824caa;
+  font-weight: 600;
+}
+/* The desktop grid normally sizes this slot from the custom player. */
+@media (min-width: 1360px) {
+  .home-player-slot { width: min(100%, 28rem); }
+}
+#audio-player {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}

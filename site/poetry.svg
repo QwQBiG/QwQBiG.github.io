@@ -1,0 +1,22 @@
+<defs>
+  <linearGradient id="browse-violet" x2=".7" y2="1">
+    <stop stop-color="#e3eaff" /><stop offset=".55" stop-color="#b6a8ef" /><stop offset="1" stop-color="#9875cb" />
+  </linearGradient>
+  <linearGradient id="browse-rose" x2=".8" y2="1">
+    <stop stop-color="#fff0dc" /><stop offset=".55" stop-color="#ffaac6" /><stop offset="1" stop-color="#eb759f" />
+  </linearGradient>
+  <linearGradient id="browse-glass" x2=".9" y2="1">
+    <stop stop-color="#fff" stop-opacity=".96"/><stop offset=".58" stop-color="#fff5fc" stop-opacity=".63"/><stop offset="1" stop-color="#e9e5ff" stop-opacity=".84"/>
+  </linearGradient>
+</defs>
+<g stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M122 70Q74 43 21 59L13 122Q71 107 113 131Q122 138 131 131Q173 107 231 122L223 59Q170 43 122 70Z" fill="url(#browse-violet)"/>
+  <path d="M122 66Q86 39 29 52L21 114Q79 104 122 128Q165 104 223 114L215 52Q158 39 122 66Z" fill="#ebdefa"/>
+  <path d="M122 64Q81 32 40 42L31 106Q82 96 122 124Q162 96 213 106L204 42Q163 32 122 64Z" fill="url(#browse-glass)"/>
+  <path d="M122 64v60" stroke="#bea4cb" opacity=".6"/>
+  <path d="M53 58q31-3 53 12M52 71q27-2 52 12M51 84q18-2 32 4M140 93q22-9 49-7" stroke="#c49ac6" stroke-width="4"/>
+  <path d="M76 98v25l9-4 8 7v-24" fill="url(#browse-rose)" stroke-width="1"/>
+  <path d="M150 77Q148 39 170 29L168 44Q179 13 219 8Q215 33 201 46L190 48 199 50Q176 72 150 77Z" fill="url(#browse-rose)"/>
+  <path d="M135 93Q170 47 209 17" stroke="#ae558d" stroke-width="3"/>
+  <path d="M154 68Q181 37 210 16" stroke="#ffe9f5" stroke-width="1.6"/>
+</g>

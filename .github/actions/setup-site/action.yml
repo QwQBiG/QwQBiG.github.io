@@ -1,0 +1,22 @@
+name: Set up the site build
+description: Install the pinned Rust toolchain and the matching Linux wasm-bindgen binary
+runs:
+  using: composite
+  steps:
+    - name: Install Rust and the WebAssembly target
+      shell: bash
+      run: |
+        channel=$(awk -F'"' '/^channel =/ {print $2}' rust-toolchain.toml)
+        rustup toolchain install "$channel" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+        echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+    - name: Install wasm-bindgen
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        tool=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+        curl --fail --location --silent --show-error --retry 3 -o wasm-bindgen.tar.gz \
+          "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz"
+        echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz' | sha256sum --check
+        tar -xzf wasm-bindgen.tar.gz "$tool/wasm-bindgen"
+        echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"

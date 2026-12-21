@@ -1,0 +1,97 @@
+/* Reading, About and Friends share the document palette and selection behavior. */
+:root {
+  color-scheme: only light;
+  --site-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* 浅色模式颜色 */
+  --color-primary-light: #ff6b9d;
+  --color-primary-dark: #c44569;
+  --color-secondary: #a18cd1;
+  --color-accent: #fad0c4;
+
+  /* 紫罗兰色 - 深色模式主色 */
+  --color-violet: #bd93f9;
+  --color-violet-light: #d4b5ff;
+  --color-violet-dark: #9a6de0;
+
+  /* 文本颜色 */
+  --text-secondary: #636e72;
+  --text-muted: #b2bec3;
+
+  /* 背景颜色 */
+  --bg-primary: #ffffff;
+  --bg-secondary: #fff5f7;
+  --bg-code: #fff0f5;
+
+  /* 边框颜色 */
+  --border-color: rgba(232, 74, 122, 0.2);
+}
+
+.reading-fonts {
+  --site-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+/* 深色模式已禁用 - 仅使用浅色模式 */
+html,
+body {
+  color-scheme: only light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--site-sans);
+  line-height: 1.6;
+  color: var(--text-primary);
+  background-color: var(--bg-primary);
+  transition: color 0.3s ease, background-color 0.3s ease;
+  /* 全局禁用文本光标 */
+  caret-color: transparent;
+  /* 全局禁用文本选择 */
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/*——————————————————————————————————————————————
+                滚动条样式
+——————————————————————————————————————————————*/
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/*——————————————————————————————————————————————
+                选中文字样式
+——————————————————————————————————————————————*/
+::selection {
+  background: var(--color-primary);
+  color: white;
+}
+
+.site-page-shell::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  -webkit-appearance: none;
+}

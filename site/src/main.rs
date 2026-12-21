@@ -1,0 +1,93 @@
+mod components;
+use components::{cards, diagram, profile};
+mod pages;
+use pages::{
+    about, browse, calendar, calendar_index, friends, gallery, garden, home, listing, poetry,
+    reader, search, timer,
+};
+mod articles;
+mod assets;
+mod content;
+#[cfg(feature = "diagnostics")]
+mod diagnostics;
+mod figures;
+mod markdown;
+mod math;
+mod publication;
+mod styles;
+
+use anyhow::{Context, Result, bail};
+use publication::{render, standalone};
+use std::{env, path::Path};
+
+fn main() -> Result<()> {
+    #[cfg(feature = "diagnostics")]
+    {
+        diagnostics::measure(build)
+    }
+    #[cfg(not(feature = "diagnostics"))]
+    {
+        build()
+    }
+}
+
+fn build() -> Result<()> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let root = match args.as_slice() {
+        [] => Path::new(content::DEFAULT),
+        [dir] => Path::new(dir),
+        _ => bail!("usage: homepage [CONTENT_DIR]"),
+    };
+    let content::Content {
+        home: data,
+        public,
+        hidden,
+    } = content::scan(root)?;
+    let hidden_paths = hidden.paths();
+    let posts = articles::catalog(public.articles)?;
+    let poems = public.poems;
+    let unlisted = articles::catalog(hidden.articles)?;
+    let input = std::path::PathBuf::from(env::var_os("SITE_PKG").context("Build with ./build.sh")?);
+    let output = Path::new("dist/pkg");
+    let startup = assets::startup(&input, "startup")?;
+    let wall_layout = assets::startup(&input, "wall_layout")?;
+    let previous = env::var_os("SITE_PREVIOUS_PKG").map(std::path::PathBuf::from);
+    let publish = |name| assets::publish(&input, output, previous.as_deref(), name);
+    let home_pkg = publish("home")?;
+    let gallery_pkg = publish("gallery")?;
+    let timer_pkg = publish("timer")?;
+    let reading_pkg = assets::ReaderAssets::new(
+        publish("reading")?,
+        publish("comments")?,
+        publish("search")?,
+    );
+    let calendar_pkg = publish("calendar")?;
+    let profile_pkg = publish("profile")?;
+    let garden_pkg = publish("garden")?;
+    standalone("/garden/", garden::page(&garden_pkg))?;
+    render("/about/", about::page(&profile_pkg, &posts, &poems))?;
+    render("/friends/", friends::page(&profile_pkg))?;
+    search::publish(&posts, &poems, &reading_pkg)?;
+    let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
+    articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages)?;
+    poetry::publish(&poems, &hidden.poems, &reading_pkg)?;
+    let index = calendar_index::encode(&posts, &poems)?;
+    standalone("/calendar/", calendar::page(&calendar_pkg, &index))?;
+    standalone("/gallery/", gallery::page(&gallery_pkg, &wall_layout))?;
+    standalone(
+        "/timer/",
+        timer::page(&timer_pkg, &styles::compact("timer.css", timer::TIMER_CSS)?),
+    )?;
+    let css = styles::compact("home.css", home::HOME_CSS)?;
+    let passive = styles::compact(
+        "passive.css",
+        include_str!("../../static/styles/pages/home/passive.css"),
+    )?;
+    standalone("/", home::page(&data, &home_pkg, &startup, &css, &passive))?;
+    publication::publish(&posts, &poems, &hidden_paths, &reading_pkg.reading)?;
+    println!(
+        "{} posts, {} series, {} tags, {} poems",
+        data.posts, data.series, data.tags, data.poems
+    );
+    Ok(())
+}

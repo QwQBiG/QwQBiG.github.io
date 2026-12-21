@@ -1,0 +1,216 @@
+name: Check site
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-site
+
+      - name: Check, test and build all local Markdown
+        run: |
+          mkdir -p target
+          echo keep > target/keep
+          mkdir -p dist/pkg dist/poetry/{posts/old,genres/old} dist/tags/old
+          touch dist/pkg/reading.versions dist/poetry/{posts/old,genres/old}/index.html dist/tags/old/index.html
+          ./build.sh check
+          test ! -e dist/tags/old/index.html
+          for section in series tags archives search; do
+            page=dist/$section/index.html
+            grep -Fq "href=\"/$section/\"" dist/index.html
+            grep -Fq 'data-reader' "$page"
+            grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
+          done
+          if grep -Fq '/poetry/posts/' dist/archives/index.html; then exit 1; fi
+          grep -Fq 'id="tag-query"' dist/tags/index.html
+          grep -Fq 'href="/tags/c%2B%2B/"' dist/tags/index.html
+          grep -Fq 'https://iqwqi.win/tags/c++/' dist/tags/c++/index.html
+          test -s 'dist/tags/github pages/index.html'
+          grep -Fq '/poetry/posts/' dist/tags/随吐集/index.html
+          test ! -e dist/poetry/posts/old/index.html
+          test ! -e dist/poetry/genres/old/index.html
+          poem=dist/poetry/posts/folder-01/st000_前言/index.html
+          genre=dist/poetry/genres/古诗/index.html
+          grep -Fq 'href="/poetry/"' dist/index.html
+          grep -Fq 'id="poem-query"' dist/poetry/index.html
+          grep -Fq 'class="poem pinned"' "$genre"
+          thread=/poetry/posts/folder-01/st000_%E5%89%8D%E8%A8%80/
+          grep -Fq "\"url\":\"$thread\"" dist/calendar/index.html
+          grep -Fq "data-path=\"$thread\"" "$poem"
+          grep -Fq '半瓶子醋' "$poem"
+          for page in dist/poetry/index.html "$genre" "$poem"; do
+            grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
+            grep -Fq 'data-reader' "$page"
+          done
+          reader=dist/cs/posts/rustseries/rustbasics/index.html
+          for entry in home timer gallery garden calendar profile reading; do
+            page=dist/index.html
+            if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
+            if [ "$entry" = calendar ]; then
+              page=dist/calendar/index.html
+              css="pkg/$(head -n 1 dist/pkg/calendar.versions)/calendar.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq 'href="/calendar/"' dist/index.html
+              grep -Fq 'id="calendar-index"' "$page"
+              grep -Fq '"kind":"poem"' "$page"
+              grep -Fq '"url":"/cs/posts/rustseries/rustbasics/"' "$page"
+            fi
+            if [ "$entry" = garden ]; then
+              page=dist/garden/index.html
+              pkg="/pkg/$(head -n 1 dist/pkg/garden.versions)"
+              test -s "dist$pkg/garden.css"
+              grep -Fq "$pkg/garden.css" "$page"
+              grep -Fq 'id="plant-date"' "$page"
+              grep -Fq 'id="plant-display"' "$page"
+              grep -Fq 'id="guest-stamps"' "$page"
+              if grep -Fq "$pkg/" dist/index.html "$reader" "$poem"; then exit 1; fi
+            fi
+            if [ "$entry" = gallery ]; then
+              page=dist/gallery/index.html
+              css="pkg/$(head -n 1 dist/pkg/gallery.versions)/gallery.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq 'href="/gallery/"' dist/index.html
+              grep -Fq 'data-photo-wall' "$page"
+              diff -qr static/generated/gallery dist/generated/gallery
+            fi
+            if [ "$entry" = profile ]; then
+              page=dist/about/index.html
+              pkg="/pkg/$(head -n 1 dist/pkg/profile.versions)"
+              for route in friends about; do
+                grep -Fq "href=\"/$route/\"" dist/index.html
+                test -s "dist$pkg/$route.css"
+                for asset in "$route.css" profile.js profile_bg.wasm; do
+                  grep -Fq "$pkg/$asset" "dist/$route/index.html"
+                done
+              done
+              grep -Fq 'data-site-details' dist/friends/index.html
+              grep -Fq 'data-copy-site' dist/friends/index.html
+              grep -Fq 'href="/friends/"' "$reader"
+              if grep -Fq "$pkg/" dist/index.html "$reader" "$poem"; then exit 1; fi
+            fi
+            if [ "$entry" = reading ]; then
+              page=$reader
+              css="pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css"
+              test -s "dist/$css"
+              grep -Fq "/$css" "$page"
+              grep -Fq "/$css" dist/cs/index.html
+            fi
+            test -s "$page"
+            version=$(head -n 1 "dist/pkg/$entry.versions")
+            pair="pkg/$version/$entry"
+            for file in "$pair.js" "${pair}_bg.wasm"; do
+              test -s "dist/$file"
+              grep -Fq "/$file" "$page"
+            done
+            if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/${pair}_bg.wasm"; then
+              echo "A local build path leaked into $entry."
+              exit 1
+            fi
+          done
+          for page in dist/index.html dist/gallery/index.html; do
+            grep -Fq 'data:application/wasm;base64,' "$page"
+          done
+          grep -Fq 'href="/timer/"' dist/index.html
+          grep -Fq 'href="/cs/"' dist/index.html
+          grep -Fq 'href="/cs/posts/rustseries/rustbasics/"' dist/cs/index.html
+          grep -Fq 'data-path="/cs/posts/rustseries/rustbasics/"' "$reader"
+          grep -Fq 'class="code-search-btn' "$reader"
+          grep -Fq 'data-discussion-fallback' "$reader"
+          optional=$(head -n 1 dist/pkg/comments.versions)
+          test "$optional" != "$version"
+          grep -Fq "data-comments=\"/pkg/$optional\"" "$reader"
+          grep -Fq 'data-revision=' "$reader"
+          for file in comments.js comments_bg.wasm comments.css; do
+            test -s "dist/pkg/$optional/$file"
+            if grep -Fq "/$file" "$reader"; then exit 1; fi
+          done
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$optional/comments_bg.wasm"; then
+            exit 1
+          fi
+          search=dist/search/index.html
+          grep -Fq 'id="search-input"' "$search"
+          grep -Fq 'href="/posts.json"' "$search"
+          grep -Fq 'href="/search/"' "$reader"
+          optional=$(head -n 1 dist/pkg/search.versions)
+          test "$optional" != "$version"
+          grep -Fq "data-search=\"/pkg/$optional\"" "$reader"
+          grep -Fq 'data-revision=' "$reader"
+          for file in search.js search_bg.wasm; do
+            test -s "dist/pkg/$optional/$file"
+            grep -Fq "/pkg/$optional/$file" "$search"
+          done
+          if grep -aFq -e "$HOME/" -e "$PWD/" -e 'target/run.' "dist/pkg/$optional/search_bg.wasm"; then
+            exit 1
+          fi
+          if grep -Fq -e '/posts.json' -e '/search.js' -e '/search_bg.wasm' dist/index.html dist/cs/index.html "$reader" "$poem"; then
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, re
+          import xml.etree.ElementTree as ET
+          from collections import Counter
+          from html import unescape
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+
+          root = Path("dist")
+          home = (root / "index.html").read_text()
+          stats = {key: int(n) for n, key in re.findall(r'aria-label="(\d+) [^"]+" data-stat="(\w+)"', home)}
+          entries = json.loads((root / "posts.json").read_text())
+          assert Counter(e["collection"] for e in entries) == {"cs": stats["posts"], "poetry": stats["poetry"]}
+          assert (root / "series/index.html").read_text().count('class="series-overview"') == stats["series"]
+          assert (root / "archives/index.html").read_text().count('class="archive-item"') == stats["posts"]
+          assert len(list((root / "tags").rglob("index.html"))) == stats["tags"] + 1
+          assert (root / "ZhenXun.png").read_bytes() == Path("static/ZhenXun.png").read_bytes()
+          assert "sitemap-index.xml" in (root / "robots.txt").read_text()
+          assert "Page not found" in (root / "404.html").read_text()
+          for file in ["sitemap-index.xml", "sitemap-0.xml", "rss.xml"]:
+              xml = ET.parse(root / file)
+              for url in xml.findall(".//{*}loc") + xml.findall(".//item/link"):
+                  parsed = urlsplit(url.text)
+                  assert parsed.netloc == "iqwqi.win"
+                  dest = root / unquote(parsed.path).lstrip("/")
+                  assert (dest / "index.html" if dest.is_dir() else dest).is_file(), url.text
+          assert len(xml.findall(".//item")) == min(20, len(entries))
+          about = Path("dist/about/index.html").read_text()
+          assert sum(map(int, re.findall(r'data-marks="(\d+)"', about))) == len(entries)
+          links = re.findall(r'<li><a href="([^"]+)"><time ', about)
+          assert Counter(unquote(unescape(url)) for url in links) == Counter(
+              f'/{e["collection"]}/{e["slug"]}/'
+              for e in entries
+          )
+          paths = set()
+          for entry in entries:
+              page = Path("dist", entry["collection"], entry["slug"], "index.html")
+              assert page not in paths and entry["title"], page
+              assert page.is_file() and "live" not in entry, page
+              paths.add(page)
+          PY
+          if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
+          sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
+            dist/{series,tags,archives,search,about,friends,garden}/index.html dist/posts.json dist/tags/c++/index.html \
+            dist/poetry/index.html "$genre" "$poem" dist/rss.xml dist/sitemap-0.xml dist/404.html > "$RUNNER_TEMP/before.sha256"
+
+      - name: Verify missing content cannot replace the last good preview
+        run: |
+          if CONTENT_DIR="$RUNNER_TEMP/missing-content" ./build.sh; then
+            exit 1
+          fi
+          sha256sum --check "$RUNNER_TEMP/before.sha256"
+
+      - name: Verify cleanup is confined to the current build
+        if: always()
+        run: |
+          test "$(cat target/keep)" = keep
+          test -z "$(find target -mindepth 1 ! -name keep -print -quit)"
