@@ -306,7 +306,11 @@ pub(crate) fn footer() -> Element {
             div { class: "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8",
                 div { class: "flex flex-col md:flex-row items-center justify-between gap-4",
                     div { class: "site-footer-copy text-center md:text-left",
-                        p { class: "font-sans text-sm text-text-secondary", "© {year} " span { class: "text-primary font-medium", "QwQBiG" } ". All rights reserved." }
+                        p { class: "font-sans text-sm text-text-secondary",
+                            "© {year} " span { class: "text-primary font-medium", "QwQBiG" }
+                            " · Code under "
+                            a { href: "/licenses/Apache-2.0.txt", class: "text-primary", "Apache 2.0" }
+                        }
                         p { class: "font-sans text-xs text-text-muted mt-1", "Built with " span { class: "text-primary", "Rust" } " & " span { class: "text-primary", "Dioxus" } }
                     }
                     div { class: "site-footer-social flex items-center gap-3",

@@ -23,6 +23,10 @@ jobs:
           mkdir -p dist/pkg dist/poetry/{posts/old,genres/old} dist/tags/old
           touch dist/pkg/reading.versions dist/poetry/{posts/old,genres/old}/index.html dist/tags/old/index.html
           ./build.sh check
+          cmp LICENSE dist/licenses/Apache-2.0.txt
+          cmp NOTICE dist/licenses/NOTICE.txt
+          for file in static/licenses/*.txt; do cmp "$file" "dist/${file#static/}"; done
+          diff -qr static/fonts/licenses dist/fonts/licenses
           test ! -e dist/tags/old/index.html
           for section in series tags archives search; do
             page=dist/$section/index.html
@@ -125,6 +129,7 @@ jobs:
           grep -Fq 'href="/cs/"' dist/index.html
           grep -Fq 'href="/cs/posts/rustseries/rustbasics/"' dist/cs/index.html
           grep -Fq 'data-path="/cs/posts/rustseries/rustbasics/"' "$reader"
+          grep -Fq 'href="/licenses/Apache-2.0.txt"' "$reader"
           grep -Fq 'class="code-search-btn' "$reader"
           grep -Fq 'data-discussion-fallback' "$reader"
           optional=$(head -n 1 dist/pkg/comments.versions)

@@ -1,4 +1,4 @@
-/* Tailwind reset and the defaults referenced by site utilities (MyWeb 0c220e6).
+/* Tailwind reset and defaults for site utilities.
    Keep ::backdrop separate so browsers that reject it still apply the defaults. */
 *,:before,:after {
   --tw-translate-x: 0;

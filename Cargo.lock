@@ -212,7 +212,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "num-traits",
- "serde",
 ]
 
 [[package]]
@@ -897,38 +896,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
-]
-
-[[package]]
-name = "homepage"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bases",
- "bsize",
- "chrono",
- "dioxus",
- "dioxus-ssr",
- "fastrace",
- "hashcrew",
- "html5gum",
- "icu_collator",
- "icu_locale",
- "lightningcss",
- "math-core",
- "mmdflux",
- "percent-encoding",
- "pulldown-cmark",
- "pulldown-cmark-escape",
- "rayon",
- "roxmltree",
- "serde",
- "serde-saphyr",
- "serde_json",
- "syntect",
- "two-face",
- "unicode-normalization",
- "walkdir 3.1.1",
 ]
 
 [[package]]
@@ -2012,6 +1979,38 @@ name = "siphasher"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
+
+[[package]]
+name = "site"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bases",
+ "bsize",
+ "chrono",
+ "dioxus",
+ "dioxus-ssr",
+ "fastrace",
+ "hashcrew",
+ "html5gum",
+ "icu_collator",
+ "icu_locale",
+ "lightningcss",
+ "math-core",
+ "mmdflux",
+ "percent-encoding",
+ "pulldown-cmark",
+ "pulldown-cmark-escape",
+ "rayon",
+ "roxmltree",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "syntect",
+ "two-face",
+ "unicode-normalization",
+ "walkdir 3.1.1",
+]
 
 [[package]]
 name = "slab"

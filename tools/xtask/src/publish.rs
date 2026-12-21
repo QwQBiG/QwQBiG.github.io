@@ -53,12 +53,21 @@ pub fn render(work: &Path, binary: &Path, content: &Path, bench: bool) -> Result
         let copy = Instant::now();
         fs::create_dir(&staged)?;
         fs::copy("static/CNAME", staged.join("CNAME"))?;
-        for dir in ["fonts", "generated", "music", "diagrams", "images"] {
+        for dir in [
+            "fonts",
+            "generated",
+            "music",
+            "diagrams",
+            "images",
+            "licenses",
+        ] {
             let source = Path::new("static").join(dir);
             if dir != "images" || source.exists() {
                 run(Command::new("cp").arg("-R").arg(source).arg(&staged))?;
             }
         }
+        fs::copy("LICENSE", staged.join("licenses/Apache-2.0.txt"))?;
+        fs::copy("NOTICE", staged.join("licenses/NOTICE.txt"))?;
         if bench {
             eprintln!("Copied static files in {:.2?}", copy.elapsed());
         }

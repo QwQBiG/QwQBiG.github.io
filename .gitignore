@@ -1,13 +1,8 @@
 /.tools/
 /target/
 /dist/
-/.checks/
 .DS_Store
 
 .env
 .env.*
 !.env.example
-
-# Older local checkouts may still have these generated directories.
-/.astro/
-/node_modules/

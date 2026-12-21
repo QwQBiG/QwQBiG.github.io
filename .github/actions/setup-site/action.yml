@@ -14,9 +14,11 @@ runs:
       shell: bash
       working-directory: ${{ runner.temp }}
       run: |
-        tool=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+        version=$(awk -F'"' '/^wasm-bindgen =/ {sub(/^=/, "", $2); print $2}' "$GITHUB_WORKSPACE/Cargo.toml")
+        test -n "$version"
+        tool="wasm-bindgen-$version-x86_64-unknown-linux-musl"
         curl --fail --location --silent --show-error --retry 3 -o wasm-bindgen.tar.gz \
-          "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz"
+          "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/$tool.tar.gz"
         echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz' | sha256sum --check
         tar -xzf wasm-bindgen.tar.gz "$tool/wasm-bindgen"
         echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"

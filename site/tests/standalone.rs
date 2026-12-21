@@ -37,7 +37,7 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
         dir
     };
     let publish = || {
-        Command::new(env!("CARGO_BIN_EXE_homepage"))
+        Command::new(env!("CARGO_BIN_EXE_site"))
             .current_dir(&root)
             .arg(&content)
             .env("SITE_PKG", &pkg)

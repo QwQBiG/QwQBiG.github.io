@@ -1,60 +1,37 @@
 # Contributing to QwQBiG’s World
 
-Keep each change small enough to test and revert on its own. Use English for issue titles, commits and pull requests. Preserve the language of the writing and the surrounding documentation.
+## Project layout
 
-## Where changes belong
-
-- Put writing in [src/content](src/content/) and shared media and styles in [static](static/). Keep published URLs and Waline thread paths stable.
-- [site/src](site/src/) owns content parsing, templates and publication. Use [pages](site/src/pages/) for route templates and [components](site/src/components/) for shared markup. Keep build dependencies out of browser packages.
-- [web](web/) owns browser behavior. Share DOM helpers in [web/ui](web/ui/) and preserve ordinary links when WebAssembly is late or unavailable. Keep search and discussion assets independently cacheable.
-- Prefer [Apache Asyncband](https://github.com/apache/asyncband) for task coordination and [FastLabs](https://github.com/fast) for reusable Rust libraries and tooling where they fit. Enable only the necessary features. Explain any new dependency and its cost in the pull request.
-
-## From issue to merge
-
-### 1. Define the change
-
-Search existing issues first. Use the bug form for a reproducible problem or the change form for a proposed improvement. Include the affected route or command and a result that another person can verify.
-
-Use one primary label such as `bug`, `enhancement` or `documentation`. Add the relevant area when known. The same labels on the issue and pull request make related work easier to find.
-
-### 2. Make a focused commit
-
-Branch from the current `main` with a short area and description, such as `reading/restore-scroll`. Start commit subjects with a verb and reference the issue, for example `Restore diagram scroll on Back (#123)`. Keep related implementation, tests and documentation together. Split independent fixes into separate commits. Review the staged diff, including generated content and media. Leave credentials, private drafts, personal paths and local build tools out of the repository.
-
-Use the contributor's own Git identity. Keep the subject short and specific. Explain a constraint in the body when the diff alone would leave a reviewer guessing.
-
-### 3. Verify what changed
-
-Use the relevant checks from the README and record the results. A passing build alone cannot verify touch behavior.
-
-| Change | Evidence to include |
+| Path | Responsibility |
 | --- | --- |
-| Content or build | Build from the checked-in Markdown. Check representative URLs, comment paths, feeds and the search index. Test an explicit `CONTENT_DIR` separately when changing the content reader. |
-| Layout or input | Desktop and narrow-screen observations. Include the viewport and input method. Check both sides of an affected breakpoint. |
-| Loading or playback | Cold and warm visits. Delay or block the interaction module and check what the first tap does. |
-| Reading or comments | A direct link, rapid navigation, Back and the original comment path. Check for late responses on the wrong page. |
-| Documentation or templates | Check examples, links, file paths and any changed form fields. |
+| [src/content](src/content/) | Markdown, dates and tags. Keep published paths and Waline thread keys stable. |
+| [site/src](site/src/) | Content parsing, Dioxus templates, feeds and static HTML |
+| [web](web/) | WebAssembly interactions and [shared UI helpers](web/ui/). Keep ordinary links usable before modules load. |
+| [static](static/) | Styles, media, fonts and their license notices |
+| [tools/xtask](tools/xtask/) | Build orchestration and publication |
 
-Report emulated devices as emulated. For a performance claim, include the baseline, environment, number of runs and measured result. Remove personal details from logs, URLs and screenshots.
+Prefer [Apache Asyncband](https://github.com/apache/asyncband) for coordinating async work and [FastLabs](https://github.com/fast) libraries where they fit. Keep build dependencies out of browser packages and enable only the features in use.
 
-For timing and cancellation tests, control the clock and the order in which requests finish. Assert what the reader can observe, including late results after navigation. This follows the [FastLabs testing guidelines](https://github.com/fast/rust-style/blob/62f25302383a7dfe7bff451702f98fe82fbfeef1/README.md#L206-L210). Keep simulated scheduling results separate from device and network measurements.
+## Local workflow
 
-### 4. Review and merge
+Follow the [setup instructions](README.md#本地预览). The preview uses the live Waline service.
 
-Open a draft against `main` and fill in **Changes** and **Verification**. Use `Closes #123` when the pull request finishes the issue, or `Refs #123` for a partial step. Link follow-up work and call out any untested behavior that matters to the change.
+| Command | Result |
+| --- | --- |
+| `./preview.sh` | Build and serve locally. Set `PORT` to change the default port of 4391. |
+| `./build.sh` | Replace `dist/` after a successful build. Retain one previous browser revision when available. |
+| `./build.sh check` | Run formatting checks, Clippy, workspace tests and a site build. |
+| `./build.sh bench` | Measure three renders and asset sizes. Leave the preview untouched. |
 
-Mark the pull request ready when the latest revision has been checked. Follow the repository's required reviews and checks. After merge, confirm the issue state and the checks on `main`, then remove only the merged working branch.
+For an alternate collection, set `CONTENT_DIR` to a directory containing both `cs/` and `poetry/`. The default is `src/content/`. Move unrecognized files out of `dist/` before building.
 
-## Keep build artifacts short-lived
+Check free space and the output location before compiling. Use the scripts so each run owns a private `target/run.*` directory. The launcher removes it on success, failure and handled signals. Verify that the reported directory is gone afterwards. After a power loss or forced stop, confirm ownership and check for active processes before removing a specific leftover directory. Preserve other jobs, previews, toolchains and shared caches.
 
-Run `./build.sh` for a preview update, `./build.sh check` for verification and `./preview.sh` to build and serve. The default input is `src/content/`. To preview a different library for one build, run `CONTENT_DIR=path/to/content ./build.sh` with both `cs/` and `poetry/` under that directory. Use these entry points for local work and CI. Direct Cargo builds skip the cleanup.
+## Pull requests
 
-- Check the available space and output directory before compiling. The script prints both. Group related checks in one run so they can share compiled dependencies.
-- Each run owns one `target/run.*` directory. The exit handler removes it after success, failure, HUP, INT or TERM. Local development builds omit debug symbols and incremental output. Each new run recompiles dependencies.
-- Treat `dist/` as generated output. A successful build replaces the preview and keeps one previous version of each browser module when available. A failed build leaves the last good preview in place. Preserve the Rust toolchain, shared Cargo registry and other jobs' files. A project-local `.tools/cargo` installation reuses the registry index and compressed downloads and unpacks sources inside the temporary directory.
-- After a run, check `du -sh target dist` if the preview exists. The run directory printed at startup should be gone. If a power loss or SIGKILL prevented cleanup, identify the exact directory from the log and confirm no process is using it before running `cargo clean --target-dir "$PWD/target/run.EXAMPLE"` with the actual directory name. Never clear the entire target directory or Cargo home to recover a single run.
-- Keep new build steps inside the same cleanup boundary. Check a normal run, an invalid input and a handled interrupt. Verify that unrelated files survive and that the preview works without temporary files.
+1. Find or open an issue with the affected route or command, observed behavior and expected result. Use English for issues, commit subjects and pull requests.
+2. Branch from `main`. Use a short name such as `reading/restore-scroll` and a subject such as `Restore scroll on Back (#123)`. Keep unrelated changes and private material out of the diff.
+3. Open a draft against `main`. Include `Closes #123`, the change and verification results. For UI changes, cover desktop and narrow screens and identify emulation. For performance claims, include comparable measurements. Control timing and request order in async tests.
+4. Mark the PR ready after checking the latest revision. Follow required reviews and checks. After merging, confirm the issue closed, verify [Pages](.github/workflows/deploy.yml) and remove the merged branch.
 
-## Publish
-
-The [Pages workflow](.github/workflows/deploy.yml) publishes from `main` only. It restores browser packages from the most recent successful deployment when the artifact is still available. The generator copies only complete, versioned modules into the new output. Keep the Pages custom domain and [static/CNAME](static/CNAME) in sync. To roll back a release, revert its merge relative to the first parent on a new branch and publish the reviewed revert. Never rewrite `main`.
+Only `main` publishes. Keep [static/CNAME](static/CNAME) in sync with the Pages domain. To roll back, revert the merge relative to its first parent through a new PR.

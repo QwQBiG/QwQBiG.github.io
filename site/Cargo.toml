@@ -1,7 +1,8 @@
 [package]
-name = "homepage"
+name = "site"
 version = "0.1.0"
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]
@@ -26,7 +27,7 @@ anyhow = "1"
 unicode-normalization = "0.1"
 icu_collator = "2"
 icu_locale = "2"
-chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+chrono.workspace = true
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 pulldown-cmark-escape = "0.11"
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }

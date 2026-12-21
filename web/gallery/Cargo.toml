@@ -2,6 +2,7 @@
 name = "gallery-browser"
 version = "0.1.0"
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]
@@ -18,8 +19,8 @@ wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
   "Window", "Document", "Element", "Node", "NodeList", "HtmlElement", "HtmlAnchorElement",
-  "HtmlDialogElement", "HtmlButtonElement", "HtmlImageElement", "DomRect", "DomMatrixReadOnly",
+  "HtmlDialogElement", "HtmlImageElement", "DomRect", "DomMatrixReadOnly",
   "EventTarget", "Event", "KeyboardEvent", "MouseEvent", "PointerEvent", "PageTransitionEvent",
   "MediaQueryList", "CssStyleDeclaration", "Storage", "FocusOptions", "Animation", "AnimationPlayState",
-  "KeyframeAnimationOptions", "Performance",
+  "Performance",
 ] }
