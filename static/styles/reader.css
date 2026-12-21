@@ -437,6 +437,8 @@
 }
 
 [data-reader] .toc-exercise-number {
+  flex: none;
+  white-space: nowrap;
   color: var(--color-primary);
   font-size: 0.75em;
   font-variant-numeric: tabular-nums;

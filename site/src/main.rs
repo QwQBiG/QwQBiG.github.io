@@ -30,6 +30,7 @@ use std::{env, fs, path::Path};
 const HOME_CSS: &str = concat!(
     include_str!("../../static/styles/utilities.css"),
     include_str!("../../static/styles/home.css"),
+    include_str!("../../static/styles/tilt.css"),
     include_str!("../../static/styles/fonts.css")
 );
 
@@ -84,7 +85,8 @@ fn main() -> Result<()> {
     };
     let input = std::path::PathBuf::from(env::var_os("SITE_PKG").context("Build with ./build.sh")?);
     let output = Path::new("dist/pkg");
-    let startup = assets::startup(&input)?;
+    let startup = assets::startup(&input, "startup")?;
+    let wall_layout = assets::startup(&input, "wall_layout")?;
     let home_pkg = assets::publish(&input, output, "home")?;
     let gallery_pkg = assets::publish(&input, output, "gallery")?;
     let timer_pkg = assets::publish(&input, output, "timer")?;
@@ -121,7 +123,7 @@ fn main() -> Result<()> {
         ),
     )?;
     let markup = dioxus_ssr::render_element(page(&data, &home_pkg, &startup));
-    let wall = dioxus_ssr::render_element(gallery::page(&gallery_pkg));
+    let wall = dioxus_ssr::render_element(gallery::page(&gallery_pkg, &wall_layout));
     fs::create_dir_all("dist/gallery")?;
     fs::write(
         "dist/gallery/index.html",

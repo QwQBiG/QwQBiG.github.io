@@ -19,16 +19,16 @@ fn automatic(glue: &str) -> Result<String> {
     Ok(format!("{body}\nawait {init}();\n"))
 }
 
-pub fn startup(input: &Path) -> Result<String> {
-    let glue = automatic(&fs::read_to_string(input.join("startup.js"))?)?;
-    let wasm = fs::read(input.join("startup_bg.wasm"))?;
-    let filename = "'startup_bg.wasm'";
+pub fn startup(input: &Path, entry: &str) -> Result<String> {
+    let glue = automatic(&fs::read_to_string(input.join(format!("{entry}.js")))?)?;
+    let wasm = fs::read(input.join(format!("{entry}_bg.wasm")))?;
+    let filename = format!("'{entry}_bg.wasm'");
     ensure!(
-        glue.matches(filename).count() == 1 && !glue.to_lowercase().contains("</script"),
+        glue.matches(&filename).count() == 1 && !glue.to_lowercase().contains("</script"),
         "Unexpected inline module"
     );
     let uri = format!("'data:application/wasm;base64,{}'", STANDARD.encode(wasm));
-    Ok(glue.replace(filename, &uri))
+    Ok(glue.replace(&filename, &uri))
 }
 
 fn version(files: &[(&str, &[u8])]) -> String {

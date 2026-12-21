@@ -8,6 +8,10 @@
   color: #824caa;
   font-weight: 600;
 }
+/* The desktop grid normally sizes this slot from the custom player. */
+@media (min-width: 1360px) {
+  .home-player-slot { width: min(100%, 28rem); }
+}
 #audio-player {
   display: block;
   width: 100%;

@@ -87,6 +87,8 @@ bind_browser_module() {
   fi
 }
 bind_browser_module startup startup --target web
+# Cargo keeps the hyphen in the binary target; the library uses an underscore.
+bind_browser_module wall_layout gallery-browser --target web
 bind_browser_module home home_browser --target no-modules --no-modules-global startHome
 bind_browser_module timer timer_browser --target web
 bind_browser_module reading reading_browser --target web
