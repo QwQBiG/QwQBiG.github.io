@@ -1,9 +1,12 @@
-//! Render replies in small batches only when their parent is opened.
+//! List requests, root cards and the lifetime of the mounted discussion.
+mod anchor;
+mod content;
+mod replies;
 use crate::{
     api::{self, get},
     composer, reactions, session,
 };
-use js_sys::{Array, JsString, RegExp, WeakMap};
+use js_sys::{Array, JsString, RegExp};
 use std::cell::OnceCell;
 use ui::{document, listen};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
@@ -20,8 +23,6 @@ const SORT: [(&str, &str); 3] = [
 ];
 
 thread_local! {
-    // A dropped history entry also releases its unrendered threads.
-    static REPLIES: WeakMap<Element, Array> = WeakMap::new_typed();
     static VIEW: OnceCell<IntersectionObserver> = const { OnceCell::new() };
     static SIZES: OnceCell<ResizeObserver> = const { OnceCell::new() };
     static SYMBOLS: RegExp = RegExp::new(r"(?:[0-9#*]\uFE0F?\u20E3|\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|[\u200D\uFE0F])+", "gu");
@@ -32,7 +33,10 @@ pub fn install() {
         for item in entries.iter() {
             let entry: IntersectionObserverEntry = item.unchecked_into();
             let panel = entry.target();
-            if entry.is_intersecting() && panel.is_connected() {
+            if entry.is_intersecting()
+                && panel.is_connected()
+                && !panel.has_attribute("data-loaded")
+            {
                 observer.unobserve(&panel);
                 load(panel, 1, 0);
             }
@@ -74,6 +78,7 @@ pub fn install() {
         });
         sizes.forget();
     }
+    listen(&document(), "reader:comment", |_| mount());
     listen(&document(), "click", |event| {
         let Some(target) = event.target().and_then(|x| x.dyn_into::<Element>().ok()) else {
             return;
@@ -81,12 +86,21 @@ pub fn install() {
         let Ok(Some(panel)) = target.closest("#waline [data-discussion]") else {
             return;
         };
-        if let Ok(Some(button)) = target.closest(".comment-thread-toggle") {
-            if let Some(details) = button.parent_element()
-                && (button.tag_name() == "BUTTON" || !details.has_attribute("data-shown"))
+        if let Ok(Some(summary)) = target.closest(".comment-thread-toggle") {
+            if let Some(details) = summary.parent_element()
+                && summary.next_element_sibling().is_none()
             {
-                expand(&details);
+                replies::open(&details, 1);
+                watch_sizes();
             }
+            return;
+        }
+        if let Some(page) = attr_id(&target, "data-reply-page")
+            && let Ok(Some(details)) = target.closest(".wl-thread")
+            && let Some(first) = replies::open(&details, page)
+        {
+            watch_sizes();
+            anchor::focus(&first);
             return;
         }
         if let Some(id) = attr_id(&target, "data-reply")
@@ -163,10 +177,16 @@ pub fn mount() {
             let _ = panel.remove_attribute("aria-busy");
             let _ = panel.remove_attribute("data-epoch");
         }
-        if panel.has_attribute("data-loaded") || panel.has_attribute("aria-busy") {
+        if panel.has_attribute("aria-busy") {
             return;
         }
-        if let Some(observer) = slot.get() {
+        if panel.has_attribute("data-loaded") {
+            anchor::follow(&panel);
+        } else if panel.has_attribute("data-comment-target")
+            || ui::window().location().hash().as_deref() == Ok("#waline")
+        {
+            load(panel, 1, 0);
+        } else if let Some(observer) = slot.get() {
             observer.observe(&panel);
         } else {
             load(panel, 1, 0);
@@ -175,16 +195,19 @@ pub fn mount() {
     watch_sizes();
 }
 
+fn display_text(text: &str) -> String {
+    SYMBOLS.with(|pattern| {
+        JsString::from(text)
+            .replace_by_pattern(pattern, "[emoji]")
+            .into()
+    })
+}
+
 fn append(parent: &Element, tag: &str, class: &str, text: &str) -> Element {
     let node = document().create_element(tag).unwrap();
     node.set_class_name(class);
     if !text.is_empty() {
-        let display: String = SYMBOLS.with(|pattern| {
-            JsString::from(text)
-                .replace_by_pattern(pattern, "[emoji]")
-                .into()
-        });
-        node.set_text_content(Some(&display));
+        node.set_text_content(Some(&display_text(text)));
     }
     parent.append_child(&node).unwrap();
     node
@@ -237,14 +260,22 @@ fn load(panel: Element, page: u32, sort: usize) {
             && let Ok(rows) = get(&data, "data").dyn_into::<Array>()
         {
             render(&panel, &data, rows, page, sort);
-            let _ = panel.set_attribute("data-loaded", "");
+            watch_sizes();
+            if panel.has_attribute("data-comment-target") {
+                anchor::follow(&panel);
+            } else if follow {
+                anchor::focus(&panel);
+            }
         } else {
+            let _ = panel.remove_attribute("data-loaded");
             append(&panel, "p", "discussion-status", "Couldn’t load comments.");
-            control(&panel, "Try again", page, sort);
-        }
-        watch_sizes();
-        if follow {
-            panel.scroll_into_view();
+            let retry = control(&panel, "Try again", page, sort);
+            if let Some(id) = panel.get_attribute("data-comment-target") {
+                let _ = retry.set_attribute("data-retry-fragment", &format!("#{id}"));
+            }
+            if follow || panel.has_attribute("data-comment-target") {
+                anchor::focus(&panel);
+            }
         }
     });
 }
@@ -286,27 +317,17 @@ fn render(panel: &Element, data: &JsValue, rows: Array, page: u32, sort: usize) 
     }
     for item in rows.iter() {
         let root = number(&item, "objectId");
-        let card = comment(panel, &item, None, root);
+        let card = comment(panel, &item, root);
         if let Ok(replies) = get(&item, "children").dyn_into::<Array>()
             && replies.length() > 0
         {
-            let count = replies.length();
-            let details = append(&card, "details", "wl-thread", "");
-            let summary = append(&details, "summary", "comment-thread-toggle", "");
-            let label = if count == 1 {
-                "Show 1 reply".into()
-            } else {
-                format!("Show {count} replies")
-            };
-            append(&summary, "span", "thread-show", &label);
-            append(&summary, "span", "thread-hide", "Hide replies");
-            let _ = details.set_attribute("data-root", &root.to_string());
-            REPLIES.with(|map| {
-                map.set(&details, &replies);
-            });
+            replies::attach(&card, root, replies);
         }
     }
     let pages = number(data, "totalPages");
+    let _ = panel.set_attribute("data-loaded", &page.to_string());
+    let _ = panel.set_attribute("data-pages", &pages.to_string());
+    let _ = panel.set_attribute("data-sort", &sort.to_string());
     if pages > 1 {
         let nav = append(panel, "nav", "discussion-pages", "");
         let _ = nav.set_attribute("aria-label", "Comment pages");
@@ -320,43 +341,7 @@ fn render(panel: &Element, data: &JsValue, rows: Array, page: u32, sort: usize) 
     }
 }
 
-fn expand(details: &Element) {
-    let Some(replies) = REPLIES.with(|map| map.get_checked(details)) else {
-        return;
-    };
-    let root = attr_id(details, "data-root").unwrap_or_default();
-    let start = attr_id(details, "data-shown").unwrap_or_default();
-    let end = (start + 5).min(replies.length());
-    let more = details.query_selector(":scope > button").ok().flatten();
-    for index in start..end {
-        let reply = replies.get(index);
-        let mut nick = text(&get(&reply, "reply_user"), "nick");
-        if nick.is_empty()
-            && let Some(parent) = document().get_element_by_id(&number(&reply, "pid").to_string())
-            && let Ok(Some(author)) = parent.query_selector(":scope > .wl-head .wl-nick")
-        {
-            nick = author.text_content().unwrap_or_default();
-        }
-        let card = comment(details, &reply, Some(&nick), root);
-        if let Some(button) = &more {
-            let _ = details.insert_before(&card, Some(button));
-        }
-    }
-    let _ = details.set_attribute("data-shown", &end.to_string());
-    if end == replies.length() {
-        REPLIES.with(|map| {
-            map.delete(details);
-        });
-        if let Some(button) = more {
-            button.remove();
-        }
-    } else if more.is_none() {
-        append(details, "button", "comment-thread-toggle", "More replies");
-    }
-    watch_sizes();
-}
-
-fn comment(parent: &Element, item: &JsValue, reply_to: Option<&str>, root: u32) -> Element {
+fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
     let card = append(parent, "div", "wl-card", "");
     let id = number(item, "objectId");
     if id > 0 && document().get_element_by_id(&id.to_string()).is_none() {
@@ -397,58 +382,9 @@ fn comment(parent: &Element, item: &JsValue, reply_to: Option<&str>, root: u32) 
             ),
         );
     }
-    if let Some(name) = reply_to.filter(|s| !s.is_empty()) {
-        let pid = number(item, "pid");
-        let parent = document()
-            .get_element_by_id(&pid.to_string())
-            .filter(|p| p.class_list().contains("wl-card"));
-        let reference = append(
-            &card,
-            if parent.is_some() { "a" } else { "span" },
-            "comment-reply-reference",
-            "",
-        );
-        append(&reference, "strong", "", &format!("Replying to {name}"));
-        if let Some(parent) = parent {
-            let _ = reference.set_attribute("href", &format!("#{pid}"));
-            let excerpt = parent
-                .query_selector(":scope > .wl-content")
-                .ok()
-                .flatten()
-                .and_then(|el| el.text_content())
-                .unwrap_or_default();
-            let preview: String = excerpt.chars().take(96).collect();
-            append(
-                &reference,
-                "span",
-                "",
-                if preview.is_empty() {
-                    "Image"
-                } else {
-                    &preview
-                },
-            );
-        }
-    }
-    let (message, image) = public_text(&text(item, "comment"));
-    let original = text(item, "orig");
     let wrapper = append(&card, "div", "wl-content", "");
-    let body = append(
-        &wrapper,
-        "div",
-        "",
-        if message.is_empty() {
-            &original
-        } else {
-            &message
-        },
-    );
-    if let Some(data) = image {
-        let img = append(&body, "img", "wl-image", "");
-        let _ = img.set_attribute("alt", "Comment attachment");
-        let _ = img.set_attribute("loading", "lazy");
-        let _ = img.set_attribute("src", &data);
-    }
+    let body = append(&wrapper, "div", "", "");
+    content::render(&body, &text(item, "comment"), &text(item, "orig"));
     let fold = append(
         &card,
         "button",
@@ -469,75 +405,4 @@ fn comment(parent: &Element, item: &JsValue, reply_to: Option<&str>, root: u32) 
         let _ = status.set_attribute("role", "status");
     }
     card
-}
-
-// Anonymous reads contain rendered HTML and no original Markdown. Discard all
-// markup rather than inserting it. Only allow inline raster attachments.
-fn public_text(html: &str) -> (String, Option<String>) {
-    let mut text = String::new();
-    let mut image = None;
-    let mut parts = html.split('<');
-    text.push_str(parts.next().unwrap_or_default());
-    for part in parts {
-        let Some((tag, rest)) = part.split_once('>') else {
-            continue;
-        };
-        if matches!(tag, "/p" | "/li" | "br" | "br/" | "br /") {
-            text.push('\n');
-        } else if tag.starts_with("img ") && !tag.contains("wl-emoji") {
-            if let Some(src) = tag
-                .split_once("src=\"")
-                .and_then(|(_, s)| s.split_once('"'))
-                .map(|(s, _)| s)
-                && let Some((kind, payload)) = src.split_once(";base64,")
-                && matches!(
-                    kind,
-                    "data:image/png" | "data:image/jpeg" | "data:image/webp"
-                )
-                && payload.len() <= 1_500_000
-                && payload
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
-                && image.is_none()
-            {
-                image = Some(src.into());
-            } else {
-                text.push_str("[Image]");
-            }
-        }
-        text.push_str(rest);
-    }
-    (
-        text.trim()
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("&amp;", "&"),
-        image,
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn public_messages_are_text_and_never_load_external_attachments() {
-        let (text, image) = public_text(
-            r#"<p>1 &lt; 2<br>line<img class="wl-emoji" src="https://example.org/icon"></p><img src="https://example.org/photo">"#,
-        );
-        assert_eq!(text, "1 < 2\nline\n[Image]");
-        assert_eq!(image, None);
-        assert_eq!(
-            public_text(r#"<img src="data:image/jpeg;base64,AA==">"#)
-                .1
-                .as_deref(),
-            Some("data:image/jpeg;base64,AA==")
-        );
-        assert!(
-            public_text(r#"<img src="data:image/svg+xml;base64,AA==">"#)
-                .1
-                .is_none()
-        );
-    }
 }

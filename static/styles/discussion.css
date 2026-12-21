@@ -94,7 +94,8 @@
   }
 }
 #waline .wl-card { scroll-margin-top: 6rem; }
-#waline .wl-card:target { border-color: #e780a2; }
+#waline .wl-card:is(:focus, :target) { border-color: #e780a2; }
+#waline .wl-card:focus > .wl-head .wl-nick { text-decoration: underline; text-underline-offset: .25em; }
 #waline .comment-fold-button { margin-top: .65rem; }
 #waline .comment-content-folded {
   max-height: 14rem;
@@ -153,3 +154,18 @@
 #waline .discussion-tools button[aria-pressed=true] { background: #ffe0ee; }
 #waline .discussion-error { color: #9c3050; }
 #waline .discussion-tools button:disabled { opacity: .65; }
+
+#waline .wl-thread .discussion-pages { margin-top: .9rem; }
+#waline :is(.wl-card, [data-discussion]):focus { outline: none; }
+#waline .wl-content { user-select: text; -webkit-user-select: text; }
+#waline .wl-content a {
+  color: #ad365d;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+#waline .wl-content code {
+  font: .9em/1.6 var(--site-mono);
+  padding-inline: .25em;
+  background: var(--bg-code);
+  border-radius: .25em;
+}
