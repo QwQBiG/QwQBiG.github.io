@@ -152,12 +152,11 @@
 }
 #comment-attachment img { max-width: 100%; max-height: 9rem; border-radius: 8px; }
 #comment-preview-body:not([hidden]) ~ #comment-attachment img { max-height: 22rem; }
-#comment-composer :is(#comment-reply, #comment-attachment, #comment-status, #composer-fallback) {
+#comment-composer :is(#comment-reply, #comment-attachment, #comment-status) {
   font-size: .8125rem;
   color: #9d395a;
 }
-#comment-status:not(:empty), #composer-fallback { display: block; padding: 0 .85rem .65rem; }
-#composer-fallback { text-decoration: underline; }
+#comment-status:not(:empty) { display: block; padding: 0 .85rem .65rem; }
 #comment-reply { background: #fff5f7; border-radius: 12px 12px 0 0; }
 #comment-replying { min-width: 0; }
 #comment-cancel { margin-inline-start: auto; }

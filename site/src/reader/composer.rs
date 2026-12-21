@@ -74,7 +74,6 @@ pub fn view() -> Element {
                             }
                         }
                         p { id: "comment-status", role: "status" }
-                        a { id: "composer-fallback", hidden: true, "Open the original discussion" }
                     }
                 }
             }

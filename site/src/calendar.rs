@@ -44,9 +44,13 @@ pub fn page(pkg: &str, index: &str) -> Element {
                     span { class: "sr-only", role: "status", "data-announce": "" }
                 }
                 p { class: "calendar-unavailable", role: "status",
-                    "The calendar hasn’t loaded. "
-                    a { href: "https://iqwqi.win/calendar/", "Try the original calendar" }
-                    " or browse "
+                    noscript { "Enable JavaScript to use the calendar. " }
+                    span {
+                        "The calendar hasn’t loaded. "
+                        a { href: "/calendar/", "Try again" }
+                        ". "
+                    }
+                    "Browse "
                     a { href: "/cs/", "posts" }
                     " and "
                     a { href: "/poetry/", "poems" }
@@ -187,7 +191,9 @@ mod tests {
             assert!(html.contains(&format!("/pkg/{file}\"")));
         }
         let fallback = html.split_once("class=\"calendar-unavailable\"").unwrap().1;
-        for url in ["/cs/", "https://iqwqi.win/calendar/", "/poetry/"] {
+        assert!(!fallback.contains("https://iqwqi.win/"));
+        assert!(fallback.contains("Enable JavaScript to use the calendar."));
+        for url in ["/cs/", "/calendar/", "/poetry/"] {
             assert!(fallback.contains(&format!("href=\"{url}\"")));
         }
     }
