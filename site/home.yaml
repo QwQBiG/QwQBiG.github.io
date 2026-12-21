@@ -5,28 +5,28 @@ tags: 112
 popular:
 - label: 编程语言
   count: 15
-  href: https://iqwqi.win/tags/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/
+  href: /tags/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/
 - label: C++
   count: 13
-  href: https://iqwqi.win/tags/c%2B%2B/
+  href: /tags/c%2B%2B/
 - label: C++11
   count: 12
-  href: https://iqwqi.win/tags/c%2B%2B11/
+  href: /tags/c%2B%2B11/
 - label: 算法竞赛
   count: 11
-  href: https://iqwqi.win/tags/%E7%AE%97%E6%B3%95%E7%AB%9E%E8%B5%9B/
+  href: /tags/%E7%AE%97%E6%B3%95%E7%AB%9E%E8%B5%9B/
 - label: cpp
   count: 11
-  href: https://iqwqi.win/tags/cpp/
+  href: /tags/cpp/
 - label: STL
   count: 11
-  href: https://iqwqi.win/tags/stl/
+  href: /tags/stl/
 - label: 基础
   count: 6
-  href: https://iqwqi.win/tags/%E5%9F%BA%E7%A1%80/
+  href: /tags/%E5%9F%BA%E7%A1%80/
 - label: 算法
   count: 5
-  href: https://iqwqi.win/tags/%E7%AE%97%E6%B3%95/
+  href: /tags/%E7%AE%97%E6%B3%95/
 latest:
   title: 荣耀 X70i 折腾总账
   summary: 记录临时权限之后的日常配置：Fcitx5 与 Rime 输入法、工具权限边界，以及重启后需要逐项检查的状态。

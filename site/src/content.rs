@@ -94,6 +94,22 @@ pub(crate) const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
+// The directory chooses the smallest label across all spellings. Cards keep
+// the first spelling the author used for each logical tag.
+pub fn display_tags(tags: &[String]) -> Vec<&String> {
+    let mut seen = BTreeSet::new();
+    tags.iter()
+        .filter(|tag| seen.insert(tag.to_lowercase()))
+        .collect()
+}
+
+pub fn tag_url(label: &str) -> String {
+    format!(
+        "/tags/{}/",
+        utf8_percent_encode(&label.to_lowercase(), SEGMENT)
+    )
+}
+
 fn slug(path: &Path) -> String {
     path.with_extension("")
         .iter()
@@ -131,6 +147,8 @@ pub struct Record {
     pub series: Vec<String>,
     pub weight: i32,
     pub collection: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pin: bool,
     #[serde(skip)]
     pub body: Option<String>,
 }
@@ -239,7 +257,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                 .tags
                 .iter()
                 .map(|s| s.trim().nfc().collect::<String>())
-                .filter(|s| !s.is_empty() && labels.insert(s.to_lowercase()))
+                .filter(|s| !s.is_empty() && labels.insert(s.clone()))
                 .collect();
             let mut link = slug(path.strip_prefix(dir)?);
             if section == "cs" {
@@ -256,6 +274,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
                     tags,
                     series: meta.series.clone(),
                     collection,
+                    pin: collection && meta.pin,
                     weight: meta.weight,
                     body: include_bodies.then(|| body.to_owned()),
                 });
@@ -313,10 +332,7 @@ pub fn scan(dir: &Path, include_bodies: bool) -> Result<(HomeData, Vec<Record>, 
     let mut popular: Vec<_> = technical
         .into_iter()
         .map(|(key, (label, count))| Tag {
-            href: format!(
-                "https://iqwqi.win/tags/{}/",
-                utf8_percent_encode(&key, SEGMENT)
-            ),
+            href: tag_url(&key),
             label,
             count,
         })

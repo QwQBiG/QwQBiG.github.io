@@ -161,8 +161,12 @@ fn header(post: &Article) -> Element {
                 }
                 if !post.tags.is_empty() {
                     div { class: "flex flex-wrap gap-2",
-                        for tag in &post.tags {
-                            a { href: "{tag.href}", class: "text-primary hover:text-primary-dark transition-colors", "#{tag.title}" }
+                        for (label, href) in &post.tags {
+                            if let Some(url) = href {
+                                a { href: "{url}", class: "text-primary hover:text-primary-dark transition-colors", "#{label}" }
+                            } else {
+                                span { class: "text-primary", "#{label}" }
+                            }
                         }
                     }
                 }

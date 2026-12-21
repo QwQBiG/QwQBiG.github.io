@@ -35,7 +35,7 @@ pub(super) fn page(
             {crate::timer::floating_nav("poetry")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
                 div { class: "poetry-index max-w-6xl mx-auto px-4 sm:px-6 lg:px-8",
-                    {header(poems.len())}
+                    {crate::listing::search_header("poem","Poetry","Find a title or verse",poems.len(),ART)}
                     nav { class: "genres", "aria-label": "Poetry genres",
                         a { href: "/poetry/", "aria-current": if current.is_none() { "page" },
                             "All poems " small { "{total}" }
@@ -59,39 +59,6 @@ pub(super) fn page(
                 }
             }
             {reader::footer()}
-        }
-    }
-}
-
-fn header(count: usize) -> Element {
-    rsx! {
-        header { class: "browse-header",
-            h1 {
-                "Poetry"
-                span { id: "poem-count", class: "result-count", "aria-live": "polite", "aria-atomic": "true", "{count}" }
-            }
-            div { class: "controls",
-                div { class: "poem-search", role: "search",
-                    svg {
-                        class: "w-5 h-5", "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor",
-                        "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round",
-                        "aria-hidden": "true", "focusable": "false",
-                        path { d: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" }
-                    }
-                    input {
-                        id: "poem-query", r#type: "search", placeholder: "Find a title or verse",
-                        "aria-label": "Find a title or verse", "aria-controls": "poem-list",
-                        autocomplete: "off", "autocapitalize": "off", "spellcheck": "false",
-                    }
-                    button { "type": "button", hidden: true, "aria-label": "Clear search",
-                        svg { width: "18", height: "18", "viewBox": "0 0 20 20", "fill": "none", "aria-hidden": "true",
-                            path { d: "M5 5l10 10M15 5 5 15", "stroke": "currentColor", "stroke-width": "1.8", "stroke-linecap": "round" }
-                        }
-                    }
-                }
-            }
-            svg { class: "illustration", "viewBox": "0 0 244 144", "fill": "none",
-                "aria-hidden": "true", "focusable": "false", dangerous_inner_html: ART }
         }
     }
 }

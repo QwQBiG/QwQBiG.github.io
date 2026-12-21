@@ -147,8 +147,8 @@ fn page(poem: &Poem, html: &str, pkg: &str, css: &str) -> Element {
                                 }
                                 if !poem.tags.is_empty() {
                                     div { class: "poem-tags flex flex-wrap justify-center gap-2",
-                                        for tag in &poem.tags {
-                                            a { href: format!("https://iqwqi.win/tags/{}/", utf8_percent_encode(&tag.to_lowercase(), SEGMENT)),
+                                        for tag in crate::content::display_tags(&poem.tags) {
+                                            a { href: crate::content::tag_url(tag),
                                                 class: "py-1 text-sm bg-bg-secondary text-text-secondary rounded-full",
                                                 "#{tag}"
                                             }

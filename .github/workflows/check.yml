@@ -37,7 +37,29 @@ jobs:
           mkdir -p dist/pkg dist/poetry/{posts/old,genres/old,other}
           touch dist/poetry/{posts/old,genres/old,other}/index.html
           printf '%s\n' /poetry/posts/old/ /poetry/genres/old/ /poetry/other/ > dist/pkg/poetry.routes
+          mkdir -p dist/tags/old
+          touch dist/tags/old/index.html
+          printf '%s\n' /tags/old/ > dist/pkg/tags.routes
           ./build.sh check
+          test ! -e dist/tags/old/index.html
+          for section in series tags archives; do
+            page=dist/$section/index.html
+            grep -Fq "href=\"/$section/\"" dist/index.html
+            grep -Fq 'data-reader' "$page"
+            grep -Fq "/pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css" "$page"
+          done
+          series=$(awk '/^series:/ {print $2}' site/home.yaml)
+          posts=$(awk '/^posts:/ {print $2}' site/home.yaml)
+          tags=$(awk '/^tags:/ {print $2}' site/home.yaml)
+          test "$(grep -o 'class="series-overview"' dist/series/index.html | wc -l)" -eq "$series"
+          test "$(grep -o 'class="archive-item"' dist/archives/index.html | wc -l)" -eq "$posts"
+          if grep -Fq '/poetry/posts/' dist/archives/index.html; then exit 1; fi
+          grep -Fq 'id="tag-query"' dist/tags/index.html
+          grep -Fq 'href="/tags/c%2B%2B/"' dist/tags/index.html
+          grep -Fq 'https://iqwqi.win/tags/c++/' dist/tags/c++/index.html
+          test -s 'dist/tags/github pages/index.html'
+          test "$(find dist/tags -name index.html | wc -l)" -eq "$((tags + 1))"
+          grep -Fq '/poetry/posts/' dist/tags/随吐集/index.html
           test ! -e dist/poetry/posts/old/index.html
           test ! -e dist/poetry/genres/old/index.html
           test -e dist/poetry/other/index.html
@@ -112,6 +134,7 @@ jobs:
           fi
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
+            dist/{series,tags,archives}/index.html dist/tags/c++/index.html \
             dist/poetry/index.html "$genre" "$poem" site/home.yaml site/reading.yaml site/poems.yaml > "$RUNNER_TEMP/before.sha256"
 
       - name: Verify missing content cannot replace the snapshot

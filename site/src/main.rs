@@ -1,5 +1,6 @@
 mod articles;
 mod assets;
+mod browse;
 mod calendar;
 mod calendar_index;
 mod cards;
@@ -84,7 +85,9 @@ fn main() -> Result<()> {
     let timer_pkg = assets::publish(&input, output, "timer")?;
     let reading_pkg = assets::publish(&input, output, "reading")?;
     let calendar_pkg = assets::publish(&input, output, "calendar")?;
-    let posts = articles::publish(catalog, &mut data, &reading_pkg)?;
+    let posts = articles::catalog(catalog)?;
+    let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
+    articles::publish(&posts, &mut data, &reading_pkg, &tag_pages)?;
     poetry::publish(&poems, &mut data, &reading_pkg)?;
     let index = calendar_index::encode(&posts, &poems)?;
     let calendar = dioxus_ssr::render_element(calendar::page(&calendar_pkg, &index));
@@ -145,7 +148,7 @@ mod tests {
         let html = dioxus_ssr::render_element(page(&data, "/pkg", ""));
         assert!(html.contains(&post.href));
         for tag in &data.popular {
-            assert!(tag.href.starts_with("https://iqwqi.win/tags/"));
+            assert!(tag.href.starts_with("/tags/"));
             assert!(html.contains(&tag.href));
         }
         Ok(())
@@ -177,7 +180,9 @@ mod tests {
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
         assert_eq!(html.matches("data-stat=").count(), 4);
-        assert!(html.contains("href=\"/cs/\""));
+        for path in ["/cs/", "/series/", "/tags/", "/archives/"] {
+            assert!(html.contains(&format!("href=\"{path}\"")));
+        }
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);
         assert!(html.contains("portrait-smile.webp"));
         assert!(html.contains("<audio"));

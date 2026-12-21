@@ -1,0 +1,118 @@
+.archive-index .years, .archive-index .months { display: flex; flex-wrap: wrap; gap: .5rem; }
+.archive-index .years a, .archive-index .months a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.5rem;
+  background: #ffffff9c;
+  border: 1px solid #fffb;
+  color: #63446f;
+  font-weight: 600;
+  border-radius: 2rem;
+}
+.archive-index .years a { gap: .65rem; padding: .35rem 1.1rem; }
+.archive-index .years small { color: #934568; font-variant-numeric: tabular-nums; }
+.archive-index .archive-year {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+.archive-index a, .archive-index section { scroll-margin-top: 6rem; }
+.archive-index .index {
+  position: sticky;
+  top: 6rem;
+  padding: 1.1rem;
+  border-radius: 1.45rem;
+  border: 1px solid #fffb;
+  background: #ffffff52;
+}
+.archive-index h2, .archive-index h3 {
+  display: flex;
+  align-items: baseline;
+  gap: .9rem;
+  font-weight: 650;
+  color: #51395c;
+}
+.archive-index h2 { font-size: 1.55rem; margin: 0 0 .75rem .25rem; }
+.archive-index h3 {
+  font-size: 1.14rem;
+  padding-block: .85rem .65rem;
+  border-bottom: 1px solid #795b8526;
+}
+.archive-index .year-link { display: none; }
+.archive-index h3 small { margin-left: auto; }
+.archive-index .shared-series {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #8e3f65;
+  font-size: .91rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.archive-index .shared-series:hover, .archive-index .year-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.archive-index h2 small, .archive-index h3 small { font-size: .82rem; font-weight: 500; color: #735872; }
+.archive-index .months { display: grid; grid-template-columns: repeat(3, 1fr); }
+.archive-index .months a { font-size: .86rem; }
+.archive-index .month {
+  padding: 0 1.3rem .45rem;
+  border-radius: 1.45rem;
+  background: linear-gradient(130deg, #ffffffbe, #fff7ff87);
+  border: 1px solid #fffb;
+  box-shadow: inset 0 1px 0 #fff8, 0 16px 30px -24px #74356d45;
+}
+.archive-index .month + .month { margin-top: 1.2rem; }
+.archive-index .day { display: grid; grid-template-columns: 2.55rem minmax(0, 1fr); gap: .9rem; }
+.archive-index .day + .day { border-top: 1px solid #795b851a; }
+.archive-index .day-link {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-height: 48px;
+  color: #774494;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.archive-index time {
+  padding: .16rem .42rem;
+  background: #9472bb17;
+  border-radius: .6rem;
+  font-size: .92rem;
+}
+.archive-index .archive-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding: .7rem 0;
+  color: #44374c;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.archive-index .day div a + .archive-item { border-top: 1px dashed #795b8524; }
+.archive-index .archive-item small { flex: none; max-width: 38%; color: #834366; font-size: .78rem; }
+.archive-index .archive-item:is(:hover,:focus-visible) { color: #b12e5e; }
+.archive-index .years a:hover, .archive-index .months a:hover, .archive-index .day-link:hover time { background: #fff; color: #993561; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .archive-index .archive-item, .archive-index .years a, .archive-index .months a { transition: color .2s, transform .2s; }
+  .archive-index .archive-item:hover { transform: translateX(4px); }
+  .archive-index .years a:hover, .archive-index .months a:hover { transform: translateY(-2px); }
+}
+@media (max-width: 767px) {
+  .archive-index .archive-year { grid-template-columns: 1fr; gap: 1rem; }
+  .archive-index .index { position: static; background: none; border: 0; padding: 0; }
+  .archive-index h2 { font-size: 1.35rem; margin-bottom: .5rem; }
+  .archive-index .year-link { display: inline-flex; align-items: center; min-height: 44px; color: #774494; font-size: .9rem; }
+  .archive-index h3 { padding-block: .3rem; gap: .6rem; }
+  .archive-index .months { display: flex; gap: .4rem; }
+  .archive-index .months a { min-width: 3.1rem; min-height: 2.3rem; }
+  .archive-index .month { padding-inline: 1rem; border-radius: 1.2rem; }
+  .archive-index .month + .month { margin-top: .9rem; }
+  .archive-index .day { gap: .6rem; grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .archive-index .archive-item { flex-direction: column; gap: .15rem; font-size: .95rem; }
+  .archive-index .archive-item small { max-width: 100%; }
+}
+@media (max-height: 460px) { .archive-index .index { position: static; } }

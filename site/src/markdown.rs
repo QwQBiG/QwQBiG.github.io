@@ -213,7 +213,17 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
             }
             Event::Start(Tag::Link { dest_url, .. }) => {
                 let path = dest_url.split(['?', '#']).next().unwrap_or_default();
-                let local = matches!(path, "/" | "/timer/" | "/cs/") || is_local(path);
+                let local = matches!(
+                    path,
+                    "/" | "/timer/"
+                        | "/cs/"
+                        | "/tags/"
+                        | "/series/"
+                        | "/archives/"
+                        | "/poetry/"
+                        | "/calendar/"
+                        | "/gallery/"
+                ) || is_local(path);
                 destination(dest_url, local);
             }
             Event::Start(Tag::Image { dest_url, .. }) => destination(dest_url, false),
