@@ -143,7 +143,9 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'data:application/wasm;base64,' dist/index.html
+          for page in dist/index.html dist/gallery/index.html; do
+            grep -Fq 'data:application/wasm;base64,' "$page"
+          done
           grep -Fq 'href="/timer/"' dist/index.html
           grep -Fq 'href="/cs/"' dist/index.html
           grep -Fq 'href="/cs/posts/rustseries/rustbasics/"' dist/cs/index.html

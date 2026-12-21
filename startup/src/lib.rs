@@ -1,6 +1,7 @@
 //! Sent with the HTML. A click must reach play() in the original gesture,
 //! even when the main WebAssembly request is still pending.
-use js_sys::Promise;
+use js_sys::{Date, Promise};
+use ui::home_date::{Month, date_label, paint_digits};
 use wasm_bindgen::{JsCast, prelude::*};
 use web_sys::{Document, Element, Event, HtmlMediaElement, HtmlScriptElement, HtmlStyleElement};
 
@@ -59,7 +60,10 @@ fn first_input(doc: &Document, audio: &HtmlMediaElement, e: Event) {
     else {
         return;
     };
-    if button.id() == "play-btn" {
+    let id = button.id();
+    if matches!(id.as_str(), "prev-month" | "next-month") {
+        Month::select_early(if id == "prev-month" { -1 } else { 1 });
+    } else if id == "play-btn" {
         if audio.paused() {
             if let Ok(request) = audio.play() {
                 let (page, media) = (doc.clone(), audio.clone());
@@ -92,6 +96,11 @@ pub fn mount() -> Result<(), JsValue> {
     let (page, media) = (doc.clone(), audio.clone());
     let clicks = Closure::<dyn FnMut(Event)>::new(move |e| first_input(&page, &media, e));
     doc.add_event_listener_with_callback("click", clicks.as_ref().unchecked_ref())?;
+    let now = Date::new_0();
+    let month = Month::local(&now);
+    month.paint_header(month);
+    paint_digits(&now);
+    element(&doc, "clock-date").set_text_content(Some(&date_label(&now)));
     audio.set_controls(false);
     fallback.set_media("not all");
     if window.location().hash().as_deref() == Ok("#home-return-motion") {

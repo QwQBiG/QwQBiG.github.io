@@ -1,6 +1,6 @@
 //! One pointer owns a frame. All measurements are taken at pickup, so moves
 //! only change the composited translation and a drop commits the saved anchor.
-use crate::{photos, preview};
+use crate::{layout::decimal, photos, preview};
 use js_sys::{Array, Function, Number, Object, Reflect};
 use std::cell::{Cell, RefCell};
 use ui::{listen, query, window};
@@ -44,10 +44,6 @@ pub(super) fn animate(target: &HtmlElement, from: &Object, to: &Object) -> Optio
         .ok()?
         .dyn_into()
         .ok()
-}
-
-pub(super) fn decimal(value: f64) -> String {
-    Number::from(value).to_string_with_radix(10).unwrap().into()
 }
 
 fn property(style: &CssStyleDeclaration, name: &str) -> String {

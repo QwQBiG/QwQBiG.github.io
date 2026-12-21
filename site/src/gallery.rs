@@ -5,6 +5,7 @@ pub const CSS: &str = concat!(
     include_str!("../../static/styles/timer-shell.css"),
     include_str!("../../static/styles/floating-nav.css"),
     include_str!("../../static/styles/gallery-shell.css"),
+    include_str!("../../static/styles/tilt.css"),
     include_str!("../../static/styles/gallery-positions.css"),
     include_str!("../../static/styles/gallery-entrance.css"),
     include_str!("../../static/styles/gallery-interactions.css"),
@@ -132,7 +133,7 @@ fn card_style(id: &str, scale: f64, ratio: f64, index: usize, count: usize) -> S
     )
 }
 
-pub fn page(pkg: &str) -> Element {
+pub fn page(pkg: &str, layout: &str) -> Element {
     let photos = photos();
     let count = photos.len();
     rsx! {
@@ -153,6 +154,7 @@ pub fn page(pkg: &str) -> Element {
                     "fetchpriority": "high"
                 }
             }
+            script { "type": "module", dangerous_inner_html: layout }
             script { "type": "module", src: "{pkg}/gallery.js" }
             style { dangerous_inner_html: wall_breakpoints() }
         }
@@ -271,13 +273,15 @@ mod tests {
 
     #[test]
     fn static_wall_preloads_one_thumbnail_and_defers_large_sources() {
-        let html = dioxus_ssr::render_element(page("/pkg"));
+        let html = dioxus_ssr::render_element(page("/pkg", "place_cards()"));
         let manifest = photos();
         assert_eq!(html.matches("class=\"photo-card\"").count(), manifest.len());
         assert_eq!(html.matches("imagesrcset=").count(), 1);
         assert_eq!(html.matches("<dialog ").count(), 1);
         assert!(html.contains("href=\"/#home-return-motion\""));
-        assert!(html.contains("src=\"/pkg/gallery.js\""));
+        assert!(
+            html.find("place_cards()").unwrap() < html.find("src=\"/pkg/gallery.js\"").unwrap()
+        );
         assert!(html.contains("href=\"/pkg/gallery_bg.wasm\""));
         let full: Vec<_> = html
             .split('<')
