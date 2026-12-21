@@ -5,7 +5,7 @@ use chrono::Datelike;
 use dioxus::prelude::*;
 use std::collections::BTreeMap;
 
-const ART: &str = include_str!("../../archives.svg");
+const ART: &str = include_str!("../../../archives.svg");
 type SeriesUrls<'a> = BTreeMap<&'a str, &'a str>;
 
 pub(super) fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {

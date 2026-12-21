@@ -1,8 +1,8 @@
 //! Static search document and the public fields used by its on-demand index.
 use crate::{
-    articles::{self, Post},
+    articles::Post,
     content::{Poem, display_tags},
-    poetry, reader,
+    poetry, publication, reader,
 };
 use anyhow::{Context, Result, ensure};
 use dioxus::prelude::*;
@@ -10,7 +10,7 @@ use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use std::{borrow::Cow, collections::BTreeSet, fs, path::Path};
 
-const ART: &str = include_str!("../search.svg");
+const ART: &str = include_str!("../../search.svg");
 
 #[derive(Serialize)]
 struct Entry<'a> {
@@ -168,7 +168,7 @@ pub(crate) fn publish(
     let index = Path::new("dist/posts.json");
     ensure!(!index.is_symlink(), "unexpected search index symlink");
     fs::write(index, encode(catalog, poems)?)?;
-    articles::render("/search/", page(pkg))
+    publication::render("/search/", page(pkg))
 }
 
 #[cfg(test)]
@@ -190,7 +190,7 @@ mod tests {
             pin,
             body: "Private body".into(),
         };
-        let posts = articles::catalog(vec![
+        let posts = crate::articles::catalog(vec![
             article("shared", false, false),
             article("Notes", true, false),
             article("Course", true, true),

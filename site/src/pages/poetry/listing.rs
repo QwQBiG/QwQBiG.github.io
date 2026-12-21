@@ -4,7 +4,7 @@ use crate::{content::Poem, reader};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
 
-const ART: &str = include_str!("../../poetry.svg");
+const ART: &str = include_str!("../../../poetry.svg");
 
 pub(super) fn page(
     poems: &[&Poem],

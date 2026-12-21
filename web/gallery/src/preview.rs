@@ -1,29 +1,20 @@
 //! A single modal borrows the wall's decoded images, including on a slow swipe.
-use crate::{drag, images, photos};
+mod navigation;
+
+use crate::{animation, images, photos};
 use js_sys::{Array, Object, Promise, Reflect};
+use navigation::{Gesture, Pager, Request};
 use std::{cell::Cell, rc::Rc};
-use ui::{document, listen, query, window};
+use ui::{document, focus, listen, query, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    Animation, Element, Event, FocusOptions, HtmlDialogElement, HtmlElement, KeyboardEvent,
-    MouseEvent, PointerEvent,
+    Animation, Element, Event, HtmlDialogElement, HtmlElement, KeyboardEvent, MouseEvent,
+    PointerEvent,
 };
 
 thread_local! {
     static PREVIEW: Option<Rc<Preview>> = Preview::find().map(Rc::new);
-}
-
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-struct Request {
-    index: usize,
-    serial: u32,
-}
-
-impl Request {
-    fn adjacent(self, count: usize, forward: bool) -> Option<usize> {
-        (count > 1).then(|| (self.index + if forward { 1 } else { count - 1 }) % count)
-    }
 }
 
 struct LoadingDelay {
@@ -44,14 +35,11 @@ struct Preview {
     status: Element,
     retry: HtmlElement,
     opener: Cell<Option<usize>>,
-    // Rapid navigation follows the requested photo, even while the old one is visible.
-    requested: Cell<Request>,
-    pending: Cell<Option<Request>>,
+    pager: Pager,
     shown: Cell<Option<Request>>,
     fade: Cell<Option<Animation>>,
     loading: Cell<Option<LoadingDelay>>,
-    touch: Cell<Option<(i32, i32, i32)>>,
-    swiped: Cell<bool>,
+    gesture: Cell<Gesture>,
 }
 
 // A larger responsive source can fail after the modal is already sharp.
@@ -70,7 +58,7 @@ pub(super) fn lost_candidate(index: usize) {
         }
         let _ = view.image.remove_attribute("data-sharp");
         view.underlay(index);
-        if view.pending.get().is_none() {
+        if view.pager.pending().is_none() {
             view.notice("Full-size photo unavailable.", true);
         }
     });
@@ -133,13 +121,11 @@ impl Preview {
             retry: part("[data-photo-retry]")?.dyn_into().ok()?,
             dialog,
             opener: Cell::default(),
-            requested: Cell::default(),
-            pending: Cell::default(),
+            pager: Pager::default(),
             shown: Cell::default(),
             fade: Cell::default(),
             loading: Cell::default(),
-            touch: Cell::default(),
-            swiped: Cell::default(),
+            gesture: Cell::default(),
         })
     }
 
@@ -190,7 +176,7 @@ impl Preview {
 
     fn cancel_pending(&self) {
         self.loading.take();
-        if let Some(request) = self.pending.take() {
+        if let Some(request) = self.pager.cancel() {
             images::release(request.index);
         }
     }
@@ -208,25 +194,21 @@ impl Preview {
             return;
         }
         self.cancel_pending();
-        let request = Request {
-            index,
-            serial: self.requested.get().serial.wrapping_add(1),
-        };
-        self.requested.set(request);
+        let request = self.pager.select(index);
         self.notice("", false);
         if self.shown.get().is_some_and(|shown| shown.index == index) {
             let full = &photos()[index].full;
             if !full.complete() || full.has_attribute("data-decoded") {
+                self.pager.cancel();
                 return;
             }
             // Failed candidates must be on the wall before a retry starts.
             self.put_back();
         }
-        self.pending.set(Some(request));
         images::promote(index);
         let view = self.clone();
         let callback = Closure::<dyn Fn()>::new(move || {
-            if view.pending.get() == Some(request) && view.active() {
+            if view.pager.pending() == Some(request) && view.active() {
                 view.notice(&format!("Loading photo {}…", index + 1), false);
             }
         });
@@ -242,15 +224,14 @@ impl Preview {
 
         let view = self.clone();
         spawn_local(async move {
-            if view.pending.get() != Some(request) || !view.active() {
+            if view.pager.pending() != Some(request) || !view.active() {
                 return;
             }
             let available = images::available(index).await;
-            if view.pending.get() != Some(request) || !view.active() {
+            if !view.active() || !view.pager.complete(request) {
                 return;
             }
             view.loading.take();
-            view.pending.take();
             if !available {
                 images::release(index);
                 view.notice(&format!("Photo {} couldn’t load.", index + 1), true);
@@ -294,7 +275,7 @@ impl Preview {
             return;
         }
         if !ready {
-            if self.requested.get().index == request.index && self.pending.get().is_none() {
+            if self.pager.current().index == request.index && self.pager.pending().is_none() {
                 self.notice("Full-size photo unavailable.", true);
             }
             return;
@@ -302,7 +283,7 @@ impl Preview {
         // Keep the thumbnail under the entire fade, including transparent edges.
         let _ = self.image.set_attribute("data-sharp", "");
         if !query("(prefers-reduced-motion: reduce)").matches()
-            && let Some(fade) = drag::animate(&photo.full, &opacity(0), &opacity(1))
+            && let Some(fade) = animation::animate(&photo.full, &opacity(0), &opacity(1))
             && let Ok(done) = fade.finished()
         {
             self.fade.set(Some(fade));
@@ -336,7 +317,7 @@ impl Preview {
         self.loading.take();
         let _ = self.dialog.set_attribute("data-closing", "");
         let finishes = Array::new();
-        for animation in drag::animations(&self.dialog).iter() {
+        for animation in animation::animations(&self.dialog).iter() {
             if let Ok(done) = animation.unchecked_into::<Animation>().finished() {
                 finishes.push(&done);
             }
@@ -346,10 +327,10 @@ impl Preview {
             return;
         }
         let view = self.clone();
-        let request = self.requested.get();
+        let request = self.pager.current();
         spawn_local(async move {
             let _ = JsFuture::from(Promise::all_settled(&finishes)).await;
-            if view.requested.get() == request && view.dialog.has_attribute("data-closing") {
+            if view.pager.current() == request && view.dialog.has_attribute("data-closing") {
                 view.dispose();
             }
         });
@@ -362,8 +343,7 @@ impl Preview {
         let index = self.shown.get().map_or(opener, |shown| shown.index);
         self.cancel_pending();
         self.put_back();
-        self.touch.take();
-        self.swiped.set(false);
+        self.gesture.set(Gesture::Idle);
         self.notice("", false);
         if self.dialog.open() {
             self.dialog.close();
@@ -375,10 +355,10 @@ impl Preview {
         let source = &photos()[opener].card;
         if index != opener
             && focused(source)
-            && let Some(entrance) = drag::entrance(target)
+            && let Some(entrance) = animation::entrance(target)
             && let Ok(done) = entrance.finished()
         {
-            let request = self.requested.get();
+            let request = self.pager.current();
             let view = self.clone();
             let stayed = Rc::new(Cell::new(true));
             let guard = stayed.clone();
@@ -389,7 +369,7 @@ impl Preview {
                 let _ = source
                     .remove_event_listener_with_callback("blur", blur.as_ref().unchecked_ref());
                 if stayed.get()
-                    && view.requested.get() == request
+                    && view.pager.current() == request
                     && !view.dialog.open()
                     && target.is_connected()
                     && focused(source)
@@ -401,7 +381,7 @@ impl Preview {
     }
 
     fn step(self: &Rc<Self>, forward: bool) {
-        if let Some(index) = self.requested.get().adjacent(photos().len(), forward) {
+        if let Some(index) = self.pager.current().adjacent(photos().len(), forward) {
             self.select(index);
         }
     }
@@ -424,37 +404,44 @@ impl Preview {
                 }
             }
             "pointerdown" => {
-                self.swiped.set(false);
                 let p: PointerEvent = event.unchecked_into();
-                self.touch.set(
-                    (p.is_primary()
-                        && p.pointer_type() == "touch"
-                        && target(&p).is_some_and(|el| !in_controls(&el)))
-                    .then(|| (p.pointer_id(), p.client_x(), p.client_y())),
-                );
+                let gesture = if p.is_primary()
+                    && p.pointer_type() == "touch"
+                    && target(&p).is_some_and(|el| !in_controls(&el))
+                {
+                    Gesture::Touch {
+                        id: p.pointer_id(),
+                        x: p.client_x(),
+                        y: p.client_y(),
+                    }
+                } else {
+                    Gesture::Idle
+                };
+                self.gesture.set(gesture);
             }
-            "pointercancel" => self.touch.set(None),
+            "pointercancel" => self.gesture.set(Gesture::Idle),
             "pointerup" => {
                 let p: PointerEvent = event.unchecked_into();
-                if let Some((id, x, y)) = self.touch.get()
-                    && id == p.pointer_id()
-                {
-                    self.touch.take();
-                    if let Some(forward) = swipe(p.client_x() - x, p.client_y() - y) {
-                        self.swiped.set(true);
-                        self.step(forward);
-                    }
+                let mut gesture = self.gesture.get();
+                let page = gesture.release(p.pointer_id(), p.client_x(), p.client_y());
+                self.gesture.set(gesture);
+                if let Some(forward) = page {
+                    self.step(forward);
                 }
             }
             "click" => {
-                if self.swiped.get() && event.unchecked_ref::<MouseEvent>().detail() != 0 {
+                if self
+                    .gesture
+                    .get()
+                    .suppresses_click(event.unchecked_ref::<MouseEvent>().detail())
+                {
                     return;
                 }
                 let Some(el) = target(&event) else {
                     return;
                 };
                 if el.has_attribute("data-photo-retry") {
-                    self.select(self.requested.get().index);
+                    self.select(self.pager.current().index);
                 } else if let Ok(Some(button)) = el.closest("[data-photo-step]") {
                     self.step(button.get_attribute("data-photo-step").as_deref() == Some("1"));
                 } else if el.has_attribute("data-photo-close") || !in_controls(&el) {
@@ -477,12 +464,6 @@ fn in_controls(el: &Element) -> bool {
     )
 }
 
-fn focus(el: &HtmlElement) {
-    let options = FocusOptions::new();
-    options.set_prevent_scroll(true);
-    let _ = el.focus_with_options(&options);
-}
-
 fn focused(el: &HtmlElement) -> bool {
     document()
         .active_element()
@@ -493,34 +474,4 @@ fn opacity(value: u8) -> Object {
     let frame = Object::new();
     let _ = Reflect::set(&frame, &"opacity".into(), &value.into());
     frame
-}
-
-fn swipe(dx: i32, dy: i32) -> Option<bool> {
-    (dx.abs() >= 48 && dx.abs() * 2 >= dy.abs() * 3).then_some(dx < 0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Request, swipe};
-
-    #[test]
-    fn pager_wraps_in_both_directions_and_skips_singletons() {
-        let start = Request::default();
-        assert_eq!(start.adjacent(0, true), None);
-        assert_eq!(start.adjacent(1, false), None);
-        assert_eq!(start.adjacent(7, true), Some(1));
-        assert_eq!(start.adjacent(7, false), Some(6));
-        let end = Request { index: 6, ..start };
-        assert_eq!(end.adjacent(7, true), Some(0));
-        assert_eq!(end.adjacent(7, false), Some(5));
-    }
-
-    #[test]
-    fn paging_requires_an_intentional_horizontal_swipe() {
-        assert_eq!(swipe(-48, 32), Some(true));
-        assert_eq!(swipe(48, -32), Some(false));
-        assert_eq!(swipe(-47, 0), None);
-        assert_eq!(swipe(48, 33), None);
-        assert_eq!(swipe(0, -90), None);
-    }
 }

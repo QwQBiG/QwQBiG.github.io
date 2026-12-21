@@ -1,4 +1,5 @@
 //! Enhance the pre-rendered wall in place. Each image belongs to this document.
+mod animation;
 mod drag;
 mod images;
 mod layout;

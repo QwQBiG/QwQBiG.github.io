@@ -2,7 +2,7 @@
 //! independent of the site's reading shell and floating navigation.
 use dioxus::prelude::*;
 
-pub const CSS: &str = include_str!("../../static/styles/pages/garden.css");
+pub const CSS: &str = include_str!("../../../static/styles/pages/garden.css");
 const STAGE: &str = include_str!("garden/stage.svg");
 
 // Inline styles drive SVG lighting and the rain stagger. Only the same-origin

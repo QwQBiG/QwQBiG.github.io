@@ -26,6 +26,11 @@ pub fn render(source: &str) -> Result<String> {
     let (image, width, height, alt) = generate(source)?;
     let key = xxh3_128(image.as_bytes());
     let src = format!("/diagrams/mermaid-{key:032x}.svg");
+    // Separate articles may produce the same content-addressed SVG.
+    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writer = WRITER
+        .lock()
+        .map_err(|_| anyhow::anyhow!("diagram writer failed"))?;
     fs::create_dir_all("dist/diagrams")?;
     fs::write(format!("dist{src}"), image)?;
     Ok(crate::diagram::view(&src, width, height, alt))

@@ -1,75 +1,40 @@
 //! Times in the v1 snapshot are integer epoch milliseconds. A tick reads a
 //! deadline or a start time, so throttled callbacks never lose elapsed time.
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use serde_json::Value;
+use std::borrow::Cow;
+use ui::timer::{DEFAULT_SECONDS, Dial, Fields, Snapshot, elapsed, remaining};
+pub use ui::timer::{Mode, STORAGE_KEY, Status};
 
-pub const STORAGE_KEY: &str = "iqwqi.focus-timer.v1";
-const MAX_SECONDS: u64 = 99 * 60 + 59;
-const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+struct Saved<'a>(&'a Value);
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Mode {
-    #[default]
-    Countdown,
-    Stopwatch,
-    Precision,
-}
-
-impl Mode {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Countdown => "countdown",
-            Self::Stopwatch => "stopwatch",
-            Self::Precision => "precision",
-        }
+impl Fields for Saved<'_> {
+    fn child(&self, key: &str) -> Option<Self> {
+        let value = self.0.get(key)?;
+        (!value.is_null()).then_some(Self(value))
     }
 
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "countdown" => Some(Self::Countdown),
-            "stopwatch" => Some(Self::Stopwatch),
-            "precision" => Some(Self::Precision),
-            _ => None,
-        }
+    fn text(&self, key: &str) -> Option<Cow<'_, str>> {
+        self.0.get(key)?.as_str().map(Cow::Borrowed)
     }
 
-    pub fn from_hash(hash: &str) -> Option<Self> {
-        Self::parse(hash.strip_prefix('#')?)
-    }
-
-    pub fn seconds(self, ms: u64) -> u64 {
-        if self == Self::Countdown {
-            ms.div_ceil(1000)
-        } else {
-            ms / 1000
-        }
-    }
-
-    pub fn readout(self, ms: u64) -> String {
-        let total = self.seconds(ms);
-        let (minutes, seconds) = (total / 60, total % 60);
-        if self == Self::Countdown || minutes < 60 {
-            format!("{minutes:02}:{seconds:02}")
-        } else {
-            format!("{:02}:{:02}:{seconds:02}", minutes / 60, minutes % 60)
-        }
+    fn number(&self, key: &str) -> Option<f64> {
+        self.0.get(key)?.as_f64()
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Status {
-    #[default]
-    Idle,
-    Running,
-    Paused,
-    Finished,
+fn write_mode<S: Serializer>(mode: &Mode, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(mode.name())
+}
+
+fn write_status<S: Serializer>(status: &Status, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(status.name())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Countdown {
+    #[serde(serialize_with = "write_status")]
     pub status: Status,
     pub custom_seconds: u64,
     pub remaining_ms: u64,
@@ -78,7 +43,7 @@ pub struct Countdown {
 
 impl Default for Countdown {
     fn default() -> Self {
-        Self::idle(25 * 60)
+        Self::idle(DEFAULT_SECONDS)
     }
 }
 
@@ -97,70 +62,36 @@ impl Countdown {
         self.remaining_ms = 0;
         self.ends_at = None;
     }
-
-    fn restore(data: &Value, preset: Option<u64>, now: u64) -> Option<Self> {
-        let seconds = preset.or_else(|| integer(&data["customSeconds"]))?;
-        if !(1..=MAX_SECONDS).contains(&seconds) {
-            return None;
-        }
-        let mut timer = Self::idle(seconds);
-        match data["status"].as_str()? {
-            "idle" => {}
-            "finished" => timer.finish(),
-            status @ ("running" | "paused") => {
-                let left = integer(&data["remainingMs"])?;
-                if !(1..=timer.remaining_ms).contains(&left) {
-                    return None;
-                }
-                timer.remaining_ms = left;
-                timer.status = if status == "running" {
-                    timer.ends_at = Some(integer(&data["endsAt"])?.min(now + left));
-                    Status::Running
-                } else {
-                    Status::Paused
-                };
-            }
-            _ => return None,
-        }
-        Some(timer)
-    }
-}
-
-fn integer(value: &Value) -> Option<u64> {
-    value.as_u64().filter(|n| *n <= MAX_SAFE_INTEGER)
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stopwatch {
+    #[serde(serialize_with = "write_status")]
     pub status: Status,
     pub elapsed_ms: u64,
     pub started_at: Option<u64>,
 }
 
-impl Stopwatch {
-    fn restore(data: &Value, now: u64) -> Option<Self> {
-        let elapsed_ms = integer(&data["elapsedMs"])?;
-        let (status, started_at) = match data["status"].as_str()? {
-            "running" => (Status::Running, Some(integer(&data["startedAt"])?.min(now))),
-            "paused" => (Status::Paused, None),
-            _ => return None,
-        };
-        Some(Self {
-            status,
-            started_at,
-            elapsed_ms,
-        })
+impl From<Dial> for Stopwatch {
+    fn from(dial: Dial) -> Self {
+        Self {
+            status: dial.status,
+            elapsed_ms: dial.base,
+            started_at: dial.anchor,
+        }
     }
+}
 
+impl Stopwatch {
     fn elapsed(self, now: u64) -> u64 {
-        let since_start = now.saturating_sub(self.started_at.unwrap_or(now));
-        (self.elapsed_ms + since_start).min(MAX_SAFE_INTEGER)
+        elapsed(self.elapsed_ms, self.started_at, now)
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 pub struct Timer {
+    #[serde(serialize_with = "write_mode")]
     pub mode: Mode,
     pub countdown: Countdown,
     pub stopwatch: Stopwatch,
@@ -178,33 +109,20 @@ impl Timer {
         let Ok(saved) = serde_json::from_str::<Value>(raw) else {
             return Self::default();
         };
-        let name = saved["mode"].as_str().unwrap_or_default();
-        // Original single-timer saves stored a preset, even when a different
-        // custom duration was present in the same object.
-        let preset = match name {
-            "focus" => Some(1500),
-            "short" => Some(300),
-            "long" => Some(900),
-            _ => None,
-        };
-        let mut state = if preset.is_some() || (name == "countdown" && saved["countdown"].is_null())
-        {
-            Self {
-                countdown: Countdown::restore(&saved, preset, now).unwrap_or_default(),
-                ..Self::default()
-            }
-        } else if let Some(mode) = Mode::parse(name) {
-            Self {
-                mode,
-                countdown: Countdown::restore(&saved["countdown"], None, now).unwrap_or_default(),
-                stopwatch: Stopwatch::restore(&saved["stopwatch"], now).unwrap_or_default(),
-                precision: Stopwatch::restore(&saved["precision"], now).unwrap_or_default(),
-            }
-        } else {
+        let Some(snapshot) = Snapshot::read(&Saved(&saved), now) else {
             return Self::default();
         };
-        state.tick(now);
-        state
+        Self {
+            mode: snapshot.mode,
+            countdown: Countdown {
+                status: snapshot.countdown.status,
+                custom_seconds: snapshot.custom_seconds,
+                remaining_ms: snapshot.countdown.base,
+                ends_at: snapshot.countdown.anchor,
+            },
+            stopwatch: snapshot.stopwatch.into(),
+            precision: snapshot.precision.into(),
+        }
     }
 
     pub fn status(&self, mode: Mode) -> Status {
@@ -217,12 +135,7 @@ impl Timer {
 
     pub fn time(&self, now: u64) -> u64 {
         match self.mode {
-            Mode::Countdown => {
-                let left = self.countdown.remaining_ms;
-                self.countdown
-                    .ends_at
-                    .map_or(left, |end| end.saturating_sub(now).min(left))
-            }
+            Mode::Countdown => remaining(self.countdown.remaining_ms, self.countdown.ends_at, now),
             Mode::Stopwatch => self.stopwatch.elapsed(now),
             Mode::Precision => self.precision.elapsed(now),
         }

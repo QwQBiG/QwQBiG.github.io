@@ -1,14 +1,10 @@
 //! Render local article routes, resolving related works against the public catalog only.
+use crate::publication::render;
 use crate::{content::Record, listing, markdown, reader};
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, FixedOffset};
-use dioxus::prelude::Element;
-use percent_encoding::percent_decode_str;
-use std::{
-    collections::BTreeSet,
-    fs,
-    path::{Path, PathBuf},
-};
+use rayon::prelude::*;
+use std::{collections::BTreeSet, path::Path, thread};
 
 pub struct Link {
     pub title: String,
@@ -113,92 +109,6 @@ pub(crate) fn series_members<'a>(catalog: &'a [Post], names: &[String]) -> Vec<&
     members
 }
 
-// Paths are URL-encoded. Decode only after checking the directory boundary.
-pub(crate) fn directory(root: &Path, suffix: &str) -> Result<PathBuf> {
-    ensure!(!root.is_symlink(), "unexpected symlink {}", root.display());
-    let mut dir = root.to_path_buf();
-    if suffix.is_empty() {
-        return Ok(dir);
-    }
-    for part in suffix
-        .strip_suffix('/')
-        .context("expected directory URL")?
-        .split('/')
-    {
-        let component = percent_decode_str(part).decode_utf8()?;
-        ensure!(
-            !component.is_empty()
-                && component
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_')),
-            "invalid slug in {suffix}"
-        );
-        dir.push(component.as_ref());
-        ensure!(!dir.is_symlink(), "unexpected symlink in {suffix}");
-    }
-    Ok(dir)
-}
-
-// A tag occupies exactly one directory. Spaces, periods and plus signs
-// occur in public labels such as "GitHub Pages", "Apache-2.0" and "C++".
-fn tag_directory(key: &str) -> Result<PathBuf> {
-    let mut root = PathBuf::from("dist/tags");
-    ensure!(!root.is_symlink(), "unexpected tag root symlink");
-    if !key.is_empty() {
-        let label = percent_decode_str(key.strip_suffix('/').context("expected directory URL")?)
-            .decode_utf8()?;
-        ensure!(
-            !label.is_empty()
-                && !matches!(label.as_ref(), "." | "..")
-                && !label.contains(['/', '\\'])
-                && !label.chars().any(char::is_control),
-            "invalid tag slug {key}"
-        );
-        root.push(label.as_ref());
-        ensure!(!root.is_symlink(), "unexpected tag symlink");
-    }
-    Ok(root)
-}
-
-fn destination(path: &str) -> Result<PathBuf> {
-    let dir = match path {
-        "/series/" | "/archives/" | "/search/" | "/friends/" | "/about/" => {
-            directory(Path::new("dist"), &path[1..])?
-        }
-        _ if let Some(key) = path.strip_prefix("/tags/") => tag_directory(key)?,
-        _ if let Some(key) = path.strip_prefix("/cs/") => directory(Path::new("dist/cs"), key)?,
-        _ => directory(
-            Path::new("dist/poetry"),
-            path.strip_prefix("/poetry/")
-                .context("unexpected reading path")?,
-        )?,
-    };
-    let file = dir.join("index.html");
-    ensure!(!file.is_symlink(), "unexpected symlink in {path}");
-    Ok(file)
-}
-
-pub(crate) fn render(path: &str, page: Element) -> Result<()> {
-    #[cfg(feature = "diagnostics")]
-    let _span = fastrace::local::LocalSpan::enter_with_local_parent("render");
-    let file = destination(path)?;
-    fs::create_dir_all(file.parent().unwrap())?;
-    let html = dioxus_ssr::render_element(page);
-    let fonts = if path == "/friends/" {
-        ""
-    } else {
-        r#" class="reading-fonts""#
-    };
-    fs::write(
-        file,
-        format!(
-            r#"<!DOCTYPE html>
-<html lang="en"{fonts} data-theme="light" style="color-scheme:only light">{html}</html>
-"#
-        ),
-    )?;
-    Ok(())
-}
 pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
     ensure!(
         !Path::new("dist/cs").is_symlink(),
@@ -229,12 +139,35 @@ pub fn publish(
     pkg: &crate::assets::ReaderAssets,
     tag_pages: &BTreeSet<String>,
 ) -> Result<()> {
+    // Syntax parsing dominates native rendering. Bound worker count even on
+    // many-core builders. Keep document writes and error order deterministic.
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(4);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .build()?;
+    #[cfg(feature = "diagnostics")]
+    let parent = fastrace::Span::enter_with_local_parent("article preparation");
     for (rows, hidden) in [(catalog, false), (unlisted, true)] {
-        for item in rows {
-            let post = item
-                .article(catalog, hidden, tag_pages)
-                .with_context(|| item.record.path.clone())?;
-            render(&post.path, reader::page(&post, pkg))?;
+        // Limit retained HTML for large libraries. Indexed parallel iteration
+        // collects into catalog order, irrespective of completion order.
+        for batch in rows.chunks(32) {
+            let prepared: Vec<_> = pool.install(|| {
+                batch
+                    .par_iter()
+                    .map(|item| {
+                        #[cfg(feature = "diagnostics")]
+                        let _guard = parent.set_local_parent();
+                        item.article(catalog, hidden, tag_pages)
+                            .with_context(|| item.record.path.clone())
+                    })
+                    .collect()
+            });
+            for post in prepared {
+                let post = post?;
+                render(&post.path, reader::page(&post, pkg))?;
+            }
         }
     }
     render("/cs/", listing::page(catalog, pkg))
@@ -243,40 +176,6 @@ pub fn publish(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn urls_stay_in_the_reading_tree() {
-        for bad in [
-            "/timer/",
-            "/tags/../",
-            "/tags/./",
-            "/tags/%2E%2E/",
-            "/tags/%2fabc/",
-            "/tags/a/b/",
-            "/tags//",
-            "/tags/%5c/",
-            "/series/other/",
-            "/poetry/posts/%2e%2e/",
-            "/poetry/genres/a%2Fb/",
-            "/poetry//",
-            "/cs/../",
-            "/cs/posts/%2Ftmp/",
-            "/cs/posts/%2E%2E/",
-        ] {
-            assert!(destination(bad).is_err());
-        }
-        assert_eq!(
-            destination("/tags/c%2B%2B/").unwrap(),
-            Path::new("dist/tags/c++/index.html")
-        );
-        assert_eq!(
-            destination("/tags/github%20pages/").unwrap(),
-            Path::new("dist/tags/github pages/index.html")
-        );
-        assert_eq!(
-            destination("/cs/posts/%E6%B5%8B/").unwrap(),
-            Path::new("dist/cs/posts/测/index.html")
-        );
-    }
     #[test]
     fn articles_have_real_neighbors_in_the_local_catalog() -> Result<()> {
         let rows = crate::content::scan(Path::new(crate::content::DEFAULT))?;
