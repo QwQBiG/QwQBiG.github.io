@@ -186,6 +186,8 @@ fn publication_date(value: &str) -> Result<DateTime<FixedOffset>> {
 }
 
 pub fn scan(dir: &Path) -> Result<Content> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("content");
     let mut public = Library::default();
     let mut hidden = Library::default();
     let mut routes = BTreeMap::new();

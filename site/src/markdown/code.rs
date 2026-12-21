@@ -43,6 +43,8 @@ fn toolbar(out: &mut String, lang: &str, fold: bool) {
 }
 
 pub fn render(source: &str, lang: &str) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("highlight");
     // A trailing LF counts for the legacy fold threshold but draws no extra row.
     let lines = source.split_inclusive('\n');
     let rows = lines.clone().count();

@@ -18,7 +18,12 @@ fn run(cmd: &mut Command) -> Result {
         return Err(format!("{cmd:?} exited with {status}").into());
     }
     if cmd.get_program() == "cargo" {
-        eprintln!("  {cmd:?} ({:.2?})", start.elapsed());
+        let args = cmd
+            .get_args()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        eprintln!("  cargo {args} ({:.2?})", start.elapsed());
     }
     Ok(())
 }
@@ -43,6 +48,7 @@ fn check() -> Result {
         "--locked",
         "--workspace",
         "--all-targets",
+        "--all-features",
         "--",
         "-D",
         "warnings",
@@ -167,7 +173,12 @@ fn main() -> Result {
         .args(["--profile", "web"])
         .env("CARGO_ENCODED_RUSTFLAGS", flags()?))?;
     bindings(&target, &work.join("pkg"))?;
-    run(Command::new("cargo").args(["build", "--locked", "-p", "homepage"]))?;
+    let mut native = Command::new("cargo");
+    native.args(["build", "--locked", "-p", "homepage"]);
+    if mode == "bench" {
+        native.args(["--features", "diagnostics"]);
+    }
+    run(&mut native)?;
     if mode == "check" {
         run(Command::new("cargo").args(["test", "--locked", "--workspace"]))?;
     }

@@ -30,6 +30,8 @@ pub(crate) fn publish(
     hidden: &BTreeSet<String>,
     reading_pkg: &str,
 ) -> Result<()> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("publish");
     let routes = posts
         .iter()
         .map(|p| p.record.path.as_str())

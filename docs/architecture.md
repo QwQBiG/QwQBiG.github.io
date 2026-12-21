@@ -35,8 +35,8 @@ web/timer/ + web/ui/ → dist/pkg/<timer-version>/{timer.js,timer_bg.wasm}
 web/calendar/ + web/ui/ → dist/pkg/<calendar-version>/{calendar.js,calendar_bg.wasm,calendar.css}
 web/gallery/ + web/ui/ → dist/pkg/<gallery-version>/{gallery.js,gallery_bg.wasm,gallery.css}
 web/reading/ + web/ui/ → dist/pkg/<reading-version>/{reading.js,reading_bg.wasm,reading.css}
-web/search/ + web/ui/ → dist/pkg/<reading-version>/{search.js,search_bg.wasm}
-web/comments/ + web/ui/ → dist/pkg/<reading-version>/{comments.js,comments_bg.wasm,comments.css}
+web/search/ + web/ui/ → dist/pkg/<search-version>/{search.js,search_bg.wasm}
+web/comments/ + web/ui/ → dist/pkg/<comments-version>/{comments.js,comments_bg.wasm,comments.css}
 web/profile/ + web/ui/ → dist/pkg/<profile-version>/{profile.js,profile_bg.wasm,about.css,friends.css}
 web/garden/ + web/ui/ → dist/pkg/<garden-version>/{garden.js,garden_bg.wasm,garden.css}
 static/              → dist/{fonts,generated,music,diagrams,images}
@@ -140,9 +140,9 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 - **手写 HTML**　[正文标记模块](../site/src/markdown/markup.rs) 只处理 Markdown 中的作者标记。构建时用 `html5gum` 解析块级标签和属性，按允许的结构重新输出。脚本、事件属性、未知标签与任意样式保留为文本。行内排版标签在段落或单元格内配对，代码示例与泛型尖括号保留原文。
 - **协议图与宽内容**　IPv4、UDP、TCP 使用同一套 32 位网格。字段百分比转换为整数位宽，位号定位到对应的列。已有名称的表格滚动区沿用原标签，普通表格自动加一层容器。行内公式与独立公式共用一个只读转换器，每个表达式使用独立状态。页面布局及滚动交给浏览器，离开时只缓存发生横移的元素和偏移，随本次阅读历史恢复。
 - **诗歌**　构建时复用文章的页面外壳与讨论区。诗摘保留换行，日历单独折叠空白。诗集按需建立标题和诗摘索引，只在前两张卡片可见并停留时预取。筛选词存入各自的历史记录。Waline 请求沿用原客户端解码一次后的路径，规范链接保留 URL 编码。
-- **导航**　阅读区共用基础样式和阅读入口，讨论区按需加载。预取和点击通过 Asyncband singleflight 合并，使用 Rc 共享响应正文。两个信号量名额仅限制预取，点击可直接读取。取消先移除请求标识，再终止网络读取。恢复历史时同时恢复图表、表格与公式的横向位置。只接管同源、无查询和锚点的普通阅读链接。匹配样式版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
+- **导航**　阅读区共用基础样式和阅读入口，讨论区按需加载。预取和点击通过 Asyncband singleflight 合并，使用 Rc 共享响应正文。两个信号量名额仅限制预取，点击可直接读取。取消先移除请求标识，再终止网络读取。恢复历史时同时恢复图表、表格与公式的横向位置。只接管同源、无查询和锚点的普通阅读链接。匹配阅读、搜索、评论三个包的联合版本和规范地址后替换 main，保留背景、浮动导航。最近三次访问分别保存正文 DOM、焦点和滚动位置；旧访问、请求失败或版本不同走整页导航。连续点击时取消旧请求并丢弃过期结果。
 - **操作**　手机与桌面共用同一份目录。搜索只在需要时创建匹配高亮。表格、代码和长公式可独立滚动。无脚本时仍能阅读正文、跳到章节、查看原图、沿系列翻页。
-- **评论**　距评论区 900 像素内加载独立的 CSS、绑定与 WASM，三个文件和阅读模块共用版本。样式和模块就绪后接管静态链接。距列表 500 像素内读取原路径下的 Waline 评论，每页 8 条一级评论。回复按每页 5 条在本地切换，只创建访问过的页。折叠状态跟随缓存的正文节点，未展示的数据由以线程节点为键的 WeakMap 保管。
+- **评论**　距评论区 900 像素内加载独立的 CSS、绑定与 WASM，三个文件共享独立的评论版本。样式和模块就绪后接管静态链接。距列表 500 像素内读取原路径下的 Waline 评论，每页 8 条一级评论。回复按每页 5 条在本地切换，只创建访问过的页。折叠状态跟随缓存的正文节点，未展示的数据由以线程节点为键的 WeakMap 保管。
 - **评论直达**　`#waline` 和正整数评论链接跳过可见性等待。若正文有同名标题则以标题为准。先在当前页找评论和回复，找不到时再按顺序最多查 4 页，仍未找到则停在列表。目标页按需展开，跨页引用通过 `pid` 解析。读者滚动、触摸、按键或离开文章会取消待执行的定位。重试只恢复当前地址仍指向的目标。
 - **身份**　使用 Waline 的登录界面。移动端请求新标签页，桌面端请求弹窗。只接受来自指定 Waline 源和当前登录窗口的消息。沿用 `WALINE_USER`，选中记住登录时使用本地存储，其他情况优先保存在当前标签页。登录变化时刷新列表，旧会话的读取结果不可覆盖新会话。
 - **写入**　正文路径沿用末尾斜线。回复同时传直接父评论 `pid`、一级评论 `rid` 和被回复者 `at`。写入不合并、不自动重发。浏览器仅向配置的 Waline API 发送登录凭证，禁止请求跟随重定向。审核功能在 Waline 后台。
@@ -165,7 +165,8 @@ About 使用与阅读目录相同的文章和诗歌，按上海时间分年。�
 | 文章与评论 | Asyncband `singleflight`，文章预取另用 `semaphore` | 合并同时发生的相同读取。导航和评论各自管理请求的取消、超时与结果写回 |
 | 计时器与播放器 | Asyncband `watch` | 在同一页面内同步最新状态。用户手势、到点提示和跨标签页同步仍由浏览器事件驱动 |
 | 资源版本 | Hashcrew `xxh3_128` | 为配套的浏览器模块文件生成目录版本，匹配旧图源码，为新图生成文件名。音频继续沿用原站的 SHA-256 版本规则 |
-| 构建诊断 | Fastrace | 按需开启原生构建追踪，分别观察内容解析、渲染、索引和资源复制 |
+| 内嵌模块 | Bases | 启动模块的字节按标准 Base64 直接追加到绑定代码缓冲区 |
+| 构建诊断 | Fastrace、BSize | 按需追踪原生构建阶段和当前包大小。编译、静态文件复制与生成页面分开计时 |
 
 [技术选型与实验](library-review.md)记录了各模块的实现约束、原站对照数据和验收方法。[贡献指南](../CONTRIBUTING.md)已采纳 FastLabs Rust Style 的异步测试建议。
 

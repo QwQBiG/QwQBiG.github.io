@@ -101,6 +101,8 @@ fn destination(url: &mut CowStr<'_>) {
 }
 
 pub fn render(body: &str) -> Result<Rendered> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("markdown");
     let mut diagram = 0;
     let mut headings = Vec::new();
     let mut used = [

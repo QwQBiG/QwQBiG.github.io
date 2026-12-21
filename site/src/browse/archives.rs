@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 const ART: &str = include_str!("../../archives.svg");
 type SeriesUrls<'a> = BTreeMap<&'a str, &'a str>;
 
-pub(super) fn page(catalog: &[Post], pkg: &str, css: &str) -> Element {
+pub(super) fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
     let series: SeriesUrls<'_> = catalog
         .iter()
         .filter(|p| p.record.collection)
@@ -20,7 +20,7 @@ pub(super) fn page(catalog: &[Post], pkg: &str, css: &str) -> Element {
         .collect();
 
     rsx! {
-        {reader::head("Archives", "Browse posts by year and month.", "/archives/", pkg, css, false)}
+        {reader::head("Archives", "Browse posts by year and month.", "/archives/", pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("archives")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
@@ -160,8 +160,9 @@ mod tests {
             }
         }
         let mut posts = crate::articles::catalog(rows)?;
-        let render =
-            |posts: &[Post]| dioxus_ssr::render_element(page(posts, "/pkg", "/reading.css"));
+        let render = |posts: &[Post]| {
+            dioxus_ssr::render_element(page(posts, &crate::assets::ReaderAssets::fixture()))
+        };
         let html = render(&posts);
         assert_eq!(html.matches("class=\"archive-item\"").count(), 3);
         assert_eq!(html.matches("class=\"shared-series\"").count(), 1);

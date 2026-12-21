@@ -60,6 +60,8 @@ fn preview(poem: &Poem) -> (String, Option<String>) {
 }
 
 fn encode(catalog: &[Post], poems: &[Poem]) -> Result<Vec<u8>> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("search index");
     // The catalog is already chronological. Only a published series page
     // can supply a name, even if a post also references a private series.
     let mut headers: Vec<_> = catalog.iter().filter(|p| p.record.collection).collect();
@@ -116,11 +118,10 @@ fn encode(catalog: &[Post], poems: &[Poem]) -> Result<Vec<u8>> {
     Ok(serde_json::to_vec(&rows)?)
 }
 
-fn page(pkg: &str) -> Element {
-    let css = format!("{pkg}/reading.css");
+fn page(pkg: &crate::assets::ReaderAssets) -> Element {
     let description = "Search posts and poems by title, series, tag, or excerpt.";
     rsx! {
-        {reader::head("Search", description, "/search/", pkg, &css, false)}
+        {reader::head("Search", description, "/search/", pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("search")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
@@ -159,7 +160,11 @@ fn page(pkg: &str) -> Element {
     }
 }
 
-pub(crate) fn publish(catalog: &[Post], poems: &[Poem], pkg: &str) -> Result<()> {
+pub(crate) fn publish(
+    catalog: &[Post],
+    poems: &[Poem],
+    pkg: &crate::assets::ReaderAssets,
+) -> Result<()> {
     let index = Path::new("dist/posts.json");
     ensure!(!index.is_symlink(), "unexpected search index symlink");
     fs::write(index, encode(catalog, poems)?)?;
@@ -229,7 +234,7 @@ mod tests {
 
     #[test]
     fn opening_search_needs_no_article_content() {
-        let html = dioxus_ssr::render_element(page("/pkg"));
+        let html = dioxus_ssr::render_element(page(&crate::assets::ReaderAssets::fixture()));
         for required in [
             "Search posts and poems",
             "id=\"search-input\"",

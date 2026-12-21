@@ -10,8 +10,7 @@ pub(super) fn page(
     poems: &[&Poem],
     genres: &[Genre],
     selected: Option<&str>,
-    pkg: &str,
-    css: &str,
+    pkg: &crate::assets::ReaderAssets,
 ) -> Element {
     let current = genres.iter().find(|g| selected == Some(g.name.as_str()));
     let (title, path) = match current {
@@ -30,7 +29,7 @@ pub(super) fn page(
         .join(" · ");
 
     rsx! {
-        {reader::head(&title, "A collection of original poems.", path, pkg, css, false)}
+        {reader::head(&title, "A collection of original poems.", path, pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("poetry")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",

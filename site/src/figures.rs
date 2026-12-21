@@ -8,6 +8,8 @@ use mmdflux::{OutputFormat, builtins::default_registry, render_diagram};
 use std::fs;
 
 pub fn render(source: &str) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("diagram");
     let source = source.trim();
     if let Some((src, width, height, alt)) = reviewed(source) {
         let file = format!("dist{src}");

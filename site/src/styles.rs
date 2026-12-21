@@ -4,6 +4,8 @@ use anyhow::{Result, anyhow, ensure};
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 
 pub fn compact(name: &str, source: &str) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("css");
     let sheet = StyleSheet::parse(
         source,
         ParserOptions {

@@ -32,19 +32,17 @@ pub(crate) fn head(
     title: &str,
     description: &str,
     path: &str,
-    pkg: &str,
-    css: &str,
+    pkg: &crate::assets::ReaderAssets,
     has_code: bool,
 ) -> Element {
-    head_with_visibility(title, description, path, pkg, css, has_code, false)
+    head_with_visibility(title, description, path, pkg, has_code, false)
 }
 
 pub(crate) fn head_with_visibility(
     title: &str,
     description: &str,
     path: &str,
-    pkg: &str,
-    css: &str,
+    pkg: &crate::assets::ReaderAssets,
     has_code: bool,
     hidden: bool,
 ) -> Element {
@@ -76,19 +74,21 @@ pub(crate) fn head_with_visibility(
             meta { name: "twitter:description", content: "{description}" }
             meta { name: "twitter:image", content: "https://iqwqi.win/ZhenXun.png" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
-            link { rel: "stylesheet", href: "{css}" }
+            link { rel: "stylesheet", href: "{pkg.reading}/reading.css" }
             if path == "/search/" {
                 link { rel: "preload", "as": "fetch", "type": "application/json", "crossorigin": "anonymous", href: "/posts.json" }
-                link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/search_bg.wasm" }
-                script { id: "search-module", "type": "module", src: "{pkg}/search.js" }
+                link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.search}/search_bg.wasm" }
+                script { id: "search-module", "type": "module", src: "{pkg.search}/search.js" }
             }
             if has_code {
                 for weight in ["400", "700"] {
                     link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2" }
                 }
             }
-            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/reading_bg.wasm" }
-            script { id: "reader-module", "type": "module", src: "{pkg}/reading.js" }
+            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.reading}/reading_bg.wasm" }
+            script { id: "reader-module", "type": "module", src: "{pkg.reading}/reading.js",
+                "data-search": "{pkg.search}", "data-comments": "{pkg.comments}", "data-revision": "{pkg.revision}"
+            }
         }
     }
 }
@@ -106,11 +106,11 @@ pub(crate) fn discussion(path: &str) -> Element {
     }
 }
 
-pub fn page(post: &Article, pkg: &str, css: &str) -> Element {
+pub fn page(post: &Article, pkg: &crate::assets::ReaderAssets) -> Element {
     let chapters = contents::group(&post.content.headings);
     let has_code = post.content.html.contains("<pre");
     rsx! {
-        {head_with_visibility(&post.title, &post.description, &post.path, pkg, css, has_code, post.hidden)}
+        {head_with_visibility(&post.title, &post.description, &post.path, pkg, has_code, post.hidden)}
         body { class: SHELL,
             {crate::timer::floating_nav("cs")}
             main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
@@ -341,8 +341,7 @@ mod tests {
             "Rust",
             "",
             "/cs/posts/rust/",
-            "/pkg",
-            "/reader.css",
+            &crate::assets::ReaderAssets::fixture(),
             true,
         ));
         for weight in ["400", "700"] {
@@ -359,8 +358,7 @@ mod tests {
                 "Title",
                 "",
                 "/cs/posts/note/",
-                "/pkg",
-                "/reader.css",
+                &crate::assets::ReaderAssets::fixture(),
                 false,
                 hidden,
             ));
@@ -393,7 +391,7 @@ mod tests {
             current: Some(1),
             content: crate::markdown::render("## Chapter\n\nBody text.").unwrap(),
         };
-        let html = dioxus_ssr::render_element(page(&post, "/pkg/test", "/reading.css"));
+        let html = dioxus_ssr::render_element(page(&post, &crate::assets::ReaderAssets::fixture()));
         assert!(html.contains("Body text."));
         assert!(!html.contains("one < two"));
         assert_eq!(html.matches("data-article-toc").count(), 1);

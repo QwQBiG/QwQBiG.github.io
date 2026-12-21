@@ -53,9 +53,9 @@ fn groups<'a>(works: &'a [Preview<'a>]) -> Result<Vec<Group<'a>>> {
     Ok(tags)
 }
 
-fn index(tags: &[Group], pkg: &str, css: &str) -> Element {
+fn index(tags: &[Group], pkg: &crate::assets::ReaderAssets) -> Element {
     rsx! {
-        {reader::head("Tags", "Find posts and poems by tag.", "/tags/", pkg, css, false)}
+        {reader::head("Tags", "Find posts and poems by tag.", "/tags/", pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("tags")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
@@ -76,7 +76,7 @@ fn index(tags: &[Group], pkg: &str, css: &str) -> Element {
     }
 }
 
-fn detail(group: &Group, pkg: &str, css: &str) -> Element {
+fn detail(group: &Group, pkg: &crate::assets::ReaderAssets) -> Element {
     let mut titles = BTreeSet::new();
     let mut repeated = BTreeSet::new();
     let mut poems = 0;
@@ -96,7 +96,7 @@ fn detail(group: &Group, pkg: &str, css: &str) -> Element {
     // The original canonical URL uses literal pluses. Links percent-encode them.
     let canonical = group.href.replace("%2B", "+");
     rsx! {
-        {reader::head(&format!("#{label}"), &format!("{total} tagged “{label}”."), &canonical, pkg, css, false)}
+        {reader::head(&format!("#{label}"), &format!("{total} tagged “{label}”."), &canonical, pkg, false)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("tags")}
             main { class: "flex-1 pt-24 pb-12", "data-reader": "", tabindex: "-1",
@@ -123,8 +123,7 @@ fn detail(group: &Group, pkg: &str, css: &str) -> Element {
 pub(super) fn publish(
     catalog: &[Post],
     poems: &[Poem],
-    pkg: &str,
-    css: &str,
+    pkg: &crate::assets::ReaderAssets,
 ) -> Result<BTreeSet<String>> {
     let mut works: Vec<_> = catalog
         .iter()
@@ -139,9 +138,9 @@ pub(super) fn publish(
     });
     let tags = groups(&works)?;
     let mut pages = BTreeSet::from(["/tags/".to_owned()]);
-    articles::render("/tags/", index(&tags, pkg, css))?;
+    articles::render("/tags/", index(&tags, pkg))?;
     for group in tags {
-        articles::render(&group.href, detail(&group, pkg, css))?;
+        articles::render(&group.href, detail(&group, pkg))?;
         pages.insert(group.href);
     }
     Ok(pages)
@@ -176,7 +175,8 @@ mod tests {
         assert_eq!(tags[0].label, "C++");
         assert_eq!(tags[0].href, "/tags/c%2B%2B/");
         assert_eq!(tags[1].href, "/tags/github%20pages/");
-        let html = dioxus_ssr::render_element(detail(&tags[0], "pkg", "css"));
+        let html =
+            dioxus_ssr::render_element(detail(&tags[0], &crate::assets::ReaderAssets::fixture()));
         assert!(html.contains("2 poems"));
         assert_eq!(html.matches("<span>C++</span>").count(), 1);
         assert!(html.contains("<span>c++</span>"));

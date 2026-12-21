@@ -13,6 +13,8 @@ static CONVERTER: LazyLock<LatexToMathML> = LazyLock::new(|| {
 });
 
 pub fn convert(source: &str, block: bool) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("formula");
     // The HTML parent scrolls. Constraining a centered MathML box itself can
     // put its leftmost symbols outside the reachable scroll range.
     let (display, wrapper) = if block {

@@ -179,6 +179,8 @@ fn destination(path: &str) -> Result<PathBuf> {
 }
 
 pub(crate) fn render(path: &str, page: Element) -> Result<()> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("render");
     let file = destination(path)?;
     fs::create_dir_all(file.parent().unwrap())?;
     let html = dioxus_ssr::render_element(page);
@@ -224,19 +226,18 @@ pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
 pub fn publish(
     catalog: &[Post],
     unlisted: &[Post],
-    pkg: &str,
+    pkg: &crate::assets::ReaderAssets,
     tag_pages: &BTreeSet<String>,
 ) -> Result<()> {
-    let css = format!("{pkg}/reading.css");
     for (rows, hidden) in [(catalog, false), (unlisted, true)] {
         for item in rows {
             let post = item
                 .article(catalog, hidden, tag_pages)
                 .with_context(|| item.record.path.clone())?;
-            render(&post.path, reader::page(&post, pkg, &css))?;
+            render(&post.path, reader::page(&post, pkg))?;
         }
     }
-    render("/cs/", listing::page(catalog, pkg, &css))
+    render("/cs/", listing::page(catalog, pkg))
 }
 
 #[cfg(test)]

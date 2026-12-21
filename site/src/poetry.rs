@@ -51,13 +51,12 @@ fn collection(poems: &[Poem]) -> (Vec<&Poem>, Vec<Genre>) {
     (ordered, genres)
 }
 
-pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &str) -> Result<()> {
+pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &crate::assets::ReaderAssets) -> Result<()> {
     let (ordered, genres) = collection(poems);
-    let css = format!("{pkg}/reading.css");
     for (rows, hidden) in [(poems, false), (unlisted, true)] {
         for poem in rows {
             let html = body::render(&poem.body).with_context(|| poem.path.clone())?;
-            articles::render(&poem.path, page(poem, &html, pkg, &css, hidden))?;
+            articles::render(&poem.path, page(poem, &html, pkg, hidden))?;
         }
     }
     for genre in &genres {
@@ -68,17 +67,14 @@ pub fn publish(poems: &[Poem], unlisted: &[Poem], pkg: &str) -> Result<()> {
             .collect::<Vec<_>>();
         articles::render(
             &genre.href,
-            listing::page(&selected, &genres, Some(&genre.name), pkg, &css),
+            listing::page(&selected, &genres, Some(&genre.name), pkg),
         )?;
     }
-    articles::render(
-        "/poetry/",
-        listing::page(&ordered, &genres, None, pkg, &css),
-    )?;
+    articles::render("/poetry/", listing::page(&ordered, &genres, None, pkg))?;
     Ok(())
 }
 
-fn page(poem: &Poem, html: &str, pkg: &str, css: &str, hidden: bool) -> Element {
+fn page(poem: &Poem, html: &str, pkg: &crate::assets::ReaderAssets, hidden: bool) -> Element {
     let title = format!("{} - Poetry", poem.title);
     let description = if poem.description.is_empty() {
         &poem.title
@@ -94,7 +90,7 @@ fn page(poem: &Poem, html: &str, pkg: &str, css: &str, hidden: bool) -> Element 
         "zh-CN"
     };
     rsx! {
-        {reader::head_with_visibility(&title, description, &poem.path, pkg, css, false, hidden)}
+        {reader::head_with_visibility(&title, description, &poem.path, pkg, false, hidden)}
         body { class: reader::SHELL,
             {crate::timer::floating_nav("poetry")}
             main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
@@ -176,7 +172,12 @@ mod tests {
             .poems;
         let intro = poems.iter().find(|p| p.pin && p.title == "前言").unwrap();
         let body = body::render(&intro.body)?;
-        let html = dioxus_ssr::render_element(page(intro, &body, "/pkg", "/reading.css", false));
+        let html = dioxus_ssr::render_element(page(
+            intro,
+            &body,
+            &crate::assets::ReaderAssets::fixture(),
+            false,
+        ));
         assert!(html.contains("半瓶子醋"));
         assert!(html.contains("Oct 1, 2023"));
         assert!(html.contains("data-path=\"/poetry/posts/folder-01/st000_%E5%89%8D%E8%A8%80/\""));
