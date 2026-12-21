@@ -15,7 +15,14 @@ use web_sys::{
     SupportedType,
 };
 
-const SECTIONS: [&str; 5] = ["/cs/", "/poetry/", "/tags/", "/series/", "/archives/"];
+const SECTIONS: [&str; 6] = [
+    "/cs/",
+    "/poetry/",
+    "/tags/",
+    "/series/",
+    "/archives/",
+    "/search/",
+];
 
 // The public links encode plus signs in tag keys, while canonical URLs
 // use literal plus signs. Never treat a space or a slash as a separator here.
@@ -319,6 +326,16 @@ fn traverse(_: Event) {
         pages.remove(i)
     });
     if page.and_then(Page::activate).is_none() {
+        // A cache miss becomes a reload. Preserve the distinction from a
+        // manual refresh for one keyboard return to a search result.
+        if path == "/search/"
+            && let Ok(history) = window().history()
+            && let Ok(state) = history.state()
+            && state.is_object()
+            && Reflect::set(&state, &"readerReturn".into(), &true.into()).is_ok()
+        {
+            let _ = history.replace_state(&state, "");
+        }
         let _ = window().location().reload();
     }
 }
@@ -427,6 +444,7 @@ mod tests {
             "/poetry/posts/first/",
             "/poetry/genres/%E8%AF%8D/",
             "/series/",
+            "/search/",
             "/archives/",
             "/tags/",
             "/tags/c%2B%2B/",

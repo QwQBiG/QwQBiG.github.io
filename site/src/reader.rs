@@ -53,6 +53,11 @@ pub(crate) fn head(
             meta { name: "twitter:image", content: "https://iqwqi.win/ZhenXun.png" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
             link { rel: "stylesheet", href: "{css}" }
+            if path == "/search/" {
+                link { rel: "preload", "as": "fetch", "type": "application/json", "crossorigin": "anonymous", href: "/posts.json" }
+                link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/search_bg.wasm" }
+                script { id: "search-module", "type": "module", src: "{pkg}/search.js" }
+            }
             if has_code {
                 for weight in ["400", "700"] {
                     link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2" }

@@ -54,7 +54,7 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         (js.as_str(), glue.as_bytes()),
         (wasm.as_str(), binary.as_slice()),
     ];
-    let (css, comments, binary_comments);
+    let (css, comments, binary_comments, search, binary_search);
     if name == "calendar" {
         pair.push(("calendar.css", crate::calendar::CSS.as_bytes()));
     } else if name == "gallery" {
@@ -66,6 +66,7 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
             include_str!("../../static/styles/series.css"),
             include_str!("../../static/styles/archives.css"),
             include_str!("../../static/styles/tags.css"),
+            include_str!("../../static/styles/search.css"),
             include_str!("../../static/styles/poetry-list.css"),
             include_str!("../../static/styles/poetry.css"),
             include_str!("../../static/styles/diagram.css"),
@@ -73,7 +74,11 @@ pub fn publish(input: &Path, output: &Path, name: &str) -> Result<String> {
         .join("\n");
         pair.push(("reading.css", css.as_bytes()));
         // Navigation checks reading.css to decide whether it can reuse this
-        // document. Keep the optional discussion module under the same key.
+        // document. Keep both optional modules under that same key.
+        search = automatic(&fs::read_to_string(input.join("search.js"))?)?;
+        binary_search = fs::read(input.join("search_bg.wasm"))?;
+        pair.push(("search.js", search.as_bytes()));
+        pair.push(("search_bg.wasm", &binary_search));
         comments = automatic(&fs::read_to_string(input.join("comments.js"))?)?;
         binary_comments = fs::read(input.join("comments_bg.wasm"))?;
         let style = concat!(
@@ -138,11 +143,11 @@ mod tests {
     }
 
     #[test]
-    fn optional_discussion_files_share_the_reader_revision() -> Result<()> {
+    fn optional_modules_share_the_reader_revision() -> Result<()> {
         let root = std::env::current_exe()?.with_extension("reader-test");
         let output = root.join("pkg");
         fs::create_dir_all(&root)?;
-        for entry in ["reading", "comments"] {
+        for entry in ["reading", "comments", "search"] {
             fs::write(
                 root.join(format!("{entry}.js")),
                 "binding\nexport { initSync, __wbg_init as default };",
@@ -156,6 +161,8 @@ mod tests {
         for (index, url) in [first, second].iter().enumerate() {
             let dir = root.join(url.trim_start_matches('/'));
             assert_eq!(fs::read(dir.join("comments_bg.wasm"))?, [index as u8]);
+            assert_eq!(fs::read(dir.join("search_bg.wasm"))?, [0]);
+            assert!(fs::read_to_string(dir.join("search.js"))?.ends_with("await __wbg_init();\n"));
             assert!(
                 fs::read_to_string(dir.join("comments.js"))?.ends_with("await __wbg_init();\n")
             );

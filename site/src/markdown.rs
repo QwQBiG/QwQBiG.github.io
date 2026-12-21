@@ -220,6 +220,7 @@ pub fn render_with_routes(body: &str, is_local: impl Fn(&str) -> bool) -> Result
                         | "/tags/"
                         | "/series/"
                         | "/archives/"
+                        | "/search/"
                         | "/poetry/"
                         | "/calendar/"
                         | "/gallery/"

@@ -166,7 +166,7 @@ fn tag_directory(key: &str) -> Result<PathBuf> {
 
 fn destination(path: &str) -> Result<PathBuf> {
     let dir = match path {
-        "/series/" | "/archives/" => directory(Path::new("dist"), &path[1..])?,
+        "/series/" | "/archives/" | "/search/" => directory(Path::new("dist"), &path[1..])?,
         _ if let Some(key) = path.strip_prefix("/tags/") => tag_directory(key)?,
         _ if let Some(key) = path.strip_prefix("/cs/") => directory(Path::new("dist/cs"), key)?,
         _ => directory(
