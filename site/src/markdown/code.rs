@@ -43,13 +43,26 @@ fn toolbar(out: &mut String, lang: &str, fold: bool) {
 }
 
 pub fn render(source: &str, lang: &str) -> Result<String> {
-    // The original 15-line threshold includes the final empty segment after LF.
-    let count = source.split('\n').count();
+    // A trailing LF counts for the legacy fold threshold but draws no extra row.
+    let lines = source.split_inclusive('\n');
+    let rows = lines.clone().count();
+    let count = rows + usize::from(source.is_empty() || source.ends_with('\n'));
     let mut out = format!(
         r#"<pre class="language-{lang}" data-language="{lang}" data-processed="true" data-line-numbers-hidden="false">"#
     );
     toolbar(&mut out, lang, count > 15);
-    write!(out, r#"<div class="code-content"><code class="language-{lang}" data-code-lines="{count}" data-code-syntax data-lines-ready>"#).unwrap();
+    // A phone screen fits roughly 32 lines. Keep small examples in normal
+    // layout and only defer the expensive, multi-screen code blocks.
+    if rows >= 32 {
+        write!(
+            out,
+            r#"<div class="code-content long-code" style="--code-rows:{rows}">"#
+        )
+        .unwrap();
+    } else {
+        out.push_str(r#"<div class="code-content">"#);
+    }
+    write!(out, r#"<code class="language-{lang}" data-code-lines="{count}" data-code-syntax data-lines-ready>"#).unwrap();
     let syntax = SYNTAXES
         .find_syntax_by_token(lang)
         .unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
@@ -57,7 +70,7 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
     let mut scopes = ScopeStack::new();
     let mut classes = HashMap::new();
     let mut block = Block::default();
-    for line in source.split_inclusive('\n') {
+    for line in lines {
         let ops = parser.parse_line(line, &SYNTAXES)?;
         for (range, op) in ScopeRangeIterator::new(&ops, line) {
             scopes.apply(op)?;
@@ -99,6 +112,12 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
                 ("cpp", _, "nullptr") => "keyword",
                 ("cpp", _, "->") => "operator arrow",
                 ("cpp", "property", _) => "",
+                ("rust" | "rs", _, "=>") => "operator arrow",
+                (
+                    "rust" | "rs",
+                    "" | "class-name" | "keyword",
+                    "Result" | "Option" | "Vec" | "String" | "Box" | "Rc" | "Arc" | "RefCell",
+                ) => "class-name rust-generic",
                 ("rust" | "rs", _, name) if name.starts_with('\'') => "symbol",
                 ("rust" | "rs", "", word)
                     if !word.is_empty()
@@ -146,6 +165,10 @@ fn scope_class(scope: Scope) -> &'static str {
         || starts("constant.character.escape")
     {
         "string"
+    } else if starts("support.macro.rust") || starts("entity.name.macro.rust") {
+        "macro property"
+    } else if starts("variable.annotation.rust") || starts("meta.annotation.rust") {
+        "attribute attr-name"
     } else if starts("constant.numeric") {
         "number"
     } else if starts("constant.language.boolean") {
@@ -269,40 +292,100 @@ impl<'a> Block<'a> {
 
     fn write(self, out: &mut String) {
         let mut start = true;
-        for token in self.tokens {
+        let mut tokens = self.tokens.into_iter().peekable();
+        while let Some(token) = tokens.next() {
             if start {
-                out.push_str(r#"<span class="line"><span class="line-content">"#);
+                out.push_str(r#"<span class="line">"#);
                 start = false;
             }
             match token {
                 Token::Text(text, class) => {
-                    let styled = !class.is_empty() && !text.trim().is_empty();
-                    if styled {
-                        write!(out, r#"<span class="token {class}">"#).unwrap();
+                    if class.is_empty() || text.trim().is_empty() {
+                        escape_html_body_text(&mut *out, text).unwrap();
+                        continue;
                     }
+                    // A grammar may split a single comment or string several
+                    // times. Emit one span per run, stopping at brackets and LF.
+                    write!(out, r#"<span class="token {class}">"#).unwrap();
                     escape_html_body_text(&mut *out, text).unwrap();
-                    if styled {
-                        out.push_str("</span>");
+                    while let Some(Token::Text(next, _)) =
+                        tokens.next_if(|t| matches!(t, Token::Text(_, name) if *name == class))
+                    {
+                        escape_html_body_text(&mut *out, next).unwrap();
                     }
+                    out.push_str("</span>");
                 }
                 Token::Bracket {
                     ch,
                     level,
                     pair: Some(id),
                 } => {
-                    write!(out, r#"<span class="rainbow-bracket rainbow-bracket-level-{level}" data-bracket="{ch}" data-bracket-pair="{id}">{ch}</span>"#).unwrap();
+                    write!(out, r#"<span class="rainbow-bracket level-{level}" data-bracket-pair="{id}">{ch}</span>"#).unwrap();
                 }
                 Token::Bracket { ch, pair: None, .. } => {
-                    write!(out, r#"<span class="rainbow-bracket rainbow-bracket-unmatched" data-bracket="{ch}">{ch}</span>"#).unwrap();
+                    write!(
+                        out,
+                        r#"<span class="rainbow-bracket rainbow-bracket-unmatched">{ch}</span>"#
+                    )
+                    .unwrap();
                 }
                 Token::EndLine(lf) => {
                     if lf {
                         out.push('\n');
                     }
-                    out.push_str("</span></span>");
+                    out.push_str("</span>");
                     start = true;
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_theme_preserves_macros_and_types_outside_literals() -> Result<()> {
+        let code = r#"let values: Vec<String> = vec![];
+println!("Vec and vec!");
+// String and println!
+"#;
+        let html = render(code, "rust")?;
+        assert_eq!(html.matches("token macro property").count(), 2, "{html}");
+        assert_eq!(
+            html.matches("token class-name rust-generic").count(),
+            2,
+            "{html}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn intrinsic_size_counts_only_rendered_rows() -> Result<()> {
+        let short = render(&"x\n".repeat(31), "text")?;
+        assert!(!short.contains("long-code"));
+        for last in ["x\n", "x", "\n"] {
+            let html = render(&("x\n".repeat(31) + last), "text")?;
+            assert!(html.contains(r#"long-code" style="--code-rows:32""#));
+            assert_eq!(html.matches(r#"class="line""#).count(), 32);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn merge_same_style_without_crossing_lines_or_brackets() {
+        let mut block = Block::default();
+        block.push("//", "comment");
+        block.push(" <tag>", "comment");
+        block.finish_line(true);
+        block.push("// next", "comment");
+        block.push("()", "punctuation");
+        block.finish_line(false);
+        let mut html = String::new();
+        block.write(&mut html);
+        assert_eq!(html.matches("token comment").count(), 2);
+        assert!(html.contains("// &lt;tag&gt;</span>\n</span>"));
+        assert_eq!(html.matches("data-bracket-pair=").count(), 2);
     }
 }

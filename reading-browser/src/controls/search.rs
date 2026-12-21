@@ -17,16 +17,43 @@ fn input() -> Option<HtmlInputElement> {
     one(".code-search-input")?.dyn_into().ok()
 }
 
-fn locate(source: &str, query: &str) -> Vec<Range<usize>> {
-    // Fold ASCII only, keeping UTF-8 byte offsets exact for Chinese comments.
-    if query.encode_utf16().take(2).count() < 2 {
-        return Vec::new();
+fn lowercase(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
     }
-    source
-        .to_ascii_lowercase()
-        .match_indices(&query.to_ascii_lowercase())
-        .map(|(i, text)| i..i + text.len())
-        .collect()
+    text.chars().flat_map(char::to_lowercase).collect()
+}
+
+struct Query(String);
+
+impl Query {
+    fn new(text: &str) -> Option<Self> {
+        // Match the input's minimum length in UTF-16 units before casing.
+        text.encode_utf16().nth(1).map(|_| Self(lowercase(text)))
+    }
+
+    fn locate(&self, source: &str) -> Vec<Range<usize>> {
+        // DOM text nodes are sliced as Rust strings in mark(). Lowercasing
+        // can shrink a character (K) or expand it (İ). Walk the original once
+        // in match order, accepting only whole source characters.
+        let ascii = source.is_ascii();
+        let mut chars = source.char_indices();
+        let mut folded = 0;
+        let mut original = |offset| {
+            if ascii {
+                return Some(offset);
+            }
+            while folded < offset {
+                let (_, ch) = chars.next()?;
+                folded += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+            }
+            (folded == offset).then_some(chars.offset())
+        };
+        lowercase(source)
+            .match_indices(&self.0)
+            .filter_map(|(start, text)| Some(original(start)?..original(start + text.len())?))
+            .collect()
+    }
 }
 
 // Each token contributes a slice of each match it overlaps. A hit like
@@ -123,8 +150,11 @@ fn materialize(code: &Element) {
             observer.unobserve(code);
         }
     });
-    if let Some(query) = one(OPEN).and_then(|el| el.get_attribute("data-query")) {
-        let hits = locate(&code.text_content().unwrap_or_default(), &query);
+    if let Some(query) = one(OPEN)
+        .and_then(|el| el.get_attribute("data-query"))
+        .and_then(|text| Query::new(&text))
+    {
+        let hits = query.locate(&code.text_content().unwrap_or_default());
         mark(code, &hits, number(code, "data-first-hit"));
     }
     unqueue(code);
@@ -260,14 +290,14 @@ fn search(overlay: &Element, text: &str) {
     let _ = overlay.set_attribute("data-query", text);
     clear();
     let mut total = 0;
-    if text.encode_utf16().take(2).count() == 2 {
+    if let Some(query) = Query::new(text) {
         let selector = if one("[data-search-scope]").is_some() {
             ".prose pre[data-search-scope] code[data-code-lines]"
         } else {
             ".prose pre code[data-code-lines]"
         };
         for block in elements(document().query_selector_all(selector).unwrap()) {
-            let hits = locate(&block.text_content().unwrap_or_default(), text);
+            let hits = query.locate(&block.text_content().unwrap_or_default());
             if !hits.is_empty() {
                 let _ = block.set_attribute("data-first-hit", &total.to_string());
                 total += hits.len();
@@ -421,7 +451,11 @@ pub(super) fn install() {
 
 #[cfg(test)]
 mod tests {
-    use super::locate;
+    use super::{Query, Range};
+
+    fn locate(source: &str, query: &str) -> Vec<Range<usize>> {
+        Query::new(query).map_or_else(Vec::new, |q| q.locate(source))
+    }
 
     #[test]
     fn literal_matches_preserve_utf8_offsets_and_token_boundaries() {
@@ -433,5 +467,26 @@ mod tests {
         assert!(locate(source, "路").is_empty());
         assert!(locate(source, ".*").is_empty());
         assert_eq!(locate("aaaa", "aa"), [0..2, 2..4]);
+    }
+
+    #[test]
+    fn cyrillic_search_keeps_the_source_spelling_across_tokens() {
+        let tokens = ["𐐀 // ", "Здрав", "ствуйте", "!"];
+        let source = tokens.concat();
+        let hits = locate(&source, "здравствуйте");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0], tokens[0].len()..source.len() - 1);
+        assert_eq!(&source[hits[0].clone()], "Здравствуйте");
+        assert_eq!(source[..hits[0].start].encode_utf16().count(), 6);
+        assert_eq!(locate(&source, "𐐨").first(), Some(&(0..4)));
+    }
+
+    #[test]
+    fn casing_width_changes_keep_adjacent_matches_aligned() {
+        let source = "İKaKaKa";
+        assert_eq!(locate(source, "ka"), [2..6, 6..8, 8..12]);
+        assert_eq!(locate(source, "i\u{307}k").first(), Some(&(0..5)));
+        assert!(locate("Aİ", "ai").is_empty());
+        assert!(locate(source, "\u{307}k").is_empty());
     }
 }
