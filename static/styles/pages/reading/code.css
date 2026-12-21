@@ -1,0 +1,1844 @@
+/* Code and search controls from MyWeb 0c220e6, shared by all articles. */
+
+/* ==================== 基础设置 ==================== */
+
+code[class*="language-"],
+pre[class*="language-"] {
+  color: #4c4f69;
+  background: none;
+  font-family: var(--site-mono);
+  font-size: 1em;
+  text-align: left;
+  white-space: pre;
+  word-spacing: normal;
+  word-break: normal;
+  word-wrap: normal;
+  line-height: 1.7;
+  tab-size: 4;
+  hyphens: none;
+}
+
+/* ==================== 注释类 ==================== */
+
+/* 单行/多行注释 */
+.token.comment {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* 文档注释 (如 JSDoc, JavaDoc) */
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: #9ca0b0;
+  font-style: italic;
+}
+
+/* 注释中的标签 (如 @param, @return) */
+.token.comment .token.tag {
+  color: #7287fd;
+  font-weight: 600;
+}
+
+/* ==================== 关键字类 ==================== */
+
+/* 控制流关键字 (if, else, for, while, switch, case, break, continue, return) */
+.token.keyword.control {
+  color: #8839ef;
+  font-weight: 600;
+}
+
+/* 声明关键字 (var, let, const, function, class, interface, enum, struct) */
+.token.keyword.declaration {
+  color: #d20f39;
+  font-weight: 600;
+}
+
+/* 模块关键字 (import, export, from, module, require, package) */
+.token.keyword.module {
+  color: #179299;
+  font-weight: 600;
+}
+
+/* 异步关键字 (async, await, yield) */
+.token.keyword.async {
+  color: #ea76cb;
+  font-weight: 600;
+}
+
+/* 访问控制关键字 (public, private, protected, internal) */
+.token.keyword.access {
+  color: #e64553;
+  font-weight: 600;
+}
+
+/* 修饰符关键字 (static, readonly, const, final, abstract, virtual, override, sealed) */
+.token.keyword.modifier {
+  color: #dd7878;
+  font-weight: 600;
+}
+
+/* 异常处理关键字 (try, catch, finally, throw, throws) */
+.token.keyword.exception {
+  color: #df8e1d;
+  font-weight: 600;
+}
+
+/* 类型关键字 (typeof, instanceof, in, of, as, is, new, this, super) */
+.token.keyword.type-check {
+  color: #04a5e5;
+  font-weight: 600;
+}
+
+/* 其他关键字 */
+.token.keyword {
+  color: #8839ef;
+  font-weight: 500;
+}
+
+/* ==================== 运算符类 ==================== */
+
+/* 算术运算符 (+, -, *, /, %) */
+.token.operator.arithmetic {
+  color: #04a5e5;
+}
+
+/* 比较运算符 (==, !=, <, >, <=, >=, ===, !==) */
+.token.operator.comparison {
+  color: #1e66f5;
+}
+
+/* 逻辑运算符 (&&, ||, !) */
+.token.operator.logical {
+  color: #8839ef;
+}
+
+/* 位运算符 (&, |, ^, ~, <<, >>, >>>) */
+.token.operator.bitwise {
+  color: #179299;
+}
+
+/* 赋值运算符 (=, +=, -=, *=, /=, %=, &=, |=, ^=, <<=, >>=) */
+.token.operator.assignment {
+  color: #04a5e5;
+}
+
+/* 三元运算符 (? :) */
+.token.operator.ternary {
+  color: #ea76cb;
+}
+
+/* 展开/剩余运算符 (...)
+ */
+.token.operator.spread {
+  color: #df8e1d;
+}
+
+/* 递增递减运算符 (++, --) */
+.token.operator.increment {
+  color: #fe640b;
+}
+
+/* 一般运算符 */
+.token.operator {
+  color: #04a5e5;
+}
+
+/* ==================== 字符串类 ==================== */
+
+/* 双引号字符串 */
+.token.string {
+  color: #40a02b;
+}
+
+/* 单引号字符 */
+.token.char {
+  color: #40a02b;
+}
+
+/* 模板字符串 */
+.token.string.template {
+  color: #179299;
+}
+
+/* 字符串中的转义序列 (\n, \t, \\) */
+.token.string .token.escape {
+  color: #ea76cb;
+  font-weight: 600;
+}
+
+/* 字符串中的插值变量 */
+.token.string .token.interpolation {
+  color: #e64553;
+}
+
+/* 属性值 */
+.token.attr-value {
+  color: #40a02b;
+}
+
+/* 多行字符串 */
+.token.string.multiline {
+  color: #179299;
+}
+
+/* ==================== 数字类 ==================== */
+
+/* 整数 */
+.token.number.integer {
+  color: #fe640b;
+}
+
+/* 浮点数 */
+.token.number.float {
+  color: #fe640b;
+  font-style: italic;
+}
+
+/* 十六进制数 (0xFF) */
+.token.number.hex {
+  color: #8839ef;
+}
+
+/* 二进制数 (0b1010) */
+.token.number.binary {
+  color: #04a5e5;
+}
+
+/* 八进制数 (0o777) */
+.token.number.octal {
+  color: #df8e1d;
+}
+
+/* 科学计数法 (1e10) */
+.token.number.scientific {
+  color: #e64553;
+}
+
+/* 一般数字 */
+.token.number {
+  color: #fe640b;
+}
+
+/* 布尔值 (true, false) */
+.token.boolean {
+  color: #fe640b;
+  font-weight: 600;
+}
+
+/* 空值 (null, undefined, nil, None) */
+.token.null {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* ==================== 函数类 ==================== */
+
+/* 函数定义 */
+.token.function.definition {
+  color: #1e66f5;
+  font-weight: 600;
+}
+
+/* 函数调用 */
+.token.function.call {
+  color: #1e66f5;
+}
+
+/* 方法定义 */
+.token.method.definition {
+  color: #209fb5;
+  font-weight: 600;
+}
+
+/* 方法调用 */
+.token.method.call {
+  color: #209fb5;
+}
+
+/* 箭头函数 (=>) */
+.token.function.arrow {
+  color: #ea76cb;
+}
+
+/* 构造函数 */
+.token.function.constructor {
+  color: #d20f39;
+  font-weight: 600;
+}
+
+/* 回调函数 */
+.token.function.callback {
+  color: #8839ef;
+}
+
+/* 一般函数 */
+.token.function {
+  color: #1e66f5;
+  font-weight: 500;
+}
+
+/* ==================== 类/类型类 ==================== */
+
+/* 类名 */
+.token.class-name {
+  color: #e64553;
+  font-weight: 600;
+}
+
+/* 接口名 */
+.token.interface {
+  color: #179299;
+  font-weight: 600;
+  font-style: italic;
+}
+
+/* 枚举名 */
+.token.enum {
+  color: #ea76cb;
+  font-weight: 600;
+}
+
+/* 结构体名 */
+.token.struct {
+  color: #04a5e5;
+  font-weight: 600;
+}
+
+/* 类型别名 */
+.token.type-alias {
+  color: #8839ef;
+  font-weight: 500;
+}
+
+/* 泛型参数 <T> */
+.token.generic {
+  color: #e64553;
+  font-style: italic;
+}
+
+/* 类型约束 (extends, implements) */
+.token.constraint {
+  color: #d20f39;
+}
+
+/* 内置类型 (string, number, boolean, array, object) */
+.token.builtin {
+  color: #04a5e5;
+  font-style: italic;
+}
+
+/* 类型定义 */
+.token.type {
+  color: #179299;
+  font-weight: 500;
+}
+
+/* 命名空间 */
+.token.namespace {
+  color: #7287fd;
+  font-weight: 500;
+}
+
+/* ==================== 变量类 ==================== */
+
+/* 变量声明 */
+.token.variable.declaration {
+  color: #e64553;
+  font-weight: 500;
+}
+
+/* 常量 (const, final) */
+.token.constant {
+  color: #fe640b;
+  font-weight: 600;
+}
+
+/* 只读变量 (readonly) */
+.token.readonly {
+  color: #d20f39;
+  font-style: italic;
+}
+
+/* 全局变量 */
+.token.variable.global {
+  color: #8839ef;
+}
+
+/* 局部变量 */
+.token.variable.local {
+  color: #e64553;
+}
+
+/* 成员变量 */
+.token.variable.member {
+  color: #04a5e5;
+}
+
+/* 参数 */
+.token.parameter {
+  color: #ea76cb;
+  font-style: italic;
+}
+
+/* 剩余参数 (...args) */
+.token.parameter.rest {
+  color: #df8e1d;
+}
+
+/* 可选参数 (param?) */
+.token.parameter.optional {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* 属性 */
+.token.property {
+  color: #209fb5;
+}
+
+/* 计算属性 [key] */
+.token.property.computed {
+  color: #8839ef;
+}
+
+/* 一般变量 */
+.token.variable {
+  color: #e64553;
+}
+
+/* ==================== 标签/标记类 ==================== */
+
+/* HTML/XML 标签名 - 修复嵌套问题 */
+.token.tag {
+  color: #8839ef;
+  font-weight: 500;
+  background: transparent !important;
+}
+
+/* 标签内的标签（Prism 嵌套结构） */
+.token.tag .token.tag {
+  color: #8839ef;
+  background: transparent !important;
+}
+
+/* 自闭合标签 */
+.token.tag.self-closing {
+  color: #8839ef;
+  font-style: italic;
+}
+
+/* 属性名 - 增强选择器确保生效 */
+.token.attr-name,
+.token.tag .token.attr-name,
+.token.tag .token.attr-name .token.namespace {
+  color: #df8e1d !important;
+  font-weight: 500;
+}
+
+/* 属性值 - 增强选择器 */
+.token.attr-value,
+.token.tag .token.attr-value,
+.token.tag .token.attr-value .token.punctuation {
+  color: #40a02b !important;
+}
+
+/* 属性值内部的等号 */
+.token.attr-value .token.attr-equals,
+.token.tag .token.attr-value .token.attr-equals {
+  color: #04a5e5 !important;
+}
+
+/* 对象键名 */
+.token.key {
+  color: #04a5e5;
+}
+
+/* 计算属性键 */
+.token.key.computed {
+  color: #8839ef;
+}
+
+/* ==================== 特殊符号类 ==================== */
+
+/* 标点符号 - 增强选择器 */
+.token.punctuation:where(:not(.rainbow-bracket)),
+.token.tag .token.punctuation,
+.token.tag > .token.punctuation {
+  color: #6c6f85 !important;
+}
+
+/* XML/HTML 标签括号 < > </> */
+.token.tag > .token.punctuation:first-child,
+.token.tag > .token.punctuation:last-child,
+.token.punctuation.tag-bracket {
+  color: #6c6f85 !important;
+  font-weight: 400;
+}
+
+/* 括号 () */
+.token.punctuation.bracket.round {
+  color: #6c6f85;
+}
+
+/* 方括号 [] */
+.token.punctuation.bracket.square {
+  color: #6c6f85;
+}
+
+/* 花括号 {} */
+.token.punctuation.bracket.curly {
+  color: #6c6f85;
+}
+
+/* 分隔符 (逗号、分号) */
+.token.punctuation.delimiter {
+  color: #6c6f85;
+}
+
+/* 点号 (.) */
+.token.punctuation.dot {
+  color: #6c6f85;
+}
+
+/* 冒号 (:) */
+.token.punctuation.colon {
+  color: #6c6f85;
+}
+
+/* 分号 (;) */
+.token.punctuation.semicolon {
+  color: #6c6f85;
+}
+
+/* 逗号 (,) */
+.token.punctuation.comma {
+  color: #6c6f85;
+}
+
+/* 符号 */
+.token.symbol {
+  color: #ea76cb;
+}
+
+/* ==================== 正则表达式类 ==================== */
+
+/* 正则表达式 */
+.token.regex {
+  color: #ea76cb;
+}
+
+/* 正则表达式标志 (g, i, m, u, y) */
+.token.regex-flags {
+  color: #8839ef;
+  font-style: italic;
+}
+
+/* 正则表达式字符类 [] */
+.token.regex-char-class {
+  color: #df8e1d;
+}
+
+/* 正则表达式分组 () */
+.token.regex-group {
+  color: #04a5e5;
+}
+
+/* 正则表达式量词 (*, +, ?, {n}) */
+.token.regex-quantifier {
+  color: #fe640b;
+}
+
+/* 正则表达式锚点 (^, $) */
+.token.regex-anchor {
+  color: #d20f39;
+}
+
+/* ==================== 装饰器/注解类 ==================== */
+
+/* 装饰器 (@decorator) */
+.token.decorator {
+  color: #7287fd;
+  font-style: italic;
+}
+
+/* 注解 (@Annotation) */
+.token.annotation {
+  color: #7287fd;
+  font-weight: 600;
+}
+
+/* 元数据 */
+.token.metadata {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* ==================== 模板/插值类 ==================== */
+
+/* 模板字符串插值 (${}) */
+.token.interpolation {
+  color: #e64553;
+}
+
+/* 插值标点 (${, }) */
+.token.interpolation-punctuation {
+  color: #8839ef;
+}
+
+/* ==================== 标记/高亮类 ==================== */
+
+/* 插入的内容 */
+.token.inserted {
+  color: #40a02b;
+  background: rgba(64, 160, 43, 0.1);
+}
+
+/* 删除的内容 */
+.token.deleted {
+  color: #d20f39;
+  background: rgba(210, 15, 57, 0.1);
+}
+
+/* 修改的内容 */
+.token.changed {
+  color: #df8e1d;
+  background: rgba(223, 142, 29, 0.1);
+}
+
+/* 重要标记 */
+.token.important {
+  color: #d20f39;
+  font-weight: bold;
+}
+
+/* 强调 */
+.token.bold {
+  font-weight: bold;
+}
+
+.token.italic {
+  font-style: italic;
+}
+
+/* 实体 */
+.token.entity {
+  cursor: help;
+}
+
+/* ==================== 文档/文本类 ==================== */
+
+/* URL/链接 */
+.token.url {
+  color: #1e66f5;
+  text-decoration: underline;
+}
+
+/* 邮箱 */
+.token.email {
+  color: #179299;
+  text-decoration: underline;
+}
+
+/* 标题 */
+.token.title {
+  color: #1e66f5;
+  font-weight: bold;
+}
+
+/* 章节 */
+.token.section {
+  color: #8839ef;
+  font-weight: bold;
+}
+
+/* 列表项 */
+.token.list {
+  color: #8839ef;
+}
+
+/* 引用 */
+.token.quote {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* 代码片段 (在文档中) */
+.token.code {
+  color: #ea76cb;
+  background: rgba(234, 118, 203, 0.1);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
+
+/* 强调文本 */
+.token.emphasis {
+  color: #e64553;
+  font-style: italic;
+}
+
+/* 加粗文本 */
+.token.strong {
+  color: #d20f39;
+  font-weight: bold;
+}
+
+/* ==================== CSS 特定类 ==================== */
+
+/* CSS 选择器 */
+.token.selector {
+  color: #8839ef;
+}
+
+/* CSS 属性 */
+.token.property.css {
+  color: #04a5e5;
+}
+
+/* CSS 值 */
+.token.value {
+  color: #40a02b;
+}
+
+/* CSS 单位 (px, em, rem, %) */
+.token.unit {
+  color: #fe640b;
+}
+
+/* CSS @规则 (@media, @import, @keyframes) */
+.token.atrule {
+  color: #8839ef;
+  font-weight: 600;
+}
+
+/* CSS 变量 (--variable) */
+.token.variable.css {
+  color: #e64553;
+}
+
+/* 伪类 (:hover, :focus) */
+.token.pseudo-class {
+  color: #ea76cb;
+  font-style: italic;
+}
+
+/* 伪元素 (::before, ::after) */
+.token.pseudo-element {
+  color: #ea76cb;
+  font-style: italic;
+}
+
+/* ID 选择器 (#id) */
+.token.id {
+  color: #d20f39;
+  font-weight: 600;
+}
+
+/* 类选择器 (.class) */
+.token.class {
+  color: #df8e1d;
+}
+
+/* 属性选择器 ([attr]) */
+.token.attribute-selector {
+  color: #179299;
+}
+
+/* 组合器 (> , + , ~) */
+.token.combinator {
+  color: #04a5e5;
+}
+
+/* ==================== Shell/命令类 ==================== */
+
+/* 命令/指令 */
+.token.command {
+  color: #1e66f5;
+  font-weight: 600;
+}
+
+/* 参数/选项 (-flag, --option) */
+.token.parameter.option {
+  color: #179299;
+}
+
+/* 环境变量 ($VAR) */
+.token.environment {
+  color: #ea76cb;
+}
+
+/* 路径 (/home/user) */
+.token.path {
+  color: #40a02b;
+  text-decoration: underline;
+}
+
+/* 权限 (rwx) */
+.token.permission {
+  color: #df8e1d;
+}
+
+/* 用户/组 */
+.token.user {
+  color: #04a5e5;
+}
+
+/* 进程 ID */
+.token.pid {
+  color: #fe640b;
+}
+
+/* 信号 (SIGTERM, SIGKILL) */
+.token.signal {
+  color: #d20f39;
+}
+
+/* ==================== 数据格式类 ==================== */
+
+/* 键 (JSON/YAML key) */
+.token.key.json {
+  color: #04a5e5;
+}
+
+/* 字符串值 */
+.token.value.string {
+  color: #40a02b;
+}
+
+/* 数字值 */
+.token.value.number {
+  color: #fe640b;
+}
+
+/* 布尔值 */
+.token.value.boolean {
+  color: #8839ef;
+}
+
+/* 日期/时间 */
+.token.datetime {
+  color: #179299;
+}
+
+/* 时间戳 */
+.token.timestamp {
+  color: #04a5e5;
+}
+
+/* UUID */
+.token.uuid {
+  color: #8839ef;
+}
+
+/* 版本号 */
+.token.version {
+  color: #df8e1d;
+}
+
+/* IP 地址 */
+.token.ip-address {
+  color: #1e66f5;
+}
+
+/* MAC 地址 */
+.token.mac-address {
+  color: #209fb5;
+}
+
+/* 哈希/校验和 */
+.token.hash {
+  color: #8839ef;
+  font-family: monospace;
+}
+
+/* ==================== 标记语言类 ==================== */
+
+/* Markdown 标题 */
+.token.heading {
+  color: #8839ef;
+  font-weight: bold;
+}
+
+/* Markdown 列表标记 */
+.token.list-bullet {
+  color: #8839ef;
+}
+
+/* Markdown 代码块标记 ``` */
+.token.code-block-marker {
+  color: #8c8fa1;
+}
+
+/* Markdown 链接文本 */
+.token.link-text {
+  color: #1e66f5;
+}
+
+/* Markdown 链接 URL */
+.token.link-url {
+  color: #179299;
+  text-decoration: underline;
+}
+
+/* Markdown 强调 (*text*) */
+.token.emphasis.md {
+  color: #e64553;
+  font-style: italic;
+}
+
+/* Markdown 加粗 (**text**) */
+.token.strong.md {
+  color: #d20f39;
+  font-weight: bold;
+}
+
+/* Markdown 删除线 (~~text~~) */
+.token.strikethrough {
+  color: #8c8fa1;
+  text-decoration: line-through;
+}
+
+/* HTML 实体 (&amp;) */
+.token.entity.html {
+  color: #fe640b;
+}
+
+/* XML 命名空间前缀 */
+.token.namespace-prefix {
+  color: #179299;
+}
+
+/* ==================== XML 特定修复 ==================== */
+
+/* XML 标签名 - 确保正确显示 */
+.language-xml .token.tag,
+.language-xml .token.tag .token.tag {
+  color: #8839ef !important;
+  background: transparent !important;
+}
+
+/* XML 标签名（由 prism-xml-fix.js 添加） */
+.token.tag-name {
+  color: #8839ef !important;
+  font-weight: 600;
+  background: transparent !important;
+}
+
+/* 修复后的 XML 标签容器 */
+.token.tag[data-xml-fixed="true"] {
+  background: transparent !important;
+}
+
+/* XML 属性名 */
+.language-xml .token.attr-name {
+  color: #df8e1d !important;
+}
+
+/* XML 属性值 */
+.language-xml .token.attr-value {
+  color: #40a02b !important;
+}
+
+/* XML 标点符号 < > / */
+.language-xml .token.punctuation:where(:not(.rainbow-bracket)) {
+  color: #6c6f85 !important;
+}
+
+/* 修复嵌套标签的背景问题 */
+.token.tag * {
+  background: transparent !important;
+}
+
+/* ==================== 交互/效果类 ==================== */
+
+/* 选择高亮 */
+pre[class*="language-"] ::selection,
+code[class*="language-"] ::selection {
+  background: rgba(223, 142, 29, 0.2);
+}
+
+/* 聚焦 */
+pre[class*="language-"]:focus,
+code[class*="language-"]:focus {
+  outline: none;
+}
+
+/* 行高亮 */
+.line-highlight {
+  background: rgba(223, 142, 29, 0.1);
+  border-left: 3px solid #df8e1d;
+}
+
+/* 行号 */
+.line-number {
+  color: #8c8fa1;
+}
+
+/* 当前行 */
+.line-current {
+  background: rgba(136, 57, 239, 0.05);
+}
+
+/* 搜索匹配 */
+.token.search-match {
+  background: rgba(234, 118, 203, 0.3);
+  border-radius: 2px;
+}
+
+/* 当前搜索匹配 */
+.token.search-match.current {
+  background: rgba(234, 118, 203, 0.5);
+}
+
+/* ==================== 语言特定关键字类 ==================== */
+
+/* Rust 特定关键字 (mut, ref, box, move, unsafe, trait) */
+.token.keyword.rust-specific {
+  color: #de6b5c;
+  font-weight: 600;
+}
+
+/* C++ 特定关键字 (auto, constexpr, noexcept, static_cast 等) */
+.token.keyword.cpp-specific {
+  color: #5c8ae6;
+  font-weight: 600;
+}
+
+/* Java 特定关键字 (extends, implements, assert 等) */
+.token.keyword.java-specific {
+  color: #6b8e23;
+  font-weight: 600;
+}
+
+/* Python 特定关键字 (lambda, with, pass, global 等) */
+.token.keyword.python-specific {
+  color: #4682b4;
+  font-weight: 600;
+}
+
+/* ==================== 运算符增强类 ==================== */
+
+/* 箭头运算符 (=>, ->, <-) */
+.token.operator.arrow {
+  color: #ea76cb;
+  font-weight: 600;
+}
+
+/* 范围运算符 (.., ..., ..=) */
+.token.operator.range {
+  color: #df8e1d;
+}
+
+/* 路径/作用域运算符 (::) */
+.token.operator.scope {
+  color: #6c6f85;
+}
+
+/* ==================== 类型/标识符增强类 ==================== */
+
+/* Rust 泛型类型 (Result, Option, Vec, String 等) */
+.token.class-name.rust-generic {
+  color: #d20f39;
+  font-weight: 600;
+}
+
+/* C++ 标准库类型 (std, vector, string, map 等) */
+.token.class-name.cpp-std {
+  color: #5c8ae6;
+}
+
+/* Java 标准库类型 (System, String, Integer 等) */
+.token.class-name.java-std {
+  color: #6b8e23;
+}
+
+/* 布尔值增强 */
+.token.boolean.boolean-value {
+  color: #fe640b;
+  font-weight: 700;
+}
+
+/* 空值增强 */
+.token.null.null-value {
+  color: #8c8fa1;
+  font-style: italic;
+}
+
+/* 代码块容器 */
+.prose pre[class*="language-"] {
+  --code-font-size: 1.1rem;
+  --code-leading: 1.875rem;
+  --code-padding-block: 16px;
+  --code-padding-inline: 20px;
+  position: relative;
+  margin: 1.5em 0;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff0f5 0%, #ffeef8 100%);
+  box-shadow:
+    0 4px 20px rgba(232, 74, 122, 0.08),
+    0 8px 32px rgba(232, 74, 122, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  overflow: hidden;
+  border: 1px solid rgba(232, 74, 122, 0.1);
+  padding: 0;
+}
+
+/* 代码块头部 */
+.prose pre[class*="language-"] .code-header {
+  position: relative;
+  height: 40px;
+  background: linear-gradient(135deg, #ffe0ed 0%, #ffd6e8 100%);
+  border-bottom: 1px solid rgba(232, 74, 122, 0.15);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+/* 代码块内容区域 */
+.prose pre[class*="language-"] .code-content {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0;
+  margin: 0;
+}
+
+/* Keep the toolbar and anchors in normal flow. Only skip offscreen code
+   layout when we can reserve its unwrapped rows and both padding edges. */
+@media screen and (scripting: enabled) {
+  @supports (contain-intrinsic-block-size: 1px) {
+    .prose pre .long-code {
+      content-visibility: auto;
+      contain-intrinsic-block-size: calc(var(--code-rows) * var(--code-leading) + 2 * var(--code-padding-block));
+    }
+  }
+}
+
+/* 滚动条样式 */
+.prose pre[class*="language-"] .code-content::-webkit-scrollbar {
+  height: 10px;
+}
+
+.prose pre[class*="language-"] .code-content::-webkit-scrollbar-track {
+  background: rgba(232, 74, 122, 0.08);
+  border-radius: 5px;
+}
+
+.prose pre[class*="language-"] .code-content::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, rgba(232, 74, 122, 0.5) 0%, rgba(255, 107, 157, 0.5) 100%);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.prose pre[class*="language-"] .code-content::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, rgba(232, 74, 122, 0.7) 0%, rgba(255, 107, 157, 0.7) 100%);
+}
+
+/* Firefox 滚动条 */
+.prose pre[class*="language-"] .code-content {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 74, 122, 0.5) rgba(232, 74, 122, 0.08);
+}
+
+/* 代码块主体 */
+.prose pre[class*="language-"] code {
+  display: block;
+  padding: var(--code-padding-block) var(--code-padding-inline);
+  background: transparent;
+  min-width: 100%;
+  width: max-content;
+  min-height: 100%;
+  border-radius: 0;
+  font-family: var(--site-mono);
+  font-size: var(--code-font-size);
+  line-height: 1.4;
+  color: #2d3436;
+  text-shadow: none;
+}
+
+/* TOML table names share a class with the table display utility. */
+.prose pre code .token.table {
+  display: inline;
+}
+
+/* Put the gutter outside the source text so tabs still start at column zero. */
+.prose pre[class*="language-"] code[data-code-lines] {
+  counter-reset: prism-line;
+}
+
+.prose pre[class*="language-"] .line {
+  display: block;
+  line-height: var(--code-leading);
+  min-height: var(--code-leading);
+  padding: 0 0 0 2.5em;
+  white-space: pre;
+}
+
+.prose pre[class*="language-"] [data-code-lines] > .line::before {
+  counter-increment: prism-line;
+  content: counter(prism-line);
+  position: absolute;
+  left: 0;
+  width: 2.5em;
+  text-align: right;
+  padding-right: 0.75em;
+  user-select: none;
+}
+
+.prose pre[class*="language-"].line-numbers-hidden .line {
+  padding-left: 0;
+}
+
+.prose pre[class*="language-"].line-numbers-hidden .line::before {
+  display: none;
+}
+
+/* 头部按钮容器 */
+.prose pre[class*="language-"] .code-header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 语言标签容器 */
+.prose pre[class*="language-"] .code-lang-container {
+  display: flex;
+  align-items: center;
+}
+
+/* 复制按钮 */
+.prose pre[class*="language-"] .custom-copy-code {
+  height: 24px;
+  padding: 0 10px;
+  font-family: var(--site-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #e84a7a;
+  background: rgba(232, 74, 122, 0.1);
+  border: 1px solid rgba(232, 74, 122, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.prose pre[class*="language-"] .custom-copy-code:hover {
+  background: rgba(232, 74, 122, 0.2);
+  border-color: rgba(232, 74, 122, 0.5);
+}
+
+.prose pre[class*="language-"] .custom-copy-code.copied {
+  background: #a855f7;
+  border-color: #a855f7;
+  color: white;
+}
+
+.code-copy-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid #efcdd9;
+  border-radius: 1rem;
+  background: #fff8fb;
+  color: #39353b;
+  font-family: var(--site-sans);
+}
+
+.code-copy-dialog::backdrop { background: rgb(42 30 50 / 32%); }
+.code-copy-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.code-copy-dialog label { font-weight: 600; }
+.code-copy-dialog button { padding: .35rem .65rem; border-radius: .5rem; background: #f8e8ef; }
+.code-copy-dialog p { margin: .5rem 0; font-size: .875rem; }
+.code-copy-dialog textarea {
+  display: block;
+  width: 100%;
+  max-height: 36vh;
+  padding: .65rem;
+  border: 1px solid #dfccd5;
+  border-radius: .5rem;
+  background: white;
+  font: 1rem/1.5 var(--site-mono);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.code-copy-dialog :focus-visible { outline: 2px solid #935577; outline-offset: 2px; }
+
+/* 搜索按钮 */
+.prose pre[class*="language-"] .code-search-btn {
+  height: 24px;
+  width: 24px;
+  padding: 0;
+  font-family: var(--site-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #e84a7a;
+  background: rgba(232, 74, 122, 0.1);
+  border: 1px solid rgba(232, 74, 122, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.prose pre[class*="language-"] .code-search-btn:hover {
+  background: rgba(232, 74, 122, 0.2);
+  border-color: rgba(232, 74, 122, 0.5);
+}
+
+.prose pre[class*="language-"] .code-search-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* 折叠按钮 */
+.prose pre[class*="language-"] .code-fold-toggle {
+  height: 24px;
+  padding: 0 10px;
+  font-family: var(--site-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #e84a7a;
+  background: rgba(232, 74, 122, 0.1);
+  border: 1px solid rgba(232, 74, 122, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.prose pre[class*="language-"] .code-fold-toggle:hover {
+  background: rgba(232, 74, 122, 0.2);
+  border-color: rgba(232, 74, 122, 0.5);
+}
+
+.prose pre[class*="language-"] .code-fold-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: #e84a7a;
+  transition: transform 0.3s ease;
+}
+
+.prose pre[class*="language-"] .code-fold-toggle[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+/* 折叠提示 */
+.prose pre[class*="language-"] .code-fold-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--site-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #e84a7a;
+  text-align: center;
+  z-index: 1000;
+  pointer-events: none;
+  white-space: nowrap;
+  display: none;
+}
+
+/* 语言标签按钮 */
+.prose pre[class*="language-"] .code-lang-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-family: var(--site-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: #e84a7a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  pointer-events: auto;
+}
+
+.prose pre[class*="language-"] .code-lang-btn:hover {
+  color: #ff6b9d;
+  background: rgba(232, 74, 122, 0.08);
+}
+
+/* 折叠状态 */
+.prose pre[class*="language-"].folded {
+  container-type: inline-size;
+}
+
+@container (max-width: 30rem) {
+  .prose pre[class*="language-"] .code-fold-hint {
+    position: static;
+    transform: none;
+    padding: 0 12px 6px;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+}
+
+.prose pre[class*="language-"].folded .code-content {
+  max-height: 200px;
+  overflow: hidden;
+  position: relative;
+}
+
+.prose pre[class*="language-"].folded .code-content::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: linear-gradient(to bottom, transparent, rgba(255, 240, 245, 0.9));
+  pointer-events: none;
+}
+
+.prose pre[class*="language-"].folded .code-fold-hint {
+  display: block;
+}
+
+/* 代码折叠后的内容区域 */
+.prose pre[class*="language-"] .code-content.folded {
+  max-height: 200px;
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .prose pre[class*="language-"] {
+    --code-font-size: 0.95rem;
+    --code-leading: 1.625rem;
+    --code-padding-block: 15px;
+    --code-padding-inline: 15px;
+    border-radius: 12px;
+    margin: 20px 0;
+  }
+
+  .prose pre[class*="language-"] .code-header {
+    height: 35px;
+  }
+
+  .prose pre[class*="language-"] .code-lang-btn {
+    height: 35px;
+    font-size: 12px;
+    padding: 0 12px;
+  }
+}
+
+/* 第1层括号 - 红色 */
+.rainbow-bracket.level-1 {
+  color: #e06c75 !important;
+}
+
+/* 第2层括号 - 黄色 */
+.rainbow-bracket.level-2 {
+  color: #d19a66 !important;
+}
+
+/* 第3层括号 - 蓝色 */
+.rainbow-bracket.level-3 {
+  color: #61afef !important;
+}
+
+/* 第4层括号 - 紫色 */
+.rainbow-bracket.level-4 {
+  color: #c678dd !important;
+}
+
+/* 第5层括号 - 绿色 */
+.rainbow-bracket.level-5 {
+  color: #98c379 !important;
+}
+
+/* 第6层括号 - 青色 */
+.rainbow-bracket.level-6 {
+  color: #56b6c2 !important;
+}
+
+/* 未匹配的括号 - 红色高亮 */
+.rainbow-bracket-unmatched {
+  color: #ff0000 !important;
+  text-decoration: wavy underline;
+}
+
+/* 括号悬停效果 */
+.rainbow-bracket:hover {
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+/* 点击匹配的括号高亮 */
+.bracket-match-highlight {
+  background: rgba(234, 118, 203, 0.25) !important;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px rgba(234, 118, 203, 0.5);
+  animation: bracket-pulse 1.5s ease-in-out infinite;
+}
+
+/* 未匹配括号的高亮 */
+.bracket-match-highlight.bracket-unmatched {
+  background: rgba(255, 100, 100, 0.25) !important;
+  box-shadow: 0 0 0 2px rgba(255, 100, 100, 0.5);
+  animation: bracket-unmatched-pulse 1s ease-in-out infinite;
+}
+
+@keyframes bracket-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(234, 118, 203, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(234, 118, 203, 0.3);
+  }
+}
+
+@keyframes bracket-unmatched-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(255, 100, 100, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 100, 100, 0.3);
+  }
+}
+
+/* ==================== 行交互 ==================== */
+
+/* 代码行基础样式 */
+pre[class*="language-"] .line {
+  position: relative;
+  transition: background-color 0.2s ease;
+}
+
+/* 鼠标悬停高亮 - 柔和的粉色 */
+pre[class*="language-"] .line.line-current {
+  background: rgba(234, 118, 203, 0.1);
+}
+
+/* 点击后的持久高亮 - 柔和的薰衣草紫色 */
+pre[class*="language-"] .line.line-highlight {
+  background: rgba(180, 160, 220, 0.15);
+  border-left: 3px solid #b4a0dc;
+  margin-left: -3px;
+  border-radius: 0 4px 4px 0;
+  /* 禁用光标闪烁 */
+  caret-color: transparent;
+}
+
+/* 行号样式 */
+pre[class*="language-"] :where([data-code-lines]) > .line::before {
+  color: #8c8fa1;
+  transition: color 0.2s ease;
+}
+
+pre[class*="language-"] [data-code-lines] > .line:hover::before {
+  color: #ea76cb;
+}
+
+pre[class*="language-"] [data-code-lines] > .line.line-highlight::before {
+  color: #b4a0dc;
+  font-weight: 600;
+}
+
+/* ==================== 搜索功能 - 浏览器查找栏样式 ==================== */
+
+/* 搜索栏 - 固定在右上角，类似浏览器查找栏 */
+.code-search-overlay {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  left: auto;
+  bottom: auto;
+  background: transparent;
+  backdrop-filter: none;
+  z-index: 10000;
+  display: none;
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 搜索栏主体 - 紧凑的卡片样式 */
+.code-search-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  min-width: 320px;
+  border: none;
+  overflow: hidden;
+}
+
+/* 搜索头部 - 更紧凑 */
+.code-search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+  border-bottom: 1px solid rgba(234, 118, 203, 0.15);
+}
+
+.code-search-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4c4f69;
+  font-family: var(--site-sans);
+}
+
+.code-search-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  color: #8c8fa1;
+  cursor: pointer;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.code-search-close:hover {
+  background: #ea76cb;
+  color: #fff;
+}
+
+/* 搜索主体 - 更紧凑 */
+.code-search-body {
+  padding: 12px;
+}
+
+/* 输入框包装 */
+.code-search-input-wrapper {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+/* 搜索输入框 - 更紧凑 */
+.code-search-input {
+  width: 100%;
+  border: 1.5px solid #e6e6f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: var(--site-mono);
+  color: #4c4f69;
+  background: #fafafa;
+  outline: none;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.code-search-input:focus {
+  border-color: #ea76cb;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(234, 118, 203, 0.1);
+  caret-color: #ea76cb;
+}
+
+.code-search-input::placeholder {
+  color: #9ca0b0;
+}
+
+/* 搜索控制区 */
+.code-search-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 搜索计数 */
+.code-search-count {
+  font-size: 12px;
+  color: #8c8fa1;
+  font-family: var(--site-mono);
+  background: #f0f0f5;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+/* 搜索按钮组 */
+.code-search-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.code-search-prev,
+.code-search-next {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+  color: #ea76cb;
+}
+
+.code-search-prev:hover,
+.code-search-next:hover {
+  background: linear-gradient(135deg, #ea76cb 0%, #d46bb8 100%);
+  color: #fff;
+}
+
+.code-search-prev:active,
+.code-search-next:active {
+  transform: scale(0.95);
+}
+
+/* ==================== 搜索匹配高亮 ==================== */
+
+/* 匹配项 */
+.token.search-match {
+  background: rgba(234, 118, 203, 0.35) !important;
+  border-radius: 3px;
+  padding: 1px 2px;
+  margin: -1px -2px;
+}
+
+/* 当前匹配项 */
+.token.search-match.current {
+  background: rgba(234, 118, 203, 0.6) !important;
+  box-shadow: 0 0 0 2px #ea76cb;
+  animation: search-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes search-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #ea76cb;
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(234, 118, 203, 0.4);
+  }
+}
+
+/* ==================== 文本选择 ==================== */
+
+/* 选中文本高亮 */
+pre[class*="language-"] ::selection,
+code[class*="language-"] ::selection {
+  background: rgba(234, 118, 203, 0.3);
+  color: inherit;
+}
+
+/* 选中时代码块样式 */
+body.has-selection pre[class*="language-"]:hover {
+  box-shadow: 0 4px 20px rgba(234, 118, 203, 0.2);
+}
+
+/* ==================== 代码块焦点 ==================== */
+
+pre[class*="language-"]:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(234, 118, 203, 0.3);
+}
+
+/* ==================== 响应式 ==================== */
+
+@media (max-width: 768px), (max-height: 500px) {
+  @media (max-width: 1024px) {
+    body[data-code-search-open] #floatingNavCard { visibility: hidden; }
+  }
+
+  .code-search-overlay {
+    top: calc(var(--search-viewport-top, 0px) + max(8px, env(safe-area-inset-top)));
+    right: max(8px, env(safe-area-inset-right));
+    left: max(8px, env(safe-area-inset-left));
+    max-width: 42rem;
+    margin-inline-start: auto;
+  }
+
+  .code-search-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 42px;
+    grid-template-areas: 'title count close' 'field buttons buttons';
+    align-items: center;
+    gap: 2px 5px;
+    min-width: 0;
+    width: 100%;
+    padding: 4px 7px 7px;
+    border: 1px solid rgb(255 255 255 / 85%);
+    border-radius: 20px;
+    background: linear-gradient(120deg, rgb(255 249 253 / 96%), rgb(252 238 248 / 94%));
+    box-shadow: 0 8px 26px -10px rgb(89 56 92 / 36%), inset 0 1px 0 #fff;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  .code-search-header, .code-search-body, .code-search-controls {
+    display: contents;
+  }
+
+  .code-search-title { grid-area: title; padding-left: 5px; }
+  .code-search-close { grid-area: close; }
+  .code-search-input-wrapper { grid-area: field; min-width: 0; margin: 0; }
+  .code-search-buttons { grid-area: buttons; gap: 5px; justify-self: end; }
+  .code-search-count {
+    grid-area: count;
+    justify-self: end;
+    padding: 3px 8px;
+    color: #735569;
+    background: rgb(167 91 140 / 9%);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .code-search-input {
+    height: 42px;
+    padding: 0 9px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .code-search-input::placeholder { font: 14px var(--site-sans); color: #76687c; }
+  .code-search-card button {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    color: #983f72;
+    background: rgb(255 255 255 / 74%);
+  }
+  .code-search-card button:active { background: #f9ddec; }
+  .code-search-card button:focus-visible { outline: 2px solid #9e4d80; outline-offset: -2px; }
+  .code-search-card button svg { width: 18px; height: 18px; }
+  .token.search-match.current { scroll-margin-top: 7rem; }
+
+  @media (min-width: 570px) {
+    .code-search-card {
+      grid-template-columns: auto minmax(0, 1fr) auto auto 42px;
+      grid-template-areas: 'title field count buttons close';
+      padding-block: 7px;
+    }
+    .code-search-title { padding-right: 5px; }
+    .token.search-match.current { scroll-margin-top: 5rem; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-search-overlay, .token.search-match.current { animation: none; }
+}
+
+.code-search-overlay:not([hidden]) {
+  display: flex;
+}

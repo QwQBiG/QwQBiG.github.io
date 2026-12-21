@@ -1,0 +1,373 @@
+//! Single-track player. The native media element owns playback, including
+//! any play request made by the first-click handler before WASM was ready.
+mod cache;
+mod playback;
+
+use crate::dom::{by_id, document, listen, window};
+use cache::{prepare, sources};
+use js_sys::Reflect;
+use playback::{Playback, State};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{
+    AbortController, Event, EventTarget, HtmlInputElement, HtmlMediaElement as Audio,
+    PageTransitionEvent, ResizeObserver, Url,
+};
+
+struct Player {
+    audio: Audio,
+    seek: HtmlInputElement,
+    preview: Cell<bool>,
+    playback: Cell<Playback>,
+    warming: RefCell<Option<AbortController>>,
+}
+
+fn toggle(id: &str, class: &str, active: bool) {
+    if let Some(el) = document().get_element_by_id(id) {
+        let _ = el.class_list().toggle_with_force(class, active);
+    }
+}
+
+fn timestamp(seconds: f64) -> String {
+    let s = seconds as u32;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+impl Player {
+    fn on(self: &Rc<Self>, target: &EventTarget, events: &[&str], action: fn(&Rc<Self>, Event)) {
+        for event in events {
+            let player = self.clone();
+            listen(target, event, move |e| action(&player, e));
+        }
+    }
+
+    fn display(&self, playback: Playback) {
+        self.playback.set(playback);
+        let state = playback.state;
+        let playing = state == State::Playing;
+        let pending = state == State::Starting;
+        let label = match state {
+            State::Paused => "Play music",
+            State::Starting => "Cancel loading",
+            State::Playing => "Pause music",
+            State::Failed => "Playback failed. Try again",
+        };
+        toggle("play-icon", "hidden", playing);
+        toggle("pause-icon", "hidden", !playing);
+        toggle("playing-indicator", "opacity-0", !playing);
+        let button = by_id("play-btn");
+        button.set_title(label);
+        let _ = button.set_attribute("aria-label", label);
+        let _ = button.set_attribute("aria-busy", if pending { "true" } else { "false" });
+        let _ = button.set_attribute(
+            "aria-pressed",
+            if playing || pending { "true" } else { "false" },
+        );
+    }
+
+    fn sync(&self) {
+        let stopped = self.audio.paused() || self.audio.ended();
+        let buffered = !stopped && self.audio.ready_state() >= Audio::HAVE_FUTURE_DATA;
+        self.display(self.playback.get().observe(stopped, buffered));
+    }
+
+    fn stop(&self, state: State) {
+        let stopped = self.playback.get().request(state);
+        if !self.audio.paused() {
+            let _ = self.audio.pause();
+        }
+        self.display(stopped);
+    }
+
+    fn exhausted(&self) -> bool {
+        self.audio.error().is_some() || self.audio.network_state() == Audio::NETWORK_NO_SOURCE
+    }
+
+    fn release_blob(&self) {
+        if let Some(url) = self
+            .audio
+            .get_attribute("src")
+            .filter(|s| s.starts_with("blob:"))
+        {
+            let _ = Url::revoke_object_url(&url);
+            let _ = self.audio.remove_attribute("src");
+        }
+    }
+
+    fn toggle_play(self: &Rc<Self>) {
+        self.cancel_warmup();
+        if !self.audio.paused() || self.playback.get().state == State::Starting {
+            self.stop(State::Paused);
+            return;
+        }
+        let request = self.playback.get().request(State::Starting);
+        self.display(request);
+        self.audio.set_preload("auto");
+        if self.exhausted() {
+            self.release_blob();
+            self.audio.load();
+        }
+        if !self.audio.has_attribute("src") {
+            let _ = self.audio.set_attribute("data-music-cache", "native");
+        }
+        // Keep play() inside the gesture. Only its result may be deferred.
+        let Ok(play) = self.audio.play() else {
+            self.stop(State::Failed);
+            return;
+        };
+        let player = self.clone();
+        spawn_local(async move {
+            let result = JsFuture::from(play).await;
+            if !player.playback.get().accepts(request) {
+                return;
+            }
+            if result.is_err() {
+                player.stop(State::Failed);
+            } else {
+                player.sync();
+            }
+        });
+    }
+
+    fn progress(&self) {
+        if document().hidden() {
+            return;
+        }
+        let duration = self.audio.duration();
+        let length = if duration.is_finite() && duration > 0.0 {
+            duration
+        } else {
+            0.0
+        };
+        if length == 0.0 {
+            self.preview.set(false);
+        }
+        let pos = if self.preview.get() {
+            self.seek.value_as_number()
+        } else {
+            self.audio.current_time()
+        }
+        .min(length);
+        let hundredths = if length > 0.0 {
+            (pos / length * 10_000.0).round() as u32
+        } else {
+            0
+        };
+        let pct = format!("{}.{:02}%", hundredths / 100, hundredths % 100);
+        let _ = by_id("progress-fill").style().set_property("width", &pct);
+        let _ = by_id("progress-thumb").style().set_property("left", &pct);
+        self.seek.set_disabled(length == 0.0);
+        self.seek.set_max(&(length.ceil() as u32).to_string());
+        if !self.preview.get() {
+            self.seek.set_value_as_number(if pos >= length {
+                length.ceil()
+            } else {
+                pos.round()
+            });
+        }
+        let (pos, length) = (timestamp(pos), timestamp(length));
+        let _ = self
+            .seek
+            .set_attribute("aria-valuetext", &format!("{pos} of {length}"));
+        by_id("time-display").set_text_content(Some(&format!("{pos} / {length}")));
+    }
+
+    fn volume(&self) {
+        let muted = self.audio.muted() || self.audio.volume() == 0.0;
+        let label = if self.audio.muted() { "Unmute" } else { "Mute" };
+        by_id("volume-btn").set_title(label);
+        let _ = by_id("volume-btn").set_attribute("aria-label", label);
+        toggle("volume-on-icon", "hidden", muted);
+        toggle("volume-off-icon", "hidden", !muted);
+    }
+
+    fn cancel_warmup(&self) {
+        if let Some(controller) = self.warming.take() {
+            controller.abort();
+        }
+    }
+
+    fn warm(self: &Rc<Self>) {
+        if document().hidden()
+            || document().ready_state() != "complete"
+            || self.audio.preload() != "none"
+            || !self.audio.paused()
+            || self.audio.current_time() > 0.0
+            || self.warming.borrow().is_some()
+        {
+            return;
+        }
+        let connection = Reflect::get(&window().navigator(), &"connection".into()).ok();
+        if connection.and_then(|c| Reflect::get(&c, &"saveData".into()).ok()) == Some(JsValue::TRUE)
+        {
+            let _ = self.audio.set_attribute("data-music-cache", "deferred");
+            return;
+        }
+        let Some(source) =
+            sources(&self.audio).find(|s| !self.audio.can_play_type(&s.type_()).is_empty())
+        else {
+            return;
+        };
+        let Ok(controller) = AbortController::new() else {
+            return;
+        };
+        let signal = controller.signal();
+        self.warming.replace(Some(controller));
+        let _ = self.audio.set_attribute("data-music-cache", "warming");
+        let player = self.clone();
+        spawn_local(async move {
+            let result = prepare(&source, &signal).await;
+            if signal.aborted() {
+                return;
+            }
+            player.warming.take();
+            let audio = &player.audio;
+            if !audio.paused() || audio.current_time() > 0.0 {
+                return;
+            }
+            audio.set_preload("auto");
+            match result {
+                Ok((blob, from)) => {
+                    let _ = audio.set_attribute("data-music-cache", from);
+                    if let Ok(url) = Url::create_object_url_with_blob(&blob) {
+                        audio.set_src(&url);
+                    }
+                }
+                Err(_) => {
+                    let _ = audio.set_attribute("data-music-cache", "unavailable");
+                }
+            }
+            audio.load();
+        });
+    }
+}
+
+fn observe_title() {
+    let Ok(Some(track)) = document().query_selector(".track-scroll-container") else {
+        return;
+    };
+    let Ok(Some(label)) = track.query_selector(".track-label") else {
+        return;
+    };
+    let container = track.clone();
+    let text = label.clone().unchecked_into::<web_sys::HtmlElement>();
+    let measure = move || {
+        let overflow = text.offset_width() > container.client_width() + 5;
+        let _ = container
+            .class_list()
+            .toggle_with_force("can-scroll", overflow);
+    };
+    measure();
+    let check = Closure::<dyn FnMut()>::new(measure.clone());
+    if let Ok(observer) = ResizeObserver::new(check.as_ref().unchecked_ref()) {
+        observer.observe(&track);
+        observer.observe(&label);
+        check.forget();
+    } else {
+        listen(&window(), "resize", move |_| measure());
+    }
+}
+
+pub fn mount() {
+    let player = Rc::new(Player {
+        audio: by_id("audio-player").unchecked_into(),
+        seek: by_id("track-position").unchecked_into(),
+        preview: Cell::new(false),
+        playback: Cell::default(),
+        warming: RefCell::new(None),
+    });
+    let audio = &player.audio;
+    audio.set_volume(0.7);
+    player.on(&by_id("play-btn"), &["click"], |p, e| {
+        e.prevent_default();
+        e.stop_propagation();
+        p.toggle_play();
+    });
+    player.on(
+        audio,
+        &["play", "playing", "pause", "waiting", "ended"],
+        |p, _| p.sync(),
+    );
+    // Errors on <source> don't bubble. Let the browser try the second codec first.
+    let on_error = |p: &Rc<Player>, _: Event| {
+        if p.exhausted() && matches!(p.playback.get().state, State::Starting | State::Playing) {
+            p.stop(State::Failed);
+        }
+    };
+    player.on(audio, &["error"], on_error);
+    for source in sources(audio) {
+        player.on(&source, &["error"], on_error);
+    }
+    player.on(
+        audio,
+        &[
+            "loadedmetadata",
+            "durationchange",
+            "timeupdate",
+            "seeked",
+            "emptied",
+        ],
+        |p, _| p.progress(),
+    );
+    player.on(
+        &player.seek,
+        &["input", "change", "pointercancel"],
+        |p, e| {
+            p.preview.set(e.type_() == "input");
+            let length = p.audio.duration();
+            if e.type_() == "change" && length.is_finite() && length > 0.0 {
+                p.audio
+                    .set_current_time(p.seek.value_as_number().min(length));
+            }
+            p.progress();
+        },
+    );
+    player.on(&by_id("volume-btn"), &["click"], |p, _| {
+        p.audio.set_muted(!p.audio.muted())
+    });
+    player.on(audio, &["volumechange"], |p, _| p.volume());
+    for id in ["prev-btn", "next-btn"] {
+        player.on(&by_id(id), &["click"], |p, _| {
+            p.preview.set(false);
+            p.audio.set_current_time(0.0);
+            p.progress();
+        });
+    }
+    player.on(&window(), &["pagehide"], |p, e| {
+        p.cancel_warmup();
+        p.stop(State::Paused);
+        if !e
+            .dyn_ref::<PageTransitionEvent>()
+            .is_some_and(|e| e.persisted())
+        {
+            p.release_blob();
+        }
+    });
+    player.on(&window(), &["load", "pageshow"], |p, _| p.warm());
+    player.on(&document(), &["visibilitychange"], |p, _| {
+        p.progress();
+        p.warm();
+    });
+    player.sync();
+    player.progress();
+    player.volume();
+    observe_title();
+    player.warm();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::timestamp;
+
+    #[test]
+    fn player_clock_uses_elapsed_whole_seconds() {
+        assert_eq!(timestamp(0.0), "0:00");
+        assert_eq!(timestamp(59.99), "0:59");
+        assert_eq!(timestamp(60.0), "1:00");
+        assert_eq!(timestamp(223.75), "3:43");
+    }
+}

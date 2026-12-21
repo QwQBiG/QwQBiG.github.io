@@ -1,0 +1,22 @@
+[package]
+name = "profile-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ui.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+  "Window", "Document", "Element", "Node", "NodeList", "DomTokenList", "HtmlElement",
+  "Navigator", "History", "Location", "CssStyleDeclaration",
+  "Event", "EventTarget", "MouseEvent",
+] }

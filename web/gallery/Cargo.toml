@@ -1,0 +1,25 @@
+[package]
+name = "gallery-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ui.workspace = true
+asyncband = { workspace = true, features = ["completion", "semaphore"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+  "Window", "Document", "Element", "Node", "NodeList", "HtmlElement", "HtmlAnchorElement",
+  "HtmlDialogElement", "HtmlButtonElement", "HtmlImageElement", "DomRect", "DomMatrixReadOnly",
+  "EventTarget", "Event", "KeyboardEvent", "MouseEvent", "PointerEvent", "PageTransitionEvent",
+  "MediaQueryList", "CssStyleDeclaration", "Storage", "FocusOptions", "Animation", "AnimationPlayState",
+  "KeyframeAnimationOptions", "Performance",
+] }

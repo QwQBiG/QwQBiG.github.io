@@ -7,70 +7,59 @@ on:
 
 permissions:
   contents: read
-  actions: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: 'npm'
+          persist-credentials: false
+      - uses: ./.github/actions/setup-site
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check content rules
-        run: npm test
-
-      - name: Build site
-        run: npm run build
-
-      - name: Retain comment assets for open articles
+      - name: Recover browser modules for open tabs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! runs=$(gh run list --workflow deploy.yml --branch main --status success --limit 2 --json databaseId --jq '.[].databaseId'); then
-            echo "::warning::Pages build history unavailable; checking the published fallback."
-            runs=""
+          # Only a successful deployment of main can supply previous assets.
+          prior="$RUNNER_TEMP/previous-site"
+          if run=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') &&
+             [ -n "$run" ] &&
+             gh run download "$run" --name github-pages --dir "$prior" &&
+             tar -xf "$prior/artifact.tar" -C "$prior" ./pkg &&
+             [ -f "$prior/pkg/reading.versions" ]; then
+            mkdir -p dist
+            mv "$prior/pkg" dist/pkg
+          else
+            echo "No previous package available. Building from this checkout alone."
           fi
-          previous=()
-          for run in $runs; do
-            if ! available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id'); then continue; fi
-            if [[ -z "$available" ]]; then continue; fi
-            dir="$RUNNER_TEMP/comment-build-$run"
-            if ! gh run download "$run" --name github-pages --dir "$dir"; then continue; fi
-            tar -xf "$dir/artifact.tar" -C "$dir" ./_astro ./cs/posts
-            if tar -tf "$dir/artifact.tar" | grep -Fx './comment-assets.json' >/dev/null; then
-              tar -xf "$dir/artifact.tar" -C "$dir" ./comment-assets.json
-            fi
-            previous+=("$dir")
-          done
-          node scripts/retain-comment-assets.mjs dist "${previous[@]}"
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Render the static site
+        run: ./build.sh
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: ./dist
+          path: dist
+          retention-days: 7
 
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
+      url: ${{ steps.publication.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - id: publication
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

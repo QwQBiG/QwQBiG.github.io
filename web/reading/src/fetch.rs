@@ -1,0 +1,259 @@
+//! Anonymous reads share the response body through the last byte.
+//! Reserve the URL before spawn_local so events in one turn see the same read.
+use asyncband::{
+    semaphore::{Semaphore, SemaphorePermit},
+    singleflight::Group,
+};
+use std::{
+    cell::{OnceCell, RefCell},
+    rc::Rc,
+};
+use ui::window;
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{AbortController, RequestCredentials, RequestInit, Response};
+
+pub type Body = Rc<String>;
+
+#[derive(Default)]
+pub struct Read {
+    path: String,
+    controller: OnceCell<AbortController>,
+    // A click may reserve this read just before it finishes, but first poll
+    // its future after singleflight has already removed the entry.
+    completed: OnceCell<Body>,
+}
+
+#[derive(Default)]
+struct Reads {
+    group: Group<String, Option<Body>>,
+    // At most two speculative reads and one explicit navigation.
+    active: RefCell<Vec<Rc<Read>>>,
+}
+
+thread_local! {
+    static READS: Rc<Reads> = Rc::default();
+}
+
+impl Reads {
+    fn find(&self, path: &str) -> Option<Rc<Read>> {
+        self.active
+            .borrow()
+            .iter()
+            .find(|r| r.path == path)
+            .cloned()
+    }
+
+    fn start(&self, path: &str) -> Rc<Read> {
+        let read = Rc::new(Read {
+            path: path.to_owned(),
+            ..Read::default()
+        });
+        self.active.borrow_mut().push(read.clone());
+        read
+    }
+
+    fn foreground(&self, path: &str) -> Rc<Read> {
+        self.find(path).unwrap_or_else(|| self.start(path))
+    }
+
+    fn speculative<'a>(
+        &self,
+        path: &str,
+        budget: &'a Semaphore,
+    ) -> Option<(Rc<Read>, SemaphorePermit<'a>)> {
+        if self.find(path).is_some() {
+            return None;
+        }
+        let permit = budget.try_acquire(1)?;
+        Some((self.start(path), permit))
+    }
+
+    fn cancel(&self, matches: impl Fn(&Rc<Read>) -> bool) {
+        // Detach every cancelled key before aborting. A new A in A → B → A
+        // must never join the first A while its fetch promise is settling.
+        let cancelled: Vec<_> = self
+            .active
+            .borrow_mut()
+            .extract_if(.., |read| matches(read))
+            .collect();
+        for read in &cancelled {
+            self.group.forget(&read.path);
+        }
+        for read in cancelled {
+            if let Some(controller) = read.controller.get() {
+                controller.abort();
+            }
+        }
+    }
+
+    async fn run(
+        &self,
+        read: &Rc<Read>,
+        download: impl Future<Output = Option<Body>>,
+    ) -> Option<Body> {
+        if !self.active.borrow().iter().any(|r| Rc::ptr_eq(r, read)) {
+            return read.completed.get().cloned();
+        }
+        self.group
+            .work(read.path.clone(), async move || {
+                let body = download.await;
+                let mut active = self.active.borrow_mut();
+                // Only the exact reservation can retire this generation.
+                let index = active.iter().position(|r| Rc::ptr_eq(r, read))?;
+                active.swap_remove(index);
+                let body = body?;
+                let _ = read.completed.set(body.clone());
+                Some(body)
+            })
+            .await
+    }
+}
+
+pub fn cancel_other_pages(next: &str) {
+    READS.with(|reads| reads.cancel(|read| read.path != next));
+}
+
+pub fn foreground(path: &str) -> Rc<Read> {
+    READS.with(|reads| reads.foreground(path))
+}
+
+pub fn speculative(path: &str) -> Option<(Rc<Read>, SemaphorePermit<'static>)> {
+    static BUDGET: Semaphore = Semaphore::new(2);
+    READS.with(|reads| reads.speculative(path, &BUDGET))
+}
+
+impl Read {
+    pub async fn body(self: Rc<Self>) -> Option<Body> {
+        let reads = READS.with(Rc::clone);
+        reads.run(&self, async { self.download().await.ok() }).await
+    }
+
+    async fn download(self: &Rc<Self>) -> Result<Body, JsValue> {
+        let controller = AbortController::new()?;
+        let options = RequestInit::new();
+        options.set_credentials(RequestCredentials::Omit);
+        options.set_signal(Some(&controller.signal()));
+        let _ = self.controller.set(controller);
+
+        let read = self.clone();
+        let timeout = Closure::once(move || {
+            READS.with(|reads| reads.cancel(|active| Rc::ptr_eq(active, &read)));
+        });
+        let browser = window();
+        let id = browser.set_timeout_with_callback_and_timeout_and_arguments_0(
+            timeout.as_ref().unchecked_ref(),
+            5_000,
+        )?;
+        let result = async {
+            let response: Response =
+                JsFuture::from(browser.fetch_with_str_and_init(&self.path, &options))
+                    .await?
+                    .dyn_into()?;
+            if !response.ok() || response.redirected() {
+                return Err(JsValue::from(response.status()));
+            }
+            JsFuture::from(response.text()?)
+                .await?
+                .as_string()
+                .map(Rc::new)
+                .ok_or(JsValue::NULL)
+        }
+        .await;
+        browser.clear_timeout_with_handle(id);
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        future::{pending, poll_fn, ready},
+        pin::{Pin, pin},
+        task::{Context, Poll, Waker},
+    };
+
+    fn step<T>(task: Pin<&mut impl Future<Output = T>>) -> Poll<T> {
+        task.poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    // Suspend once so the test controls which request settles first.
+    async fn delayed(body: &Body) -> Option<Body> {
+        let mut started = false;
+        poll_fn(|cx| {
+            if started {
+                Poll::Ready(Some(body.clone()))
+            } else {
+                started = true;
+                cx.waker().wake_by_ref();
+                Poll::Pending
+            }
+        })
+        .await
+    }
+
+    #[test]
+    fn repeated_hints_reserve_once_and_full_capacity_never_blocks_a_click() {
+        let reads = Reads::default();
+        let budget = Semaphore::new(2);
+        let (a, permit) = reads.speculative("a", &budget).unwrap();
+        assert!(reads.speculative("a", &budget).is_none());
+        let _b = reads.speculative("b", &budget).unwrap();
+        assert!(reads.speculative("c", &budget).is_none());
+        assert!(Rc::ptr_eq(&a, &reads.foreground("a")));
+        let c = reads.foreground("c");
+        assert_eq!(budget.available_permits(), 0);
+        let body = Some(Rc::new("c".into()));
+        assert_eq!(
+            step(pin!(reads.run(&c, ready(body.clone())))),
+            Poll::Ready(body)
+        );
+        assert_eq!(step(pin!(reads.run(&a, ready(None)))), Poll::Ready(None));
+        drop(permit);
+        let (retry, _) = reads.speculative("a", &budget).unwrap();
+        assert!(!Rc::ptr_eq(&a, &retry));
+    }
+
+    #[test]
+    fn click_shares_one_body_even_when_prefetch_finishes_before_its_first_poll() {
+        let reads = Reads::default();
+        let budget = Semaphore::new(2);
+        let (a, _permit) = reads.speculative("a", &budget).unwrap();
+        let body = Rc::new("article".into());
+        let mut prefetch = pin!(reads.run(&a, delayed(&body)));
+        assert!(step(prefetch.as_mut()).is_pending());
+        let b = reads.foreground("a");
+        let mut click = pin!(reads.run(&b, ready(None)));
+        assert!(step(click.as_mut()).is_pending());
+        let c = reads.foreground("a");
+        let late = pin!(reads.run(&c, ready(None)));
+        for result in [step(prefetch), step(click), step(late)] {
+            assert!(matches!(result, Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)));
+        }
+        assert!(reads.find("a").is_none());
+    }
+
+    #[test]
+    fn cancelled_generation_cannot_capture_or_retire_a_second_visit() {
+        let reads = Reads::default();
+        let old = reads.foreground("a");
+        let stale = Rc::new("old".into());
+        let mut first = pin!(reads.run(&old, delayed(&stale)));
+        assert!(step(first.as_mut()).is_pending());
+
+        reads.cancel(|read| read.path != "b");
+        let b = reads.foreground("b");
+        reads.cancel(|read| read.path != "a");
+        let current = reads.foreground("a");
+        let fresh = Rc::new("new".into());
+        let mut last = pin!(reads.run(&current, delayed(&fresh)));
+        assert!(step(last.as_mut()).is_pending());
+        // B was cancelled before its first poll, and the first A resolves late.
+        assert_eq!(step(pin!(reads.run(&b, pending()))), Poll::Ready(None));
+        assert_eq!(step(first), Poll::Ready(None));
+        assert!(Rc::ptr_eq(&reads.foreground("a"), &current));
+        assert!(matches!(step(last), Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &fresh)));
+        assert!(reads.active.borrow().is_empty());
+    }
+}

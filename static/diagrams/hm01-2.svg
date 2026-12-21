@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="436" height="694" viewBox="-8 -8 436 694">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<rect width="169.09375" height="651" x="251.09375" y="8.5" rx="0" ry="0" fill="#faf5fb" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(264.40625, 8.5)">
+<text x="0" y="19" fill="#333333" textLength="142.47" lengthAdjust="spacingAndGlyphs">TCP/IP 模型（4层）</text>
+</g>
+<rect width="169.09375" height="678" x="0" y="0" rx="0" ry="0" fill="#fff5f7" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(10.4765625, 0)">
+<text x="0" y="19" fill="#333333" textLength="148.14" lengthAdjust="spacingAndGlyphs">OSI 参考模型（7层）</text>
+</g>
+<path d="M128.094,57L134.927,57C141.76,57,155.427,57,169.094,57C182.76,57,196.427,57,210.094,57C223.76,57,237.427,57,254.463,68.343C271.499,79.686,291.904,102.373,302.106,113.716L312.309,125.059" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M128.094,151L134.927,151C141.76,151,155.427,151,169.094,151C182.76,151,196.427,151,210.094,151C223.76,151,237.427,151,250.21,151C262.994,151,274.894,151,280.844,151L286.794,151" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M128.094,245L134.927,245C141.76,245,155.427,245,169.094,245C182.76,245,196.427,245,210.094,245C223.76,245,237.427,245,254.463,233.657C271.499,222.314,291.904,199.627,302.106,188.284L312.309,176.941" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M128.094,339L134.927,339C141.76,339,155.427,339,169.094,339C182.76,339,196.427,339,210.094,339C223.76,339,237.427,339,250.21,339C262.994,339,274.894,339,280.844,339L286.794,339" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M128.094,433L134.927,433C141.76,433,155.427,433,169.094,433C182.76,433,196.427,433,210.094,433C223.76,433,237.427,433,250.21,433C262.994,433,274.894,433,280.844,433L286.794,433" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M144.094,527L148.26,527C152.427,527,160.76,527,171.76,527C182.76,527,196.427,527,210.094,527C223.76,527,237.427,527,250.984,530.737C264.54,534.475,277.987,541.95,284.71,545.687L291.433,549.425" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<path d="M128.094,621L134.927,621C141.76,621,155.427,621,169.094,621C182.76,621,196.427,621,210.094,621C223.76,621,237.427,621,250.984,617.263C264.54,613.525,277.987,606.05,284.71,602.313L291.433,598.575" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="3px" marker-end="url(#arrow1)"/>
+<g transform="translate(210.09375, 57)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 151)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 245)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 339)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 433)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 527)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(210.09375, 621)">
+<g transform="translate(-16, -12)">
+<rect x="0" y="4" width="32" height="19" fill="#e8e8e8"/>
+<text x="0" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">对应</text>
+</g>
+</g>
+<g transform="translate(335.640625, 151)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">4. 应用层</text>
+</g>
+</g>
+<g transform="translate(335.640625, 339)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#e1bee7" stroke="#8e24aa" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">3. 传输层</text>
+</g>
+</g>
+<g transform="translate(335.640625, 433)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#ce93d8" stroke="#7b1fa2" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">2. 网络层</text>
+</g>
+</g>
+<g transform="translate(335.640625, 574)">
+<rect width="119.09375" height="44" x="-59.546875" y="-22" rx="0" ry="0" fill="#ba68c8" stroke="#6a1b9a" stroke-width="2px"/>
+<g transform="translate(-49.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#ffffff" textLength="99.09" lengthAdjust="spacingAndGlyphs">1. 网络接口层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 57)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">7. 应用层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 151)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">6. 表示层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 245)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">5. 会话层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 339)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">4. 传输层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 433)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">3. 网络层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 527)">
+<rect width="119.09375" height="44" x="-59.546875" y="-22" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-49.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="99.09" lengthAdjust="spacingAndGlyphs">2. 数据链路层</text>
+</g>
+</g>
+<g transform="translate(84.546875, 621)">
+<rect width="87.09375" height="44" x="-43.546875" y="-22" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-33.546875, -12)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="67.09" lengthAdjust="spacingAndGlyphs">1. 物理层</text>
+</g>
+</g>
+</svg>

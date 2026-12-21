@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Trebuchet MS,Verdana,Arial,sans-serif" font-size="16" role="img" width="650" height="718" viewBox="-10 -8 650 718">
+<marker id="arrow1" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#9c27b0" stroke="#9c27b0" stroke-dasharray="1px, 0px"/>
+</marker>
+<g transform="translate(101.09375, -8)">
+<rect width="411.328125" height="138" x="8" y="8" rx="0" ry="0" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(110.234375, 8)">
+<text x="0" y="19" fill="#333333" textLength="206.86" lengthAdjust="spacingAndGlyphs">类型 0x8035: RARP请求/应答</text>
+</g>
+<path d="M86.563,77L90.729,77C94.896,77,103.229,77,110.679,77C118.129,77,124.696,77,127.979,77L131.263,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M265.938,77L270.104,77C274.271,77,282.604,77,290.054,77C297.504,77,304.071,77,307.354,77L310.638,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(59.78125, 77)">
+<rect width="53.5625" height="68" x="-26.78125" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-16.78125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0.78" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">类型</text>
+<text x="0" y="47.44" fill="#333333" textLength="33.56" lengthAdjust="spacingAndGlyphs">8035</text>
+</g>
+</g>
+<g transform="translate(201.25, 77)">
+<rect width="129.375" height="68" x="-64.6875" y="-34" rx="0" ry="0" fill="#ba68c8" stroke="#6a1b9a" stroke-width="2px"/>
+<g transform="translate(-54.6875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#ffffff" textLength="109.38" lengthAdjust="spacingAndGlyphs">RARP请求/应答</text>
+<text x="30.3" y="47.44" fill="#ffffff" textLength="48.78" lengthAdjust="spacingAndGlyphs">28字节</text>
+</g>
+</g>
+<g transform="translate(355.1328125, 77)">
+<rect width="78.390625" height="68" x="-39.1953125" y="-34" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-29.1953125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="58.39" lengthAdjust="spacingAndGlyphs">PAD填充</text>
+<text x="4.8" y="47.44" fill="#333333" textLength="48.78" lengthAdjust="spacingAndGlyphs">18字节</text>
+</g>
+</g>
+</g>
+<g transform="translate(105.75, 180)">
+<rect width="402.015625" height="138" x="8" y="8" rx="0" ry="0" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(110.671875, 8)">
+<text x="0" y="19" fill="#333333" textLength="196.67" lengthAdjust="spacingAndGlyphs">类型 0x0806: ARP请求/应答</text>
+</g>
+<path d="M86.563,77L90.729,77C94.896,77,103.229,77,110.679,77C118.129,77,124.696,77,127.979,77L131.263,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M256.625,77L260.792,77C264.958,77,273.292,77,280.742,77C288.192,77,294.758,77,298.042,77L301.325,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(59.78125, 77)">
+<rect width="53.5625" height="68" x="-26.78125" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-16.78125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0.78" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">类型</text>
+<text x="0" y="47.44" fill="#333333" textLength="33.56" lengthAdjust="spacingAndGlyphs">0806</text>
+</g>
+</g>
+<g transform="translate(196.59375, 77)">
+<rect width="120.0625" height="68" x="-60.03125" y="-34" rx="0" ry="0" fill="#ce93d8" stroke="#7b1fa2" stroke-width="2px"/>
+<g transform="translate(-50.03125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="100.06" lengthAdjust="spacingAndGlyphs">ARP请求/应答</text>
+<text x="25.64" y="47.44" fill="#333333" textLength="48.78" lengthAdjust="spacingAndGlyphs">28字节</text>
+</g>
+</g>
+<g transform="translate(345.8203125, 77)">
+<rect width="78.390625" height="68" x="-39.1953125" y="-34" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-29.1953125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="58.39" lengthAdjust="spacingAndGlyphs">PAD填充</text>
+<text x="4.8" y="47.44" fill="#333333" textLength="48.78" lengthAdjust="spacingAndGlyphs">18字节</text>
+</g>
+</g>
+</g>
+<g transform="translate(174.609375, 368)">
+<rect width="264.296875" height="138" x="8" y="8" rx="0" ry="0" fill="#f3e5f5" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(60.71875, 8)">
+<text x="0" y="19" fill="#333333" textLength="158.86" lengthAdjust="spacingAndGlyphs">类型 0x0800: IP数据报</text>
+</g>
+<path d="M86.563,77L90.729,77C94.896,77,103.229,77,110.679,77C118.129,77,124.696,77,127.979,77L131.263,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(59.78125, 77)">
+<rect width="53.5625" height="68" x="-26.78125" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-16.78125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0.78" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">类型</text>
+<text x="0" y="47.44" fill="#333333" textLength="33.56" lengthAdjust="spacingAndGlyphs">0800</text>
+</g>
+</g>
+<g transform="translate(191.9296875, 77)">
+<rect width="110.734375" height="68" x="-55.3671875" y="-34" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-45.3671875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="14.67" y="19" fill="#ffffff" textLength="61.38" lengthAdjust="spacingAndGlyphs">IP数据报</text>
+<text x="0" y="47.44" fill="#ffffff" textLength="90.73" lengthAdjust="spacingAndGlyphs">46~1500字节</text>
+</g>
+</g>
+</g>
+<g transform="translate(-10, 556)">
+<rect width="633.515625" height="138" x="8" y="8" rx="0" ry="0" fill="#fff5f7" stroke="#ec4899" stroke-width="3px"/>
+<g transform="translate(239.8359375, 8)">
+<text x="0" y="19" fill="#333333" textLength="169.84" lengthAdjust="spacingAndGlyphs">以太网帧格式 (RFC 894)</text>
+</g>
+<path d="M117,77L121.167,77C125.333,77,133.667,77,141.117,77C148.567,77,155.133,77,158.417,77L161.7,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M235,77L239.167,77C243.333,77,251.667,77,259.117,77C266.567,77,273.133,77,276.417,77L279.7,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M345.391,77L349.557,77C353.724,77,362.057,77,369.507,77C376.957,77,383.524,77,386.807,77L390.091,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<path d="M506.125,77L510.292,77C514.458,77,522.792,77,530.242,77C537.692,77,544.258,77,547.542,77L550.825,77" fill="none" stroke="#9c27b0" stroke-width="2px" stroke-dasharray="0px" marker-end="url(#arrow1)"/>
+<g transform="translate(75, 77)">
+<rect width="84" height="68" x="-42" y="-34" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-32, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="64" lengthAdjust="spacingAndGlyphs">目的地址</text>
+<text x="11.8" y="47.44" fill="#333333" textLength="40.39" lengthAdjust="spacingAndGlyphs">6字节</text>
+</g>
+</g>
+<g transform="translate(201, 77)">
+<rect width="68" height="68" x="-34" y="-34" rx="0" ry="0" fill="#fce4ec" stroke="#ec4899" stroke-width="2px"/>
+<g transform="translate(-24, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="0" y="19" fill="#333333" textLength="48" lengthAdjust="spacingAndGlyphs">源地址</text>
+<text x="3.8" y="47.44" fill="#333333" textLength="40.39" lengthAdjust="spacingAndGlyphs">6字节</text>
+</g>
+</g>
+<g transform="translate(315.1953125, 77)">
+<rect width="60.390625" height="68" x="-30.1953125" y="-34" rx="0" ry="0" fill="#f8bbd9" stroke="#db2777" stroke-width="2px"/>
+<g transform="translate(-20.1953125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="4.19" y="19" fill="#333333" textLength="32" lengthAdjust="spacingAndGlyphs">类型</text>
+<text x="0" y="47.44" fill="#333333" textLength="40.39" lengthAdjust="spacingAndGlyphs">2字节</text>
+</g>
+</g>
+<g transform="translate(450.7578125, 77)">
+<rect width="110.734375" height="68" x="-55.3671875" y="-34" rx="0" ry="0" fill="#f48fb1" stroke="#be185d" stroke-width="2px"/>
+<g transform="translate(-45.3671875, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="29.36" y="19" fill="#ffffff" textLength="32" lengthAdjust="spacingAndGlyphs">数据</text>
+<text x="0" y="47.44" fill="#ffffff" textLength="90.73" lengthAdjust="spacingAndGlyphs">46~1500字节</text>
+</g>
+</g>
+<g transform="translate(586.3203125, 77)">
+<rect width="60.390625" height="68" x="-30.1953125" y="-34" rx="0" ry="0" fill="#e1bee7" stroke="#9c27b0" stroke-width="2px"/>
+<g transform="translate(-20.1953125, -24)">
+<rect fill="#ececff" stroke="#9370db"/>
+<text x="5.97" y="19" fill="#333333" textLength="28.45" lengthAdjust="spacingAndGlyphs">CRC</text>
+<text x="0" y="47.44" fill="#333333" textLength="40.39" lengthAdjust="spacingAndGlyphs">4字节</text>
+</g>
+</g>
+</g>
+</svg>

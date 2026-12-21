@@ -1,0 +1,24 @@
+/* Calendar, gallery and timer use a small reset in place of Tailwind preflight. */
+:root {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+*, *::before, *::after { border: 0 solid; }
+button, input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+}
+img, svg { display: block; vertical-align: middle; }
+[hidden] { display: none; }
+.site-page-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font: 1rem/1.5 var(--site-sans);
+  color: var(--text-primary);
+  caret-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}

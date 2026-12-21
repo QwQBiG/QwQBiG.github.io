@@ -1,0 +1,22 @@
+[package]
+name = "calendar-browser"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ui.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+  "Document", "Element", "Node", "NodeList", "HtmlElement", "HtmlButtonElement", "HtmlInputElement",
+  "Window", "Event", "EventTarget", "KeyboardEvent", "Location", "History", "FocusOptions",
+  "ScrollToOptions", "ScrollBehavior", "MediaQueryList", "HtmlCollection", "Url",
+] }

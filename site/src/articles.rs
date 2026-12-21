@@ -1,0 +1,200 @@
+//! Render local article routes, resolving related works against the public catalog only.
+use crate::publication::render;
+use crate::{content::Record, listing, markdown, reader};
+use anyhow::{Context, Result, ensure};
+use chrono::{DateTime, FixedOffset};
+use rayon::prelude::*;
+use std::{collections::BTreeSet, path::Path, thread};
+
+pub struct Link {
+    pub title: String,
+    pub href: String,
+    pub description: String,
+}
+pub struct Article {
+    pub hidden: bool,
+    pub title: String,
+    pub description: String,
+    pub path: String,
+    pub datetime: String,
+    pub displayed: String,
+    pub tags: Vec<(String, Option<String>)>,
+    pub series: Vec<Link>,
+    pub entries: Vec<Link>,
+    pub current: Option<usize>,
+    pub collection: bool,
+    pub content: markdown::Rendered,
+}
+
+pub struct Post {
+    pub record: Record,
+    pub when: DateTime<FixedOffset>,
+}
+impl Post {
+    pub fn displayed(&self) -> String {
+        self.when.format("%b %-d, %Y").to_string()
+    }
+    pub fn datetime(&self) -> String {
+        self.when.format("%Y-%m-%d").to_string()
+    }
+    fn link(&self) -> Link {
+        Link {
+            title: self.record.title.clone(),
+            href: self.record.path.clone(),
+            description: self.record.description.clone(),
+        }
+    }
+    fn article(
+        &self,
+        catalog: &[Post],
+        hidden: bool,
+        tag_pages: &BTreeSet<String>,
+    ) -> Result<Article> {
+        let r = &self.record;
+        let names = if r.collection {
+            std::slice::from_ref(&r.title)
+        } else {
+            &r.series
+        };
+        let series = names
+            .iter()
+            .map(|name| {
+                catalog
+                    .iter()
+                    .find(|entry| entry.record.collection && &entry.record.title == name)
+                    .map(Post::link)
+                    .unwrap_or_else(|| Link {
+                        title: name.clone(),
+                        href: "/series/".into(),
+                        description: String::new(),
+                    })
+            })
+            .collect();
+        let members = series_members(catalog, names);
+        let current = members.iter().position(|p| p.record.path == r.path);
+        let tags = crate::content::display_tags(&r.tags)
+            .into_iter()
+            .map(|label| {
+                let href = crate::content::tag_url(label);
+                (label.clone(), tag_pages.contains(&href).then_some(href))
+            })
+            .collect();
+        let content = markdown::render(&r.body)?;
+        Ok(Article {
+            hidden,
+            title: r.title.clone(),
+            path: r.path.clone(),
+            description: r.description.clone(),
+            datetime: self
+                .when
+                .to_utc()
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            displayed: self.displayed(),
+            collection: r.collection,
+            series,
+            tags,
+            current,
+            entries: members.into_iter().map(Post::link).collect(),
+            content,
+        })
+    }
+}
+
+pub(crate) fn series_members<'a>(catalog: &'a [Post], names: &[String]) -> Vec<&'a Post> {
+    let mut members: Vec<_> = catalog
+        .iter()
+        .filter(|p| !p.record.collection && p.record.series.iter().any(|n| names.contains(n)))
+        .collect();
+    members.sort_by_key(|p| (p.record.weight, p.when, &p.record.path));
+    members
+}
+
+pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
+    ensure!(
+        !Path::new("dist/cs").is_symlink(),
+        "refusing to write through a symlink"
+    );
+    let mut catalog = Vec::new();
+    for record in records {
+        ensure!(
+            record.path.starts_with("/cs/posts/"),
+            "invalid article path"
+        );
+        let when = record
+            .date
+            .with_timezone(&FixedOffset::east_opt(28800).unwrap());
+        catalog.push(Post { record, when });
+    }
+    catalog.sort_by(|a, b| {
+        b.when
+            .cmp(&a.when)
+            .then_with(|| a.record.path.cmp(&b.record.path))
+    });
+    Ok(catalog)
+}
+
+pub fn publish(
+    catalog: &[Post],
+    unlisted: &[Post],
+    pkg: &crate::assets::ReaderAssets,
+    tag_pages: &BTreeSet<String>,
+) -> Result<()> {
+    // Syntax parsing dominates native rendering. Bound worker count even on
+    // many-core builders. Keep document writes and error order deterministic.
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(4);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .build()?;
+    #[cfg(feature = "diagnostics")]
+    let parent = fastrace::Span::enter_with_local_parent("article preparation");
+    for (rows, hidden) in [(catalog, false), (unlisted, true)] {
+        // Limit retained HTML for large libraries. Indexed parallel iteration
+        // collects into catalog order, irrespective of completion order.
+        for batch in rows.chunks(32) {
+            let prepared: Vec<_> = pool.install(|| {
+                batch
+                    .par_iter()
+                    .map(|item| {
+                        #[cfg(feature = "diagnostics")]
+                        let _guard = parent.set_local_parent();
+                        item.article(catalog, hidden, tag_pages)
+                            .with_context(|| item.record.path.clone())
+                    })
+                    .collect()
+            });
+            for post in prepared {
+                let post = post?;
+                render(&post.path, reader::page(&post, pkg))?;
+            }
+        }
+    }
+    render("/cs/", listing::page(catalog, pkg))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn articles_have_real_neighbors_in_the_local_catalog() -> Result<()> {
+        let rows = crate::content::scan(Path::new(crate::content::DEFAULT))?;
+        let catalog = catalog(rows.public.articles)?;
+        let sample = catalog
+            .iter()
+            .find(|p| p.record.path == "/cs/posts/cppseries/cppbasics/")
+            .unwrap();
+        let page = sample.article(&catalog, false, &BTreeSet::new())?;
+        assert_eq!(page.entries[page.current.unwrap()].href, sample.record.path);
+        assert!(page.entries.len() > 1);
+        for entry in &page.entries {
+            assert!(
+                catalog
+                    .iter()
+                    .any(|p| p.record.path == entry.href && p.record.title == entry.title)
+            );
+        }
+        assert_eq!(page.series[0].href, "/cs/posts/cppseries/");
+        Ok(())
+    }
+}
