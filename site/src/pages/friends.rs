@@ -24,7 +24,7 @@ pub fn page(pkg: &str) -> Element {
     rsx! {
         {crate::profile::head(pkg, false)}
         body { class: crate::reader::SHELL,
-            {crate::timer::floating_nav("friends")}
+            {crate::timer::floating_nav("")}
             main { class: "friends-page",
                 div { class: "friends-layout",
                     section { class: "friends-collection", "aria-labelledby": "friends-title",

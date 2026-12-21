@@ -2,7 +2,9 @@
 use crate::{
     articles::Post,
     content::{Poem, display_tags},
-    poetry, publication, reader,
+    poetry,
+    projects::Project,
+    publication, reader,
 };
 use anyhow::{Context, Result, ensure};
 use dioxus::prelude::*;
@@ -21,6 +23,7 @@ struct Entry<'a> {
     excerpt: Option<String>,
     slug: Cow<'a, str>,
     collection: &'static str,
+    #[serde(skip_serializing_if = "String::is_empty")]
     date: String,
     tags: Vec<&'a String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -118,8 +121,29 @@ fn encode(catalog: &[Post], poems: &[Poem]) -> Result<Vec<u8>> {
     Ok(serde_json::to_vec(&rows)?)
 }
 
-fn page(pkg: &crate::assets::ReaderAssets) -> Element {
-    let description = "Search posts and poems by title, series, tag, or excerpt.";
+// Keep /posts.json limited to dated works. The small project index travels
+// with the search field, even when the reader swaps in this page directly.
+fn project_index(projects: &[Project]) -> Result<String> {
+    let rows: Vec<_> = projects
+        .iter()
+        .map(|project| Entry {
+            title: &project.title,
+            description: project.summary.clone(),
+            excerpt: None,
+            slug: Cow::Borrowed(&project.slug),
+            collection: "projects",
+            date: String::new(),
+            tags: std::iter::once(&project.category)
+                .chain(&project.stack)
+                .collect(),
+            series: Vec::new(),
+        })
+        .collect();
+    Ok(serde_json::to_string(&rows)?)
+}
+
+fn page(pkg: &crate::assets::ReaderAssets, projects: &str) -> Element {
+    let description = "Search posts, poems, and projects by title, series, tag, or excerpt.";
     rsx! {
         {reader::head("Search", description, "/search/", pkg, false)}
         body { class: reader::SHELL,
@@ -136,8 +160,9 @@ fn page(pkg: &crate::assets::ReaderAssets) -> Element {
                                         d: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" }
                                 }
                                 input { r#type: "search", "spellcheck": "false", "autocapitalize": "off",
-                                    id: "search-input", class: "search-input", placeholder: "Search posts and poems",
-                                    "aria-label": "Search posts and poems", "aria-controls": "search-results",
+                                    id: "search-input", class: "search-input", placeholder: "Search the site",
+                                    "data-projects": projects,
+                                    "aria-label": "Search posts, poems, and projects", "aria-controls": "search-results",
                                     autocomplete: "off" }
                             }
                         }
@@ -149,7 +174,8 @@ fn page(pkg: &crate::assets::ReaderAssets) -> Element {
                         p { class: "search-fallback text-center text-text-muted",
                             a { class: "underline", href: "/search/", "Reload search" }
                             " or browse " a { class: "underline", href: "/cs/", "posts" }
-                            " or " a { class: "underline", href: "/poetry/", "poems" }
+                            ", " a { class: "underline", href: "/poetry/", "poems" }
+                            ", or " a { class: "underline", href: "/projects/", "projects" }
                             "."
                         }
                     }
@@ -163,12 +189,13 @@ fn page(pkg: &crate::assets::ReaderAssets) -> Element {
 pub(crate) fn publish(
     catalog: &[Post],
     poems: &[Poem],
+    projects: &[Project],
     pkg: &crate::assets::ReaderAssets,
 ) -> Result<()> {
     let index = Path::new("dist/posts.json");
     ensure!(!index.is_symlink(), "unexpected search index symlink");
     fs::write(index, encode(catalog, poems)?)?;
-    publication::render("/search/", page(pkg))
+    publication::render("/search/", page(pkg, &project_index(projects)?))
 }
 
 #[cfg(test)]
@@ -234,13 +261,15 @@ mod tests {
 
     #[test]
     fn opening_search_needs_no_article_content() {
-        let html = dioxus_ssr::render_element(page(&crate::assets::ReaderAssets::fixture()));
+        let html = dioxus_ssr::render_element(page(&crate::assets::ReaderAssets::fixture(), "[]"));
         for required in [
-            "Search posts and poems",
+            "Search posts, poems, and projects",
+            "data-projects=\"[]\"",
             "id=\"search-input\"",
             "id=\"search-results\"",
             "href=\"/cs/\"",
             "href=\"/poetry/\"",
+            "href=\"/projects/\"",
             "https://iqwqi.win/search/",
         ] {
             assert!(html.contains(required));

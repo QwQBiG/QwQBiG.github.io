@@ -15,12 +15,13 @@ thread_local! {
     static INTENT: Cell<u32> = const { Cell::new(0) };
 }
 
-const SECTIONS: [&str; 6] = [
+const SECTIONS: [&str; 7] = [
     "/cs/",
     "/poetry/",
     "/tags/",
     "/series/",
     "/archives/",
+    "/projects/",
     "/search/",
 ];
 
@@ -39,10 +40,11 @@ fn reader_path(path: &str) -> bool {
     path.ends_with('/')
         && !path.contains(['?', '#'])
         && (SECTIONS.contains(&path)
-            || path
-                .strip_prefix("/tags/")
-                .and_then(|key| key.strip_suffix('/'))
-                .is_some_and(|key| !matches!(key, "" | "." | "..") && !key.contains('/'))
+            || ["/tags/", "/projects/"].iter().any(|prefix| {
+                path.strip_prefix(prefix)
+                    .and_then(|key| key.strip_suffix('/'))
+                    .is_some_and(|key| !matches!(key, "" | "." | "..") && !key.contains('/'))
+            })
             || ["/cs/posts/", "/poetry/posts/", "/poetry/genres/"]
                 .iter()
                 .any(|prefix| path.starts_with(prefix) && path.len() > prefix.len()))
@@ -171,6 +173,8 @@ mod tests {
             "/poetry/posts/first/",
             "/poetry/genres/%E8%AF%8D/",
             "/series/",
+            "/projects/",
+            "/projects/car-sales/",
             "/search/",
             "/archives/",
             "/tags/",
@@ -189,6 +193,13 @@ mod tests {
             "/tags//",
             "/tags/rust/other/",
             "/series/other/",
+            "/projects",
+            "/projects//",
+            "/projects/garden",
+            "/projects/garden/demo/",
+            "/projects/java/car-sales-management-system/",
+            "/garden/",
+            "/friends/",
             "/archives/#year-2026",
             "/archives/2026/",
             "/calendar/",

@@ -1,7 +1,7 @@
 //! One set of controls per document, shared by every code block.
 use dioxus::prelude::*;
 
-pub(super) fn controls() -> Element {
+pub(crate) fn controls() -> Element {
     rsx! {
         div { class: "code-search-overlay", hidden: true, role: "search", "aria-label": "Find in code",
             div { class: "code-search-card",

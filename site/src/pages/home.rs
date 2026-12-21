@@ -365,11 +365,12 @@ mod tests {
             "/tags/",
             "/archives/",
             "/search/",
-            "/friends/",
+            "/projects/",
             "/about/",
         ] {
             assert!(html.contains(&format!("href=\"{path}\"")));
         }
+        assert!(!html.contains("href=\"/friends/\""));
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);
         assert!(html.contains("portrait-smile.webp"));
         assert!(html.contains("<audio"));

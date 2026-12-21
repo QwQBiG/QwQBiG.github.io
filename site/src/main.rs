@@ -13,6 +13,7 @@ mod diagnostics;
 mod figures;
 mod markdown;
 mod math;
+mod projects;
 mod publication;
 mod styles;
 
@@ -67,7 +68,9 @@ fn build() -> Result<()> {
     standalone("/garden/", garden::page(&garden_pkg))?;
     render("/about/", about::page(&profile_pkg, &posts, &poems))?;
     render("/friends/", friends::page(&profile_pkg))?;
-    search::publish(&posts, &poems, &reading_pkg)?;
+    let projects = projects::scan(root)?;
+    pages::projects::publish(&projects, &reading_pkg)?;
+    search::publish(&posts, &poems, &projects, &reading_pkg)?;
     let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
     articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages)?;
     poetry::publish(&poems, &hidden.poems, &reading_pkg)?;

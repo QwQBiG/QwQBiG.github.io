@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .note { animation: chime 1.6s ease-in-out 2; }
+      @keyframes chime { 45% { transform: translate(5px,-7px); } }
+    }
+  </style>
+  <defs>
+    <linearGradient id="book" x2=".8" y2="1">
+      <stop stop-color="#faf4ff"/><stop offset=".54" stop-color="#c3b1fb"/><stop offset="1" stop-color="#9e87df"/>
+    </linearGradient>
+    <linearGradient id="tape" x2=".2" y2="1">
+      <stop stop-color="#fff9ef"/><stop offset="1" stop-color="#ffbed4"/>
+    </linearGradient>
+    <path id="loop" d="M10 0H1Q-7 0-6 5t6 3" stroke="#8674c8" stroke-linecap="round" stroke-width="4"/>
+    <path id="star" d="M0-9Q1-1 8 0 1 1 0 9-1 1-8 0-1-1 0-9Z"/>
+  </defs>
+  <g transform="translate(90 31) rotate(-10)" stroke-linejoin="round">
+    <rect width="109" height="130" x="2" y="5" rx="10" fill="#8162bb"/>
+    <rect width="109" height="128" x="1" y="4" rx="10" fill="#fff8ef" stroke="#b299ed"/>
+    <rect width="109" height="126" rx="10" fill="url(#book)" stroke="white" stroke-width="2"/>
+    <path d="M17 3v120M20 3v120" stroke="white" opacity=".57"/>
+    <path d="M106 25h8q4 0 4 4v9q0 4-4 4h-8" fill="#fe96b4"/>
+    <path d="M106 45h8q4 0 4 4v9q0 4-4 4h-8" fill="#ffcf84"/>
+    <rect x="32" y="17" width="62" height="40" rx="6" fill="#fffcfa" stroke="#fff"/>
+    <path d="M43 30h39m-39 8h26m-26 8h32" stroke="#bdade7" stroke-width="3" stroke-linecap="round"/>
+    <use href="#loop" y="16"/><use href="#loop" y="36"/><use href="#loop" y="56"/><use href="#loop" y="76"/><use href="#loop" y="96"/>
+    <path d="M35 100c23-9 6-32 2-21-5 11 12 19 22 13" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(163 77) rotate(11)">
+    <rect y="4" width="97" height="56" rx="10" fill="#e788a9"/>
+    <rect width="97" height="56" rx="10" fill="url(#tape)" stroke="white" stroke-width="2"/>
+    <rect x="9" y="8" width="79" height="33" rx="6" fill="#fff7fa"/>
+    <rect x="18" y="14" width="61" height="21" rx="10.5" fill="#9580c7"/>
+    <g fill="white" stroke="#665796" stroke-width="3">
+      <circle cx="29" cy="24.5" r="7"/><circle cx="67" cy="24.5" r="7"/>
+    </g>
+    <path d="M21 55l5-10h45l5 10" fill="#f49bbf"/>
+    <path d="M42 24h12" stroke="#ffdce9" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g class="note">
+    <path d="M226 59V37l22-5v21" stroke="#916ac0" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="m226 42 22-5" stroke="#916ac0" stroke-width="3"/>
+  <g fill="#916ac0"><ellipse cx="221" cy="59" rx="7" ry="5"/><ellipse cx="243" cy="53" rx="7" ry="5"/></g>
+  </g>
+  <use href="#star" x="62" y="75" fill="#fa91bd"/><use href="#star" x="74" y="107" fill="white"/>
+  <use href="#star" x="264" y="75" fill="white"/>
+</svg>
