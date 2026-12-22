@@ -21,7 +21,7 @@ const MONTHS: [&str; 12] = [
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// The caller escapes '<' in the JSON index for the HTML script data context.
-pub fn page(pkg: &str, index: &str) -> Element {
+pub fn page(module: &str, css: &str, index: &str) -> Element {
     rsx! {
         head {
             meta { charset: "utf-8" }
@@ -32,12 +32,10 @@ pub fn page(pkg: &str, index: &str) -> Element {
             link { rel: "canonical", href: "https://iqwqi.win/calendar/" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
             style { dangerous_inner_html: crate::styles::NAVIGATION }
-            link { rel: "stylesheet", href: "{pkg}/calendar.css" }
-            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/calendar_bg.wasm" }
             for font in ["home-sans", "home-serif-italic", "cormorant-garamond-italic-latin"] {
                 link { rel: "preload", "as": "font", "type": "font/woff2", href: "/fonts/{font}.woff2", "crossorigin": "anonymous" }
             }
-            script { "type": "module", src: "{pkg}/calendar.js" }
+            style { dangerous_inner_html: css }
         }
         body { class: "site-page-shell gradient-bg",
             {crate::timer::floating_nav("")}
@@ -63,6 +61,7 @@ pub fn page(pkg: &str, index: &str) -> Element {
                 }
             }
             script { id: "calendar-index", "type": "application/json", dangerous_inner_html: index }
+            script { "type": "module", dangerous_inner_html: module }
         }
     }
 }
@@ -176,7 +175,7 @@ mod tests {
 
     #[test]
     fn calendar_includes_the_full_grid_and_one_inline_landscape() {
-        let html = dioxus_ssr::render_element(page("/pkg", "[]"));
+        let html = dioxus_ssr::render_element(page("initCalendar()", CSS, "[]"));
         assert_eq!(html.matches("class=\"markers\"").count(), 42);
         assert_eq!(html.matches("data-choice=").count(), 12);
         assert!(html.contains("data-choice=\"12\""));
@@ -184,17 +183,16 @@ mod tests {
         assert_eq!(html.matches("href=\"#cal-tree\"").count(), 17);
         assert!(html.contains("aria-controls=\"month-picker\""));
         assert!(html.contains("data-announce"));
-        assert!(!html.contains("data-ready"));
+        assert!(!html.split_once("<body").unwrap().1.contains("data-ready"));
     }
 
     #[test]
     fn static_shell_keeps_links_and_preserves_the_escaped_reading_index() {
         let json = r#"[{"title":"A & B \u003c/script>"}]"#;
-        let html = dioxus_ssr::render_element(page("/pkg", json));
+        let html = dioxus_ssr::render_element(page("initCalendar()", CSS, json));
         assert!(html.contains(&format!(">{json}</script>")));
-        for file in ["calendar.css", "calendar.js", "calendar_bg.wasm"] {
-            assert!(html.contains(&format!("/pkg/{file}\"")));
-        }
+        assert!(html.contains(">initCalendar()</script>"));
+        assert!(!html.contains("calendar_bg.wasm"));
         let fallback = html.split_once("class=\"calendar-unavailable\"").unwrap().1;
         assert!(!fallback.contains("https://iqwqi.win/"));
         assert!(fallback.contains("Enable JavaScript to use the calendar."));

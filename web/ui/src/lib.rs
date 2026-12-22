@@ -1,7 +1,6 @@
 //! Shared browser UI, civil date helpers and the timer snapshot format.
 mod dom;
 pub mod footer;
-pub mod home_date;
 pub mod timer;
 pub use dom::{by_id, document, focus, listen, scroll_behavior, window};
 use std::{cell::Cell, rc::Rc};
@@ -114,4 +113,22 @@ fn mark_home_return(event: &web_sys::Event) -> Option<()> {
     let add = get(&types, "add")?.dyn_into::<Function>().ok()?;
     add.call1(&types, &"home-return".into()).ok()?;
     Some(())
+}
+
+/// Optional work must never compete with a navigation on constrained links.
+/// Browsers without Network Information still get the bounded fast path.
+pub fn can_prefetch() -> bool {
+    if document().hidden() {
+        return false;
+    }
+    let Ok(connection) = js_sys::Reflect::get(&window().navigator(), &"connection".into()) else {
+        return true;
+    };
+    if !connection.is_object() {
+        return true;
+    }
+    let read = |key: &str| js_sys::Reflect::get(&connection, &key.into()).ok();
+    let network = read("effectiveType").and_then(|v| v.as_string());
+    read("saveData").and_then(|v| v.as_bool()) != Some(true)
+        && !matches!(network.as_deref(), Some("slow-2g" | "2g"))
 }

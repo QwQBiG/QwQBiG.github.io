@@ -132,19 +132,12 @@ impl Portrait {
         });
     }
 
-    fn warm_remaining(self: &Rc<Self>) {
-        if document().hidden() || document().ready_state() != "complete" {
-            return;
-        }
-        let save_data = Reflect::get(&window().navigator(), &"connection".into())
-            .ok()
-            .filter(JsValue::is_object)
-            .and_then(|connection| Reflect::get(&connection, &"saveData".into()).ok())
-            .and_then(|flag| flag.as_bool());
-        if save_data != Some(true) {
-            for offset in 1..EXPRESSIONS.len() {
-                self.preload((self.displayed.get() + offset) % EXPRESSIONS.len(), false);
-            }
+    fn warm_next(self: &Rc<Self>) {
+        if ui::can_prefetch()
+            && document().ready_state() == "complete"
+            && !ui::by_id("navCard").has_attribute("aria-busy")
+        {
+            self.preload(self.cursor.get().advance(1).requested, false);
         }
     }
 
@@ -205,6 +198,8 @@ impl Portrait {
             this.announce(false);
             if this.cursor.get().requested != cursor.requested {
                 this.prepare();
+            } else {
+                this.warm_next();
             }
         });
     }
@@ -271,23 +266,11 @@ pub fn mount() {
         });
     }
     let _ = portrait.root.set_attribute("data-ready", "true");
-    let pending = portrait
-        .root
-        .get_attribute("data-pending-clicks")
-        .and_then(|n| n.parse::<usize>().ok())
-        .unwrap_or(0)
-        % EXPRESSIONS.len();
-    let _ = portrait.root.remove_attribute("data-pending-clicks");
-    if pending > 0 {
-        portrait.advance(pending);
-    }
     let active = portrait.clone();
-    listen(&window(), "load", move |_| active.warm_remaining());
+    listen(&window(), "load", move |_| active.warm_next());
     let active = portrait.clone();
-    listen(&document(), "visibilitychange", move |_| {
-        active.warm_remaining()
-    });
-    portrait.warm_remaining();
+    listen(&document(), "visibilitychange", move |_| active.warm_next());
+    portrait.warm_next();
 }
 
 #[cfg(test)]

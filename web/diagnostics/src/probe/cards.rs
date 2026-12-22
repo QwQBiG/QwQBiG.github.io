@@ -103,9 +103,6 @@ impl Probe {
         let home = self.open("/").await?;
         let deadline = self.clock.now() + TIMEOUT;
         while !matches(&home, "html[data-ready=true]") {
-            if matches(&home, "html[data-ready=failed]") {
-                return Err("Home unavailable");
-            }
             self.tick(deadline).await?;
         }
         Ok(home)

@@ -1,17 +1,16 @@
 //! Single-track player. The native media element owns playback, including
-//! any play request made by the first-click handler before WASM was ready.
+//! playback started with native controls while the document was loading.
 mod cache;
 mod playback;
 
 use crate::dom::{by_id, document, listen, window};
 use cache::{prepare, sources};
-use js_sys::Reflect;
 use playback::{Playback, State};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
 };
-use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     AbortController, Event, EventTarget, HtmlInputElement, HtmlMediaElement as Audio,
@@ -21,6 +20,7 @@ use web_sys::{
 struct Player {
     audio: Audio,
     seek: HtmlInputElement,
+    listed_duration: f64,
     preview: Cell<bool>,
     playback: Cell<Playback>,
     warming: RefCell<Option<AbortController>>,
@@ -133,16 +133,20 @@ impl Player {
         });
     }
 
+    fn duration(&self) -> f64 {
+        let duration = self.audio.duration();
+        if duration.is_finite() && duration > 0.0 {
+            duration
+        } else {
+            self.listed_duration
+        }
+    }
+
     fn progress(&self) {
         if document().hidden() {
             return;
         }
-        let duration = self.audio.duration();
-        let length = if duration.is_finite() && duration > 0.0 {
-            duration
-        } else {
-            0.0
-        };
+        let length = self.duration();
         if length == 0.0 {
             self.preview.set(false);
         }
@@ -192,8 +196,7 @@ impl Player {
     }
 
     fn warm(self: &Rc<Self>) {
-        if document().hidden()
-            || document().ready_state() != "complete"
+        if document().ready_state() != "complete"
             || self.audio.preload() != "none"
             || !self.audio.paused()
             || self.audio.current_time() > 0.0
@@ -201,17 +204,13 @@ impl Player {
         {
             return;
         }
-        let connection = Reflect::get(&window().navigator(), &"connection".into()).ok();
         // Short-lived previews can opt out of repeatedly fetching the track.
         let skip_audio = window()
             .frame_element()
             .ok()
             .flatten()
             .is_some_and(|frame| frame.has_attribute("data-defer-audio"));
-        if skip_audio
-            || connection.and_then(|c| Reflect::get(&c, &"saveData".into()).ok())
-                == Some(JsValue::TRUE)
-        {
+        if skip_audio || !ui::can_prefetch() {
             let _ = self.audio.set_attribute("data-music-cache", "deferred");
             return;
         }
@@ -269,21 +268,23 @@ fn observe_title() {
             .class_list()
             .toggle_with_force("can-scroll", overflow);
     };
-    measure();
     let check = Closure::<dyn FnMut()>::new(measure.clone());
     if let Ok(observer) = ResizeObserver::new(check.as_ref().unchecked_ref()) {
         observer.observe(&track);
         observer.observe(&label);
         check.forget();
     } else {
+        measure();
         listen(&window(), "resize", move |_| measure());
     }
 }
 
 pub fn mount() {
+    let seek: HtmlInputElement = by_id("track-position").unchecked_into();
     let player = Rc::new(Player {
         audio: by_id("audio-player").unchecked_into(),
-        seek: by_id("track-position").unchecked_into(),
+        listed_duration: seek.max().parse().unwrap_or_default(),
+        seek,
         preview: Cell::new(false),
         playback: Cell::default(),
         warming: RefCell::new(None),
@@ -326,10 +327,12 @@ pub fn mount() {
         &["input", "change", "pointercancel"],
         |p, e| {
             p.preview.set(e.type_() == "input");
-            let length = p.audio.duration();
-            if e.type_() == "change" && length.is_finite() && length > 0.0 {
+            if e.type_() == "change" {
+                // Before metadata arrives, currentTime sets the start position.
+                // A late cache hit must not replace the selected media.
+                p.cancel_warmup();
                 p.audio
-                    .set_current_time(p.seek.value_as_number().min(length));
+                    .set_current_time(p.seek.value_as_number().min(p.duration()));
             }
             p.progress();
         },
@@ -355,16 +358,32 @@ pub fn mount() {
             p.release_blob();
         }
     });
-    player.on(&window(), &["load", "pageshow"], |p, _| p.warm());
+    // Do not compete with the first card click for several MiB of bandwidth.
+    // A touch tap goes straight to native play() inside the user gesture.
+    let play = by_id("play-btn");
+    player.on(&play, &["pointerenter"], |p, event| {
+        if event
+            .dyn_ref::<web_sys::PointerEvent>()
+            .is_some_and(|ev| ev.pointer_type() == "mouse")
+        {
+            p.warm();
+        }
+    });
+    player.on(&play, &["focus"], |p, _| {
+        if by_id("play-btn").matches(":focus-visible").unwrap_or(false) {
+            p.warm();
+        }
+    });
     player.on(&document(), &["visibilitychange"], |p, _| {
         p.progress();
-        p.warm();
+        if document().hidden() {
+            p.cancel_warmup();
+        }
     });
     player.sync();
     player.progress();
     player.volume();
     observe_title();
-    player.warm();
 }
 
 #[cfg(test)]

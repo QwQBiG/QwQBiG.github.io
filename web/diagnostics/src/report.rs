@@ -29,17 +29,16 @@ pub struct Home {
     pub fcp: Option<u32>,
     pub largest: Option<u32>,
     pub ready: Option<u32>,
-    pub wasm: Option<u32>,
     pub transfer: Option<u32>,
-    pub after_wasm: Option<u32>,
+    pub after_document: Option<u32>,
     pub portrait: Option<u32>,
     pub cutoff: u32,
 }
 
 pub struct Switch {
     pub elapsed: u32,
-    pub request: Option<u32>,
-    pub after_response: Option<u32>,
+    pub wait: Option<u32>,
+    pub lead: Option<u32>,
 }
 
 pub struct CardResult {
@@ -129,7 +128,7 @@ impl Report {
     }
 
     pub fn text(&self, result: &str) -> String {
-        let mut out = format!("iqwqi.win · Speed check v2 · {}\n{result}\n", self.label());
+        let mut out = format!("iqwqi.win · Speed check v3 · {}\n{result}\n", self.label());
         let c = &self.connection;
         let _ = writeln!(
             out,
@@ -159,24 +158,26 @@ impl Report {
             let bytes = h.transfer.map_or_else(|| "—".into(), |n| format!("{n} B"));
             let _ = writeln!(
                 out,
-                "Home WASM · request {} · transferred {bytes} · end to ready {}",
-                ms(h.wasm),
-                ms(h.after_wasm)
+                "Home document · transferred {bytes} · response end to ready {}",
+                ms(h.after_document)
             );
         }
         let _ = writeln!(
             out,
-            "First article ready {}\nNext article · simulated click to frame after content swap (request) · response end to frame",
+            "First article ready {}\nNext article · simulated click to frame after content swap",
             ms(self.reader)
         );
         for (index, sample) in self.switches.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "{}. {} ({}) · {}",
+                "{}. {} · wait {} · after wait {} · prefetch lead {}",
                 index + 1,
                 ms(Some(sample.elapsed)),
-                ms(sample.request),
-                ms(sample.after_response)
+                ms(sample.wait),
+                ms(sample
+                    .wait
+                    .and_then(|wait| sample.elapsed.checked_sub(wait))),
+                ms(sample.lead)
             );
         }
         let _ = writeln!(
@@ -210,14 +211,35 @@ mod tests {
             assert_eq!(report.median(), None);
             report.switches.push(Switch {
                 elapsed,
-                request: None,
-                after_response: None,
+                wait: None,
+                lead: None,
             });
         }
         assert_eq!(report.median(), Some(150));
         let text = report.text("Complete");
-        assert!(text.contains("1. 410 ms (—)"));
+        assert!(text.contains("1. 410 ms · wait — · after wait — · prefetch lead —"));
         assert!(text.contains("slowest 720 ms"));
+    }
+
+    #[test]
+    fn report_distinguishes_a_cached_document_and_a_warm_article_from_missing_data() {
+        let report = Report {
+            home: Some(Home {
+                transfer: Some(0),
+                after_document: Some(43),
+                ..Home::default()
+            }),
+            switches: vec![Switch {
+                elapsed: 127,
+                wait: Some(0),
+                lead: Some(180),
+            }],
+            ..Report::default()
+        };
+        let text = report.text("Complete");
+        assert!(text.contains("Speed check v3"));
+        assert!(text.contains("Home document · transferred 0 B · response end to ready 43 ms"));
+        assert!(text.contains("1. 127 ms · wait 0 ms · after wait 127 ms · prefetch lead 180 ms"));
     }
 
     #[test]

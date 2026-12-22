@@ -65,7 +65,7 @@ jobs:
             grep -Fq 'data-reader' "$page"
           done
           reader=dist/cs/posts/rustseries/rustbasics/index.html
-          for entry in home timer gallery garden calendar profile reading diagnostics; do
+          for entry in gallery garden profile reading diagnostics; do
             page=dist/index.html
             if [ "$entry" = diagnostics ]; then
               page=dist/diagnostics/index.html
@@ -74,17 +74,6 @@ jobs:
               grep -Fq 'id="choices"' "$page"
               grep -Fq 'id="proxy"' "$page"
               test -s dist/cs/posts/webcommentssection/index.html
-            fi
-            if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
-            if [ "$entry" = calendar ]; then
-              page=dist/calendar/index.html
-              css="pkg/$(head -n 1 dist/pkg/calendar.versions)/calendar.css"
-              test -s "dist/$css"
-              grep -Fq "/$css" "$page"
-              grep -Fq 'href="/calendar/"' dist/index.html
-              grep -Fq 'id="calendar-index"' "$page"
-              grep -Fq '"kind":"poem"' "$page"
-              grep -Fq '"url":"/cs/posts/rustseries/rustbasics/"' "$page"
             fi
             if [ "$entry" = garden ]; then
               page=dist/garden/index.html
@@ -142,9 +131,10 @@ jobs:
               exit 1
             fi
           done
-          for page in dist/index.html dist/gallery/index.html; do
-            grep -Fq 'data:application/wasm;base64,' "$page"
-          done
+          grep -Fq 'href="/calendar/"' dist/index.html
+          grep -Fq 'id="calendar-index"' dist/calendar/index.html
+          grep -Fq '"kind":"poem"' dist/calendar/index.html
+          grep -Fq '"url":"/cs/posts/rustseries/rustbasics/"' dist/calendar/index.html
           grep -Fq 'href="/timer/"' dist/index.html
           grep -Fq 'href="/cs/"' dist/index.html
           grep -Fq 'href="/cs/posts/rustseries/rustbasics/"' dist/cs/index.html
@@ -182,7 +172,7 @@ jobs:
             exit 1
           fi
           python3 - <<'PY'
-          import json, re
+          import base64, json, re
           import xml.etree.ElementTree as ET
           from collections import Counter
           from html import unescape
@@ -191,6 +181,17 @@ jobs:
 
           root = Path("dist")
           home = (root / "index.html").read_text()
+          # Inline modules must also be complete and free of local build paths.
+          for route in ("", "calendar", "timer", "gallery"):
+              html = (root / route / "index.html").read_text()
+              modules = re.findall(r"data:application/wasm;base64,([a-zA-Z0-9+/=]+)", html)
+              assert len(modules) == 1, route
+              binary = base64.b64decode(modules[0], validate=True)
+              assert binary.startswith(b"\x00asm\x01\x00\x00\x00"), route
+              for marker in (str(Path.home()) + "/", str(Path.cwd()) + "/", "target/run."):
+                  assert marker.encode() not in binary, route
+              if route != "gallery":
+                  assert "_bg.wasm" not in html, route
           # The mobile check needs five real, consecutive Next links.
           route = "/cs/posts/cppseries/cppbasics/"
           visited = {route}

@@ -275,7 +275,20 @@ pub const HOME_CSS: &str = concat!(
     include_str!("../../../static/styles/foundation/serif.css"),
 );
 
-pub fn page(data: &HomeData, pkg: &str, startup: &str, css: &str, passive: &str) -> Element {
+/// Inert package roots. A visit only requests assets for the chosen link.
+pub struct Destinations<'a> {
+    pub gallery: &'a str,
+    pub reader: &'a crate::assets::ReaderAssets,
+    pub profile: &'a str,
+}
+
+pub fn page(
+    data: &HomeData,
+    pkg: &Destinations<'_>,
+    startup: &str,
+    css: &str,
+    passive: &str,
+) -> Element {
     rsx! {
             head {
                 meta { charset: "utf-8" }
@@ -295,8 +308,6 @@ pub fn page(data: &HomeData, pkg: &str, startup: &str, css: &str, passive: &str)
                 for font in ["home-sans", "home-serif", "home-serif-italic"] {
                     link { rel:"preload", "as":"font", "type":"font/woff2", href:"/fonts/{font}.woff2", "crossorigin":"anonymous" }
                 }
-                link { id: "home-module", rel:"preload", "as":"script", href:"{pkg}/home.js" }
-                link { rel:"preload","as":"fetch","type":"application/wasm","crossorigin":"anonymous", href:"{pkg}/home_bg.wasm" }
                 style { dangerous_inner_html: css }
                 style { id: "passive-mode", media: "all",
                     dangerous_inner_html: passive
@@ -304,7 +315,12 @@ pub fn page(data: &HomeData, pkg: &str, startup: &str, css: &str, passive: &str)
             }
             body { id: "home-return-motion", class: "gradient-bg", "data-home": "",
                 {home(data)}
-                script { "type": "module", dangerous_inner_html: startup }
+                {crate::gallery::thumbnail_template()}
+                script { id: "home-module", "type": "module",
+                    "data-gallery": pkg.gallery, "data-profile": pkg.profile,
+                    "data-reading": "{pkg.reader.reading}", "data-search": "{pkg.reader.search}",
+                    dangerous_inner_html: startup
+                }
             }
     }
 }
@@ -316,6 +332,14 @@ mod tests {
     use anyhow::Result;
     use std::path::Path;
 
+    fn destinations(reader: &crate::assets::ReaderAssets) -> Destinations<'_> {
+        Destinations {
+            gallery: "/wall",
+            reader,
+            profile: "/bio",
+        }
+    }
+
     #[test]
     fn local_library_renders_the_published_homepage() -> Result<()> {
         let data = content::scan(Path::new(content::DEFAULT))?.home;
@@ -323,7 +347,13 @@ mod tests {
         assert!(data.posts + data.poems > 0);
         assert!(post.href.starts_with('/'));
         assert!(data.popular.len() <= 8);
-        let html = dioxus_ssr::render_element(page(&data, "/pkg", "", HOME_CSS, ""));
+        let html = dioxus_ssr::render_element(page(
+            &data,
+            &destinations(&crate::assets::ReaderAssets::fixture()),
+            "",
+            HOME_CSS,
+            "",
+        ));
         assert!(html.contains(&post.href));
         assert!(html.contains("id=\"home-return-motion\""));
         for tag in &data.popular {
@@ -348,7 +378,7 @@ mod tests {
                     href: "/tags/example/".into(),
                 }],
             },
-            "/pkg",
+            &destinations(&crate::assets::ReaderAssets::fixture()),
             "",
             HOME_CSS,
             "",
@@ -360,6 +390,16 @@ mod tests {
         assert!(!html.contains("calendar_bg.wasm"));
         assert!(html.contains("id=\"home-module\""));
         assert!(!html.contains("timer_bg.wasm"));
+        assert!(!html.contains("home.js") && !html.contains("home_bg.wasm"));
+        assert!(!html.contains("rel=\"prefetch\""));
+        for (name, root) in [
+            ("reading", "/pkg/test"),
+            ("search", "/pkg/lookup"),
+            ("profile", "/bio"),
+            ("gallery", "/wall"),
+        ] {
+            assert!(html.contains(&format!("data-{name}=\"{root}\"")));
+        }
         assert_eq!(html.matches("data-stat=").count(), 4);
         for path in [
             "/cs/",
@@ -376,6 +416,8 @@ mod tests {
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);
         assert!(html.contains("portrait-smile.webp"));
         assert!(html.contains("<audio"));
+        assert!(html.contains("0:00 / 3:43"));
+        assert!(html.contains("max=\"223\""));
         assert!(html.contains("&#60;test-tag&#62;"));
         assert!(!html.contains("<test-tag>"));
     }

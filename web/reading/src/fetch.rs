@@ -235,6 +235,31 @@ mod tests {
     }
 
     #[test]
+    fn following_next_preserves_its_read_and_frees_room_for_the_successor() {
+        let reads = Reads::default();
+        let budget = Semaphore::new(2);
+        let (next, permit) = reads.speculative("next", &budget).unwrap();
+        let (hover, other) = reads.speculative("hover", &budget).unwrap();
+        let body = Rc::new("next article".into());
+        let mut lookahead = pin!(reads.run(&next, delayed(&body)));
+        assert!(step(lookahead.as_mut()).is_pending());
+
+        reads.cancel(|read| read.path != "next");
+        let click = reads.foreground("next");
+        assert!(Rc::ptr_eq(&click, &next));
+        assert_eq!(step(pin!(reads.run(&hover, pending()))), Poll::Ready(None));
+        drop(other);
+        assert!(reads.speculative("next", &budget).is_none());
+        assert!(matches!(step(lookahead), Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)));
+        drop(permit);
+        assert!(matches!(
+            step(pin!(reads.run(&click, pending()))),
+            Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)
+        ));
+        assert!(reads.speculative("successor", &budget).is_some());
+    }
+
+    #[test]
     fn cancelled_generation_cannot_capture_or_retire_a_second_visit() {
         let reads = Reads::default();
         let old = reads.foreground("a");

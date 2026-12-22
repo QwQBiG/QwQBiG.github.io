@@ -159,6 +159,9 @@ pub(super) fn calendar() -> Element {
 }
 
 pub(super) fn music() -> Element {
+    // Reserve the player's readout and allow seeking without fetching the track.
+    let seconds = 223;
+    let length = format!("{}:{:02}", seconds / 60, seconds % 60);
     rsx! {
         div {
             class: "home-player-slot order-3 desktop:order-none desktop:col-start-2 desktop:row-start-3 desktop:place-self-start desktop:self-center desktop:translate-x-0 desktop:-translate-y-8",
@@ -280,7 +283,7 @@ pub(super) fn music() -> Element {
                                     id: "time-display",
                                     class: "time-display text-[10px] md:text-sm font-mono flex-shrink-0",
                                     "data-music": "",
-                                    "0:00 / 0:00"
+                                    "0:00 / {length}"
                                 }
                             }
                             div {
@@ -308,7 +311,7 @@ pub(super) fn music() -> Element {
                                     id: "track-position",
                                     "type": "range",
                                     "min": "0",
-                                    "max": "0",
+                                    "max": "{seconds}",
                                     "value": "0",
                                     "step": "1",
                                     "disabled": "true",

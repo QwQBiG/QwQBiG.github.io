@@ -6,7 +6,8 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, IntersectionObserver, IntersectionObserverEntry, IntersectionObserverInit};
 
-use ui::home_date::{Month, date_label, paint_digits};
+mod civil;
+use civil::{Month, date_label, paint_digits};
 
 mod timer;
 
@@ -183,7 +184,6 @@ fn observe(
 pub fn mount() {
     let now = Date::new_0();
     let local = Month::local(&now);
-    let selected = Month::take_selection();
     let days = by_id("calendar-days");
     let label = by_id("clock-date");
     let Some(clock) = label.closest(".clock-widget").ok().flatten() else {
@@ -201,9 +201,9 @@ pub fn mount() {
         let weak = weak.clone();
         RefCell::new(Widgets {
             calendar: Calendar {
-                shown: selected.unwrap_or(local),
+                shown: local,
                 today: (local, now.get_date()),
-                pending: narrow && selected.is_none(),
+                pending: narrow,
             },
             clock: clock.clone(),
             visible: true,
@@ -224,7 +224,7 @@ pub fn mount() {
         state.visible = visible;
         state.sync();
     });
-    if narrow && selected.is_none() {
+    if narrow {
         let w = widgets.clone();
         if !observe(&days, "600px 0px", move |near, observer| {
             if near {

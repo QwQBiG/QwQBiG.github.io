@@ -37,7 +37,9 @@ Check free space and the output location before compiling. Use the scripts so ea
 
 Open `/diagnostics/` in a fresh private session for each network. Select Wi-Fi or 5G and mark any proxy manually. Keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.
 
-**Reading** samples paints until 1.2 seconds after the home module is ready. The check page may warm the connection, so its setup times are reported separately. Each simulated Next click runs until one frame after the article changes. The report also shows the interval from response completion to that frame when available. A full reload interrupts the series.
+**Reading** samples paints until 1.2 seconds after the home module is ready. The check page may warm the connection, so its setup times are reported separately. Version 3 measures the homepage document including its inline WebAssembly.
+
+Each simulated Next click runs until one frame after the article changes. *Prefetch lead* measures how early the request started. *Wait* counts only time spent waiting for the response after the click. It can be zero when the next article is already available. *After wait* covers the rest of the switch through the sampled frame. A full reload interrupts the series.
 
 **[Home cards](https://iqwqi.win/diagnostics/#cards)** opens a fresh homepage for each selected control. Choose one card to isolate it or repeat the same selection across networks. Timing includes the exit animation and ends one frame after the destination is ready. Destination TTFB and FCP start at navigation. Shared files may be cached. The gallery loads photos, while music preloading is paused for this check.
 
