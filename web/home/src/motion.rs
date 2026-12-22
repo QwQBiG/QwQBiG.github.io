@@ -13,6 +13,8 @@ use web_sys::{
 
 use ui::{angle, query, relative};
 
+mod dock;
+
 struct Ring {
     el: HtmlElement,
     touch: bool,
@@ -135,9 +137,8 @@ fn set_siblings_inert(inert: bool) {
 
 fn reset_nav() {
     let nav = by_id("navCard");
-    let _ = nav
-        .class_list()
-        .remove_2("nav-card-layout-change", "gpu-accelerated");
+    let _ = nav.class_list().remove_1("nav-card-layout-change");
+    let _ = nav.remove_attribute("data-docking");
     let _ = nav.remove_attribute("aria-busy");
     set_siblings_inert(false);
     let _ = by_id("home-cards")
@@ -217,18 +218,8 @@ fn navigation(reduced: MediaQueryList) {
         if destination.borrow_mut().replace(link.href()).is_some() {
             return;
         }
-        let nav = by_id("navCard");
-        if query("(width < 924px)").matches() {
-            let _ = by_id("home-cards").style().set_property(
-                "--home-nav-slot-height",
-                &format!("{}px", nav.offset_height()),
-            );
-        }
+        let delay = dock::start();
         set_siblings_inert(true);
-        let _ = nav.set_attribute("aria-busy", "true");
-        let _ = nav
-            .class_list()
-            .add_2("nav-card-layout-change", "gpu-accelerated");
         // A cached page may resume timers scheduled on a previous visit.
         let id = visit.get();
         let current = visit.clone();
@@ -240,11 +231,6 @@ fn navigation(reduced: MediaQueryList) {
                 let _ = window().location().set_href(&url);
             }
         });
-        let delay = if query("(pointer: coarse)").matches() {
-            650
-        } else {
-            750
-        };
         let _ = window()
             .set_timeout_with_callback_and_timeout_and_arguments_0(go.unchecked_ref(), delay);
         let current = visit.clone();
@@ -255,48 +241,13 @@ fn navigation(reduced: MediaQueryList) {
         });
         let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(
             restore.unchecked_ref(),
-            delay + 3000,
+            delay + 12_000,
         );
     });
 }
 
-// The incoming timer link sets the hash before this document exists. Keep
-// the compact first frame from startup, then restore the resting card once.
-fn return_home(reduced: &MediaQueryList) {
-    let root = document().document_element().unwrap();
-    if !root.has_attribute("data-home-return-motion") {
-        return;
-    }
-    if let Ok(history) = window().history() {
-        let url = window().location().href().unwrap_or_default();
-        if let Some(clean) = url.strip_suffix("#home-return-motion") {
-            let _ = history.replace_state_with_url(
-                &history.state().unwrap_or_default(),
-                "",
-                Some(clean),
-            );
-        }
-    }
-    if reduced.matches() {
-        let _ = root.remove_attribute("data-home-return-motion");
-        return;
-    }
-    let frame = Closure::once_into_js(move || {
-        let restore = Closure::once_into_js(move || {
-            let nav = by_id("navCard");
-            let _ = nav.set_attribute("data-home-return-reset", "");
-            let _ = root.remove_attribute("data-home-return-motion");
-            let _ = nav.offset_width();
-            let _ = nav.remove_attribute("data-home-return-reset");
-        });
-        let _ = window().request_animation_frame(restore.unchecked_ref());
-    });
-    let _ = window().request_animation_frame(frame.unchecked_ref());
-}
-
 pub fn mount() {
     let reduced = query("(prefers-reduced-motion: reduce)");
-    return_home(&reduced);
     ring(&reduced);
     ui::tilt_cards();
     navigation(reduced);

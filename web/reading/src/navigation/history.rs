@@ -209,8 +209,17 @@ fn push_visit(path: &str, id: u32) -> Result<(), JsValue> {
 
 pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
     let page = Page::parse(path, text, id)?;
-    push_visit(path, id).ok()?;
-    page.activate()
+    super::transition::present(move || {
+        // An intervening click, Back or pagehide invalidates this snapshot.
+        if super::INTENT.get() != id {
+            return;
+        }
+        let target = page.path.clone();
+        if push_visit(&target, id).is_err() || page.activate().is_none() {
+            let _ = window().location().assign(&target);
+        }
+    });
+    Some(())
 }
 
 pub(super) fn is_current(path: &str) -> bool {

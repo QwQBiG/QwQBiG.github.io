@@ -103,9 +103,6 @@ pub fn mount() -> Result<(), JsValue> {
     element(&doc, "clock-date").set_text_content(Some(&date_label(&now)));
     audio.set_controls(false);
     fallback.set_media("not all");
-    if window.location().hash().as_deref() == Ok("#home-return-motion") {
-        let _ = root.set_attribute("data-home-return-motion", "1");
-    }
 
     let page = doc.clone();
     let finish = move |error: Option<JsValue>| {
@@ -113,7 +110,6 @@ pub fn mount() -> Result<(), JsValue> {
         if let Some(err) = error {
             audio.set_controls(true);
             fallback.set_media("all");
-            let _ = root.remove_attribute("data-home-return-motion");
             let _ = root.set_attribute("data-ready", "failed");
             web_sys::console::error_1(&err);
         }

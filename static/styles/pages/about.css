@@ -71,7 +71,7 @@
   .inscription:hover, .liner p a:hover { color: #883978; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body:has(.folio) { animation: none; background-position: 55% 50%; }
+  body:has(.folio)::before { background-position: 55% 50%; }
   html:has(.folio) { scroll-behavior: auto; }
 }
 @media (max-width: 1000px) {

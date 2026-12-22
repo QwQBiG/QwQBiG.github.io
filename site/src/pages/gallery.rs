@@ -165,7 +165,6 @@ pub fn page(pkg: &str, layout: &str) -> Element {
         body { class: "site-page-shell gradient-bg",
             {crate::timer::floating_nav("")}
             main { class: "gallery-main flex-1 h-screen relative overflow-hidden",
-                div { class: "absolute inset-0 gradient-bg -z-10" }
                 div { class: "photo-wall", "data-photo-wall": "",
                     for (index, photo) in photos.iter().enumerate() {
                         {card(photo, index, count)}
@@ -282,7 +281,7 @@ mod tests {
         assert_eq!(html.matches("class=\"photo-card\"").count(), manifest.len());
         assert_eq!(html.matches("imagesrcset=").count(), 1);
         assert_eq!(html.matches("<dialog ").count(), 1);
-        assert!(html.contains("href=\"/#home-return-motion\""));
+        assert!(html.contains("href=\"/\" data-home-return-link"));
         assert!(
             html.find("place_cards()").unwrap() < html.find("src=\"/pkg/gallery.js\"").unwrap()
         );

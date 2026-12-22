@@ -386,10 +386,6 @@ body {
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  transform: translateZ(0);
-}
-body:has(#navCard.nav-card-layout-change) {
-  transform: none;
 }
 @media(width<924px) {
   #home-cards[data-home]:has(>#navCard.nav-card-layout-change):after {
@@ -402,9 +398,6 @@ body:has(#navCard.nav-card-layout-change) {
 @media(hover:none)and (pointer:coarse) {
   [data-home] {
     touch-action: manipulation;
-  }
-  .gradient-bg[data-home] {
-    animation-duration: 20s;
   }
   .min-h-screen[data-home] {
     -webkit-overflow-scrolling: touch;
@@ -567,257 +560,98 @@ body:has(#navCard.nav-card-layout-change) {
     animation-play-state: paused;
   }
 }
-.gpu-accelerated[data-home] {
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  perspective: 1000px;
-}
-#navCard[data-home].nav-card-layout-change .glass-card[data-home] {
-  animation: navCardPadding .7s cubic-bezier(.34,1.56,.64,1) forwards;
-  will-change: padding;
-}
-@keyframes navCardPadding {
-  0% {
-    padding: 1.25rem;
-  }
-  50% {
-    padding: .6rem;
-  }
-  to {
-    padding: .75rem;
-  }
-}
-.nav-card-layout-change[data-home] .nav-container[data-home] {
-  animation: navLayoutElastic .65s cubic-bezier(.34,1.56,.64,1) forwards;
-  will-change: flex-direction,gap;
-}
-@keyframes navLayoutElastic {
-  0% {
-    flex-direction: column;
-    gap: 1rem;
-  }
-  35% {
-    flex-direction: column;
-    gap: .3rem;
-  }
-  55% {
-    flex-direction: row;
-    gap: .7rem;
-  }
-  75% {
-    flex-direction: row;
-    gap: .35rem;
-  }
-  to {
-    flex-direction: row;
-    gap: .5rem;
-  }
-}
-.nav-card-layout-change[data-home] .nav-avatar[data-home] {
-  animation: navAvatarElastic .6s cubic-bezier(.34,1.56,.64,1) forwards;
-  will-change: width,height,transform;
-}
-@keyframes navAvatarElastic {
-  0% {
-    width: 3.5rem;
-    height: 3.5rem;
-    transform: rotate(0) scale(1);
-  }
-  25% {
-    width: 3.5rem;
-    height: 3.5rem;
-    transform: rotate(-8deg) scale(1.05);
-  }
-  45% {
-    width: 2.2rem;
-    height: 2.2rem;
-    transform: rotate(4deg) scale(.95);
-  }
-  65% {
-    width: 1.95rem;
-    height: 1.95rem;
-    transform: rotate(-1deg) scale(1.02);
-  }
-  to {
-    width: 2rem;
-    height: 2rem;
-    transform: rotate(0) scale(1);
-  }
-}
-.nav-card-layout-change[data-home] .nav-avatar[data-home] img[data-home] {
-  animation: navAvatarRadius .8s cubic-bezier(.68,-.55,.265,1.55) forwards;
-}
-@keyframes navAvatarRadius {
-  0% {
-    border-radius: .75rem;
-  }
-  to {
-    border-radius: .5rem;
-  }
-}
-.nav-card-layout-change[data-home] .nav-avatar[data-home] .absolute[data-home] {
-  animation: navStatusElastic .8s cubic-bezier(.68,-.55,.265,1.55) forwards;
-}
-@keyframes navStatusElastic {
-  0% {
-    width: .875rem;
-    height: .875rem;
-  }
-  to {
-    width: .625rem;
-    height: .625rem;
-  }
-}
-#navCard[data-home].nav-card-layout-change .nav-links[data-home] {
-  animation: navLinksElastic .55s cubic-bezier(.34,1.56,.64,1) forwards;
-  will-change: flex-direction,gap,opacity;
-}
-@keyframes navLinksElastic {
-  0% {
-    flex-direction: column;
-    gap: .5rem;
-    opacity: 1;
-  }
-  25% {
-    flex-direction: column;
-    gap: .15rem;
-    opacity: .85;
-  }
-  45% {
-    flex-direction: row;
-    gap: .4rem;
-    opacity: .92;
-  }
-  to {
-    flex-direction: row;
-    gap: .25rem;
-    opacity: 1;
-  }
-}
-#navCard[data-home].nav-card-layout-change .nav-link[data-home] {
-  animation: navLinkElastic .6s cubic-bezier(.34,1.56,.64,1) forwards;
-  will-change: width,height,padding,border-radius,transform;
-}
-@keyframes navLinkElastic {
-  0% {
-    width: auto;
-    height: auto;
-    padding: .5rem 1rem;
-    border-radius: .75rem;
-    transform: translate(0) scale(1);
-  }
-  25% {
-    width: auto;
-    height: auto;
-    padding: .35rem .5rem;
-    border-radius: .6rem;
-    transform: translate(-4px) scale(.98);
-  }
-  45% {
-    width: 2.2rem;
-    height: 2.2rem;
-    padding: 0;
-    border-radius: .55rem;
-    transform: translate(2px) scale(1.03);
-  }
-  65% {
-    width: 1.95rem;
-    height: 1.95rem;
-    transform: translate(-1px) scale(.99);
-  }
-  to {
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border-radius: .5rem;
-    justify-content: center;
-    transform: translate(0) scale(1);
-  }
-}
-#navCard[data-home].nav-card-layout-change .nav-link[data-home] span[data-home] {
-  animation: navTextFade .6s cubic-bezier(.4,0,.2,1) forwards;
-}
-@keyframes navTextFade {
-  0% {
-    opacity: 1;
-    max-width: 100px;
-    margin-left: .5rem;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: .5;
-    max-width: 50px;
-    margin-left: .25rem;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 0;
-    max-width: 0;
-    margin-left: 0;
-    transform: translateY(-5px);
-    display: none;
-  }
-}
-html[data-home-return-motion] #navCard[data-home] {
-  position: fixed!important;
-  top: 16px!important;
-  left: 16px!important;
-  z-index: 9999!important;
-  transform: none!important;
-  transition: none!important;
-}
-html[data-home-return-motion] #navCard[data-home] .glass-card[data-home] {
-  padding: .75rem!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-container[data-home] {
-  flex-direction: row!important;
-  gap: .5rem!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-avatar[data-home] {
-  width: 2rem!important;
-  height: 2rem!important;
-  transform: none!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-avatar[data-home] img[data-home] {
-  border-radius: .5rem!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-avatar[data-home] .absolute[data-home] {
-  width: .625rem!important;
-  height: .625rem!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-links[data-home] {
-  flex-direction: row!important;
-  gap: .25rem!important;
-  opacity: 1!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-link[data-home] {
-  width: 2rem!important;
-  height: 2rem!important;
-  padding: 0!important;
-  border-radius: .5rem!important;
-  justify-content: center!important;
-}
-html[data-home-return-motion] #navCard[data-home] .nav-link[data-home] span[data-home] {
-  display: none!important;
-}
-#navCard[data-home][data-home-return-reset] [data-home] {
-  transition: none!important;
-}
-
-/* A normal link remains usable if the optional interaction bundle is unavailable. */
+/* The dock uses the same geometry as the inner pages. Switch layout once,
+   then interpolate each icon from its actual position on the home card. */
 #navCard.nav-card-layout-change {
+  --dock-ease: cubic-bezier(.22,.85,.25,1);
   position: fixed;
-  top: 16px;
-  left: 16px;
+  inset: 1rem auto auto 1rem;
   z-index: 9999;
-  transform: translateZ(0);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  transform: none;
+  transition: none;
 }
-/* Keep each card's layout transform while the navigation bar takes over. */
-#home-cards:has(> #navCard.nav-card-layout-change) > :not(#navCard) {
+#navCard.nav-card-layout-change .glass-card {
+  padding: .75rem;
+  max-width: none;
+  transform: none !important;
+  transition: none;
+}
+#navCard.nav-card-layout-change .nav-container {
+  flex-direction: row;
+  align-items: center;
+  gap: .5rem;
+}
+#navCard.nav-card-layout-change .nav-avatar {
+  width: 2rem;
+  height: 2rem;
+  transform: none;
+}
+#navCard.nav-card-layout-change .nav-avatar img { border-radius: .5rem; }
+#navCard.nav-card-layout-change .nav-avatar .absolute { width: .625rem; height: .625rem; }
+#navCard.nav-card-layout-change .nav-links { flex-direction: row; gap: .25rem; }
+#navCard.nav-card-layout-change .nav-link {
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+  transition: none;
+}
+#navCard.nav-card-layout-change .nav-link span {
+  position: absolute;
+  left: 2rem;
   opacity: 0;
-  scale: .97;
-  transition: opacity .25s cubic-bezier(.4,0,.2,1), scale .25s cubic-bezier(.4,0,.2,1);
+  white-space: nowrap;
 }
+@media (width < 21.625rem) {
+  #navCard.nav-card-layout-change .glass-card { padding-inline: .5rem; }
+  #navCard.nav-card-layout-change .nav-links { gap: 1px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #navCard[data-docking="move"] {
+    animation: dock-travel var(--dock-time) var(--dock-ease);
+  }
+  #navCard[data-docking="move"] .glass-card {
+    animation: dock-glass var(--dock-time) var(--dock-ease);
+  }
+  #navCard[data-docking="move"] :is(.nav-avatar,.nav-link) {
+    animation: dock-icon var(--dock-time) var(--dock-ease);
+  }
+  #navCard[data-docking="move"] .nav-avatar img {
+    animation: dock-avatar var(--dock-time) ease;
+  }
+  #navCard[data-docking="move"] .nav-link span { animation: dock-label 110ms ease-out; }
+  #navCard[data-docking="appear"] { animation: dock-appear .25s ease-out; }
+
+  /* Full navigations can lose both snapshots on touch screens. Blend back
+     to the incoming document's initial gradient while the dock moves. */
+  body.gradient-bg:has(#navCard[data-docking])::after {
+    content: "";
+    animation: settle-backdrop .26s ease-out;
+  }
+  /* Don't strand visitors on an empty gradient during slow navigations. */
+  #home-cards:has(> #navCard.nav-card-layout-change) > :not(#navCard) {
+    opacity: .42;
+    scale: .97;
+    transition: opacity .42s ease, scale .42s ease;
+  }
+}
+@keyframes settle-backdrop { from { opacity: 0; } }
+@keyframes dock-travel { from { translate: var(--dock-offset); } }
+@keyframes dock-icon { from { translate: var(--icon-offset); } }
+@keyframes dock-glass {
+  from { width: var(--from-w); height: var(--from-h); }
+  to { width: var(--to-w); height: var(--to-h); }
+}
+@keyframes dock-avatar {
+  from { scale: 1.75; }
+  52% { scale: .94; rotate: -5deg; }
+  76% { scale: 1.04; rotate: 2deg; }
+}
+@keyframes dock-label { from { opacity: 1; } }
+@keyframes dock-appear { from { opacity: 0; translate: 0 -6px; } }
 [data-ready="failed"] .music-bar[hidden],
 [data-ready="failed"] .portrait-expression-button[hidden] {
   display: none;

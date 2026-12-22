@@ -1,11 +1,25 @@
-/* Keep the home selector as specific as its touch rule. */
-.gradient-bg[data-home],
-.gradient-bg {
-  background: linear-gradient(135deg, #cdb4db, #ffc8dd, #ffafcc, #bde0fe, #a2d2ff);
-  background-size: 400% 400%;
-  animation: gradientShift 15s ease infinite;
+/* The viewport owns the gradient. An article's height and scroll offset must
+   not change the colour under the glass when the reader swaps documents. */
+body.gradient-bg {
+  isolation: isolate;
+  background-color: #f7d7e6;
+}
+body.gradient-bg::before { content: ""; }
+body.gradient-bg::before,
+body.gradient-bg[data-home]::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(135deg, #cdb4db, #ffc8dd, #ffafcc, #bde0fe, #a2d2ff) 0% 50% / 400% 400%;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  body.gradient-bg::before { animation: gradientShift 15s ease infinite; }
+  @media (hover: none) and (pointer: coarse) {
+    body.gradient-bg::before { animation-duration: 20s; }
+  }
+}
 @keyframes gradientShift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

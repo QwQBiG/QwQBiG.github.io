@@ -107,7 +107,7 @@ pub fn mount() {
         if let Some(observer) = slot {
             observer.disconnect();
             if let Ok(links) = document().query_selector_all(
-                "#poem-list a.poem, .post-preview, .series-overview, .archive-item",
+                "#poem-list a.poem, .post-preview, .series-overview, .archive-item, [data-post-navigation] a[rel=next]",
             ) {
                 for i in 0..links.length().min(2) {
                     if let Some(link) = links.item(i) {

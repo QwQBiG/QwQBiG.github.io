@@ -27,13 +27,30 @@
     inset 0 -1px 1px rgb(255 255 255 / 40%);
 }
 
+/* Only the smooth gradient sits behind the long outer article panels.
+   Keep blur on overlapping surfaces such as the floating navigation. */
+[data-reader] article > .glass-container {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Only the in-place reader uses snapshots. Keep the old page opaque
+   while the new content settles over it. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root) { animation-duration: 180ms; }
+  ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: reveal-page 180ms ease-out both;
+  }
+}
+@keyframes reveal-page { from { opacity: 0; } to { opacity: 1; } }
 [data-reader]:focus { outline: none; }
 @media (hover: hover) and (pointer: fine) {
   .nav-link-item.is-active:hover > svg { color: var(--color-primary-dark); }
 }
 @media (prefers-reduced-motion: reduce) {
   html, html.scroll-smooth { scroll-behavior: auto; }
-  .gradient-bg { animation: none; }
 }
 
 /* Markdown表格样式 - 粉紫主题 */
