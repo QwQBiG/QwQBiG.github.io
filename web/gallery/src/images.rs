@@ -220,27 +220,36 @@ impl Candidate {
     }
 }
 
-// Lower ranks win. Ties follow the original order around the ellipse.
-fn rank(thumb: Option<bool>, open: bool, overdue: bool) -> Option<u8> {
+// Lower ranks win. A missed entrance deadline only promotes a pending
+// thumbnail when speculative downloads are allowed.
+fn rank(thumb: Option<bool>, preheat: bool, overdue: bool) -> Option<u8> {
     match thumb {
         Some(false) => Some(0),
+        _ if !preheat => None,
         None if overdue => Some(0),
-        _ if open => Some(1),
-        _ => None,
+        _ => Some(1),
     }
 }
 
 fn pump() {
-    if STOPPED.get() {
+    if STOPPED.get() || document().hidden() {
         return;
     }
+    let preheat = OPEN.get() && ui::can_prefetch();
+    let overdue = OVERDUE.get();
     while let Some(permit) = BACKGROUND.try_acquire(1) {
         let next = photos()
             .iter()
             .enumerate()
             .filter(|(_, p)| p.preview.0.borrow().is_none())
             .filter_map(|(i, p)| {
-                rank(p.thumbnail.outcome(), OPEN.get(), OVERDUE.get()).map(|r| (r, i))
+                let thumb = p.thumbnail.outcome();
+                // A timeout can finish the job while the browser still has a
+                // request in flight. Its eventual load/error will pump again.
+                if !preheat && thumb == Some(false) && !p.thumb.complete() {
+                    return None;
+                }
+                rank(thumb, preheat, overdue).map(|r| (r, i))
             })
             .min();
         let Some((_, index)) = next else { break };
@@ -316,6 +325,10 @@ pub(super) fn install(root: HtmlElement) {
             (DEADLINE - elapsed).max(0),
         )
         .ok();
+    // Keep in-flight jobs and their waiters intact across tab and history
+    // changes. Only unstarted candidates can take a new permit on resume.
+    listen(&document(), "visibilitychange", |_| pump());
+    listen(&window(), "pageshow", |_| pump());
     listen(&window(), "pagehide", move |e| {
         if e.dyn_ref::<PageTransitionEvent>()
             .is_some_and(|e| e.persisted())
@@ -404,5 +417,14 @@ mod tests {
         assert_eq!(rank(Some(false), false, false), Some(0));
         assert!(rank(None, true, true) < rank(Some(true), true, true));
         assert_eq!(rank(None, true, false), rank(Some(true), true, false));
+    }
+
+    #[test]
+    fn constrained_links_only_recover_failed_thumbnails_even_after_the_deadline() {
+        for overdue in [false, true] {
+            assert_eq!(rank(None, false, overdue), None);
+            assert_eq!(rank(Some(true), false, overdue), None);
+            assert_eq!(rank(Some(false), false, overdue), Some(0));
+        }
     }
 }
