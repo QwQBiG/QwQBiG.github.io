@@ -28,7 +28,7 @@ fn icon_positions(nav: &HtmlElement) -> Vec<(HtmlElement, (f64, f64))> {
         .collect()
 }
 
-pub(super) fn start() -> i32 {
+pub(super) fn start(returning: bool) -> i32 {
     let nav = by_id("navCard");
     let from = nav
         .first_element_child()
@@ -48,7 +48,11 @@ pub(super) fn start() -> i32 {
             &format!("{}px", nav.offset_height()),
         );
     }
-    let _ = nav.set_attribute("aria-busy", "true");
+    if returning {
+        let _ = nav.set_attribute("data-returning", "");
+    } else {
+        let _ = nav.set_attribute("aria-busy", "true");
+    }
     let _ = nav.class_list().add_1("nav-card-layout-change");
     let Some(origins) = origins else {
         // A clock or calendar tap may start several screens away from the nav.

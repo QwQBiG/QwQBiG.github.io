@@ -31,6 +31,7 @@ pub fn page(pkg: &str, index: &str) -> Element {
             meta { name: "description", content: "Explore posts and poems by date, or open the calendar for a daily verse." }
             link { rel: "canonical", href: "https://iqwqi.win/calendar/" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             link { rel: "stylesheet", href: "{pkg}/calendar.css" }
             link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/calendar_bg.wasm" }
             for font in ["home-sans", "home-serif-italic", "cormorant-garamond-italic-latin"] {

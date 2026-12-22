@@ -1,0 +1,5 @@
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(:active-view-transition-type(site)) {
+    @view-transition { navigation: auto; types: site; }
+  }
+}

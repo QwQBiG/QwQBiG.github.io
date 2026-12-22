@@ -1,5 +1,7 @@
 //! Sent with the HTML. A click must reach play() in the original gesture,
 //! even when the main WebAssembly request is still pending.
+mod navigation;
+
 use js_sys::{Date, Promise};
 use ui::home_date::{Month, date_label, paint_digits};
 use wasm_bindgen::{JsCast, prelude::*};
@@ -103,6 +105,7 @@ pub fn mount() -> Result<(), JsValue> {
     element(&doc, "clock-date").set_text_content(Some(&date_label(&now)));
     audio.set_controls(false);
     fallback.set_media("not all");
+    navigation::install();
 
     let page = doc.clone();
     let finish = move |error: Option<JsValue>| {

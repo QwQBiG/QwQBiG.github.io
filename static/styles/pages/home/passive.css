@@ -17,3 +17,18 @@
   width: 100%;
   max-width: 100%;
 }
+/* Reserve the widget rows during startup so Back can restore a deep scroll.
+   Keep the compact links if scripts are disabled or the player fails. */
+@media (scripting: enabled) and (width < 924px) {
+  body:not([data-entered]) {
+    & :is(.calendar-weekdays, .calendar-days) {
+      display: grid !important;
+      visibility: hidden;
+    }
+    & .clock-widget > div:not(.absolute) {
+      display: flex !important;
+      visibility: hidden;
+    }
+    & .clock-widget::after { position: absolute; }
+  }
+}
