@@ -78,7 +78,11 @@ fn build() -> Result<()> {
     pages::projects::publish(&projects, &reading_pkg)?;
     search::publish(&posts, &poems, &projects, &reading_pkg)?;
     let tag_pages = browse::publish(&posts, &poems, &reading_pkg)?;
-    articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages)?;
+    let reader_runtime = reader::Runtime {
+        css: &std::fs::read_to_string(format!("dist{}/reading.css", reading_pkg.reading))?,
+        module: &assets::startup(&input, "reading")?,
+    };
+    articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages, &reader_runtime)?;
     poetry::publish(&poems, &hidden.poems, &reading_pkg)?;
     let index = calendar_index::encode(&posts, &poems)?;
     standalone(

@@ -21,6 +21,7 @@ dioxus-ssr = "0.7"
 serde.workspace = true
 serde-saphyr = "3"
 serde_json.workspace = true
+flate2 = "1"
 walkdir = "3"
 percent-encoding = "2"
 anyhow = "1"

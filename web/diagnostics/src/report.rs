@@ -10,7 +10,7 @@ pub struct Report {
     pub cards: Vec<CardResult>,
     pub connection: Connection,
     pub home: Option<Home>,
-    pub reader: Option<u32>,
+    pub reader: Option<ArticleLoad>,
     pub switches: Vec<Switch>,
     pub frames: Frames,
     pub comments: Option<u32>,
@@ -35,7 +35,15 @@ pub struct Home {
     pub cutoff: u32,
 }
 
+pub struct ArticleLoad {
+    pub ready: u32,
+    pub ttfb: Option<u32>,
+    pub fcp: Option<u32>,
+    pub transfer: Option<u32>,
+}
+
 pub struct Switch {
+    pub bundled: bool,
     pub elapsed: u32,
     pub wait: Option<u32>,
     pub lead: Option<u32>,
@@ -128,7 +136,7 @@ impl Report {
     }
 
     pub fn text(&self, result: &str) -> String {
-        let mut out = format!("iqwqi.win · Speed check v3 · {}\n{result}\n", self.label());
+        let mut out = format!("iqwqi.win · Speed check v4 · {}\n{result}\n", self.label());
         let c = &self.connection;
         let _ = writeln!(
             out,
@@ -162,22 +170,35 @@ impl Report {
                 ms(h.after_document)
             );
         }
-        let _ = writeln!(
-            out,
-            "First article ready {}\nNext article · simulated click to frame after content swap",
-            ms(self.reader)
-        );
+        if let Some(reader) = &self.reader {
+            let bytes = reader
+                .transfer
+                .map_or_else(|| "—".into(), |n| format!("{n} B"));
+            let _ = writeln!(
+                out,
+                "First article ready {} ms · TTFB {} · FCP {} · document {bytes}",
+                reader.ready,
+                ms(reader.ttfb),
+                ms(reader.fcp)
+            );
+        }
+        out.push_str("Next article · simulated click to frame after content swap\n");
         for (index, sample) in self.switches.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "{}. {} · wait {} · after wait {} · prefetch lead {}",
+                "{}. {} · wait {} · after wait {} · prefetch lead {}{}",
                 index + 1,
                 ms(Some(sample.elapsed)),
                 ms(sample.wait),
                 ms(sample
                     .wait
                     .and_then(|wait| sample.elapsed.checked_sub(wait))),
-                ms(sample.lead)
+                ms(sample.lead),
+                if sample.bundled {
+                    " · included with article"
+                } else {
+                    ""
+                }
             );
         }
         let _ = writeln!(
@@ -210,6 +231,7 @@ mod tests {
         for elapsed in [410, 90, 720, 75, 150] {
             assert_eq!(report.median(), None);
             report.switches.push(Switch {
+                bundled: false,
                 elapsed,
                 wait: None,
                 lead: None,
@@ -230,6 +252,7 @@ mod tests {
                 ..Home::default()
             }),
             switches: vec![Switch {
+                bundled: false,
                 elapsed: 127,
                 wait: Some(0),
                 lead: Some(180),
@@ -237,9 +260,35 @@ mod tests {
             ..Report::default()
         };
         let text = report.text("Complete");
-        assert!(text.contains("Speed check v3"));
+        assert!(text.contains("Speed check v4"));
         assert!(text.contains("Home document · transferred 0 B · response end to ready 43 ms"));
         assert!(text.contains("1. 127 ms · wait 0 ms · after wait 127 ms · prefetch lead 180 ms"));
+    }
+
+    #[test]
+    fn the_first_switch_can_use_a_bundled_article_without_a_request() {
+        let report = Report {
+            reader: Some(ArticleLoad {
+                ready: 123,
+                ttfb: Some(100),
+                fcp: Some(115),
+                transfer: Some(987),
+            }),
+            switches: vec![Switch {
+                elapsed: 50,
+                bundled: true,
+                wait: Some(0),
+                lead: None,
+            }],
+            ..Report::default()
+        };
+        let text = report.text("Complete");
+        assert!(
+            text.contains("First article ready 123 ms · TTFB 100 ms · FCP 115 ms · document 987 B")
+        );
+        assert!(
+            text.contains("wait 0 ms · after wait 50 ms · prefetch lead — · included with article")
+        );
     }
 
     #[test]

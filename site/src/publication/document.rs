@@ -80,6 +80,16 @@ fn destination(path: &str) -> Result<PathBuf> {
     Ok(file)
 }
 
+pub(crate) fn article_payload(path: &str) -> Result<PathBuf> {
+    ensure!(path.starts_with("/cs/posts/"), "expected an article path");
+    let file = destination(path)?.with_file_name("reader.json");
+    ensure!(
+        !file.is_symlink(),
+        "unexpected reader payload symlink in {path}"
+    );
+    Ok(file)
+}
+
 pub(crate) fn render(path: &str, page: Element) -> Result<()> {
     let file = destination(path)?;
     let fonts = if path == "/friends/" {

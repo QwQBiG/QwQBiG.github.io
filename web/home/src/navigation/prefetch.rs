@@ -8,6 +8,7 @@ pub(super) fn section(path: &str) -> Option<&'static str> {
     match path {
         "/timer/" => Some("timer"),
         "/calendar/" => Some("calendar"),
+        _ if path.starts_with("/cs/posts/") => Some("article"),
         "/gallery/" => Some("gallery"),
         "/about/" => Some("profile"),
         "/search/" => Some("search"),
@@ -75,13 +76,13 @@ pub(super) fn prepare(url: &str, section: &str) {
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
     let _ = group.set_attribute("data-url", url);
-    let inline = matches!(section, "timer" | "calendar");
+    let inline = matches!(section, "timer" | "calendar" | "article");
     if section == "search" {
         // Search mounts inside the reader and uses its own index.
         module(&group, "reading");
         hint(&group, "/posts.json", true);
     }
-    // The timer and calendar already contain their complete application.
+    // Articles, the timer and calendar already contain their complete application.
     if inline {
         hint(&group, url, false);
     } else {
@@ -121,7 +122,6 @@ mod tests {
     fn only_home_destinations_select_an_entry() {
         for path in [
             "/cs/",
-            "/cs/posts/post/",
             "/tags/c%2B%2B/",
             "/projects/",
             "/poetry/",
@@ -130,6 +130,7 @@ mod tests {
         ] {
             assert_eq!(section(path), Some("reading"));
         }
+        assert_eq!(section("/cs/posts/post/"), Some("article"));
         assert_eq!(section("/about/"), Some("profile"));
         assert_eq!(section("/search/"), Some("search"));
         for path in [

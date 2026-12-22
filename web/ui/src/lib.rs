@@ -132,3 +132,33 @@ pub fn can_prefetch() -> bool {
     read("saveData").and_then(|v| v.as_bool()) != Some(true)
         && !matches!(network.as_deref(), Some("slow-2g" | "2g"))
 }
+
+/// Public URLs stay stable. Only technical articles have a smaller document
+/// for transitions once the reading module is running.
+pub fn reader_resource(path: &str) -> String {
+    if path.starts_with("/cs/posts/") && path.len() > "/cs/posts/".len() && path.ends_with('/') {
+        format!("{path}reader.json")
+    } else {
+        path.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reader_resource;
+
+    #[test]
+    fn only_article_directories_have_payloads() {
+        let path = "/cs/posts/notes/%E7%AC%94/";
+        assert_eq!(reader_resource(path), format!("{path}reader.json"));
+        for other in [
+            "/cs/",
+            "/cs/posts/",
+            "/search/",
+            "/poetry/posts/a/",
+            "/cs/posts/a/reader.json",
+        ] {
+            assert_eq!(reader_resource(other), other);
+        }
+    }
+}

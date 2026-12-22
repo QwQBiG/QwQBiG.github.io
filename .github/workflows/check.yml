@@ -113,11 +113,11 @@ jobs:
               if grep -Fq "$pkg/" dist/index.html "$reader" "$poem"; then exit 1; fi
             fi
             if [ "$entry" = reading ]; then
-              page=$reader
+              page=dist/cs/index.html
               css="pkg/$(head -n 1 dist/pkg/reading.versions)/reading.css"
               test -s "dist/$css"
               grep -Fq "/$css" "$page"
-              grep -Fq "/$css" dist/cs/index.html
+              if grep -Fq -e "/$css" -e "/reading.js" -e "/reading_bg.wasm" "$reader"; then exit 1; fi
             fi
             test -s "$page"
             version=$(head -n 1 "dist/pkg/$entry.versions")
@@ -182,7 +182,7 @@ jobs:
           root = Path("dist")
           home = (root / "index.html").read_text()
           # Inline modules must also be complete and free of local build paths.
-          for route in ("", "calendar", "timer", "gallery"):
+          for route in ("", "calendar", "timer", "gallery", "cs/posts/rustseries/rustbasics"):
               html = (root / route / "index.html").read_text()
               modules = re.findall(r"data:application/wasm;base64,([a-zA-Z0-9+/=]+)", html)
               assert len(modules) == 1, route
@@ -192,9 +192,22 @@ jobs:
                   assert marker.encode() not in binary, route
               if route != "gallery":
                   assert "_bg.wasm" not in html, route
+          # A direct post and its in-place version must have identical content.
+          for page in (root / "cs/posts").rglob("index.html"):
+              html = page.read_text()
+              body = json.loads(page.with_name("reader.json").read_text())
+              assert "<main " in body and "data-revision=" in body, page
+              assert "data:application/wasm" not in body and "reader-next" not in body, page
+              assert body[body.index("<main "):body.rindex("</main>")+7] in html, page
+              cached = re.search(r'<script id="reader-next"[^>]*data-path="([^"]+)">([^<]+)</script>', html)
+              if cached:
+                  path, data = cached.groups()
+                  assert f'href="{path}" rel="next"' in body, page
+                  assert json.loads(data) == json.loads((root / unquote(path.lstrip("/")) / "reader.json").read_text()), page
           # The mobile check needs five real, consecutive Next links.
           route = "/cs/posts/cppseries/cppbasics/"
           visited = {route}
+          assert 'id="reader-next"' in (root / route.lstrip("/") / "index.html").read_text()
           for _ in range(5):
               article = (root / route.lstrip("/") / "index.html").read_text()
               route = re.search(r'href="(/cs/posts/[^"]+/)" rel="next"', article)[1]
