@@ -4,8 +4,13 @@ use crate::{content::Record, listing, markdown, reader};
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, FixedOffset};
 use rayon::prelude::*;
-use std::{collections::BTreeSet, path::Path, thread};
-use std::{fs, io::Write};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Write,
+    path::Path,
+    thread,
+};
 
 pub struct Link {
     pub title: String,
@@ -160,6 +165,9 @@ pub fn publish(
         // posts. Reverse it so that the successor is available on disk first.
         let mut ordered = rows.iter().collect::<Vec<_>>();
         ordered.sort_by_key(|p| std::cmp::Reverse(series_order(p)));
+        // Record only links that passed both public visibility and size checks.
+        // A multi-series post can have a different Next than its predecessor expects.
+        let mut small_next = BTreeMap::<String, String>::new();
         // Limit retained HTML for large libraries. Indexed parallel iteration
         // collects in publication order, irrespective of completion order.
         for batch in ordered.chunks(32) {
@@ -180,13 +188,18 @@ pub fn publish(
                     .current
                     .and_then(|i| post.entries.get(i + 1))
                     .filter(|_| !post.collection && !post.hidden);
-                let bundle = match next {
-                    Some(entry) => {
-                        read_successor(&entry.href)?.map(|json| (entry.href.as_str(), json))
-                    }
-                    None => None,
+                let payload = if let Some(entry) = next
+                    && let Some(json) = read_successor(&entry.href)?
+                {
+                    small_next.insert(post.path.clone(), entry.href.clone());
+                    Some(reader::Successor {
+                        path: &entry.href,
+                        json,
+                        following: small_next.get(&entry.href).map(String::as_str),
+                    })
+                } else {
+                    None
                 };
-                let payload = bundle.as_ref().map(|(path, json)| (*path, json.as_str()));
                 render(&post.path, reader::page(&post, pkg, runtime, payload))?;
                 // This response has no runtime or successor of its own.
                 let fragment = dioxus_ssr::render_element(reader::fragment(&post, pkg));

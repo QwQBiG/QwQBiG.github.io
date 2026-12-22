@@ -110,8 +110,10 @@ impl Reads {
     }
 }
 
-pub fn cancel_other_pages(next: &str) {
-    READS.with(|reads| reads.cancel(|read| read.path != next));
+pub fn cancel_other_pages(next: &str, following: Option<&str>) {
+    READS.with(|reads| {
+        reads.cancel(|read| read.path != next && Some(read.path.as_str()) != following)
+    });
 }
 
 pub fn foreground(path: &str) -> Rc<Read> {
@@ -240,6 +242,17 @@ mod tests {
             assert!(matches!(result, Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)));
         }
         assert!(reads.find("a").is_none());
+    }
+
+    #[test]
+    fn bundled_visit_keeps_the_following_reservation_and_cancels_other_hints() {
+        let (following, _permit) = speculative("c").unwrap();
+        let (hover, _other) = speculative("hover").unwrap();
+        cancel_other_pages("b", Some("c"));
+        assert!(Rc::ptr_eq(&following, &foreground("c")));
+        assert_eq!(step(pin!(hover.body())), Poll::Ready(None));
+        cancel_other_pages("", None);
+        assert_eq!(step(pin!(following.body())), Poll::Ready(None));
     }
 
     #[test]
