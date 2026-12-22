@@ -67,7 +67,6 @@ fn activate(link: &HtmlLinkElement) {
     session::install();
     composer::install();
     discussion::install();
-    reactions::install();
     listen(&document(), "reader:mount", |_| mount());
     mount();
 }
