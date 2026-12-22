@@ -6,7 +6,7 @@ use std::{cell::RefCell, collections::VecDeque};
 use ui::{document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Event, IntersectionObserver, IntersectionObserverEntry};
+use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry};
 
 thread_local! {
     static WARM: RefCell<VecDeque<(String, Body)>> = const { RefCell::new(VecDeque::new()) };
@@ -42,7 +42,7 @@ fn warm(event: Event) {
 }
 
 fn prefetch(path: String) {
-    if WARM.with_borrow(|p| p.iter().any(|(cached, _)| cached == &path)) {
+    if !ui::can_prefetch() || WARM.with_borrow(|p| p.iter().any(|(cached, _)| cached == &path)) {
         return;
     }
     let Some((read, permit)) = fetch::speculative(&path) else {
@@ -57,9 +57,23 @@ fn prefetch(path: String) {
     });
 }
 
+// Only the reader's own Next link gets a head start. Never parse a speculative
+// response here: one visit should warm one article, not the rest of a series.
+pub(super) fn next_article(main: &Element) {
+    if let Ok(Some(link)) = main.query_selector("[data-post-navigation] a[rel=next]")
+        && let Some(path) = link_path(link)
+        && path.starts_with("/cs/posts/")
+    {
+        prefetch(path);
+    }
+}
+
 pub(super) fn install() {
     for event in ["pointerover", "pointerdown", "focusin"] {
         listen(&document(), event, warm);
+    }
+    if let Ok(Some(main)) = document().query_selector("main[data-reader]") {
+        next_article(&main);
     }
 }
 

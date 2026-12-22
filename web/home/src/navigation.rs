@@ -1,5 +1,6 @@
 //! Start the return on the first layout, independent of the player and portrait download.
 mod dock;
+mod prefetch;
 
 use std::{
     cell::{Cell, RefCell},
@@ -22,6 +23,7 @@ fn set_siblings_inert(inert: bool) {
 }
 
 fn reset_nav() {
+    prefetch::clear();
     let nav = by_id("navCard");
     let _ = nav.set_attribute("data-measuring", "");
     let _ = nav.class_list().remove_1("nav-card-layout-change");
@@ -126,35 +128,14 @@ pub fn install() {
         else {
             return;
         };
-        let local = link.get_attribute("href").filter(|path| {
-            path.starts_with("/timer/")
-                || path.starts_with("/cs/")
-                || path.starts_with("/poetry/")
-                || path.starts_with("/tags/")
-                || path.starts_with("/projects/")
-                || matches!(
-                    path.as_str(),
-                    "/series/" | "/archives/" | "/search/" | "/gallery/" | "/about/"
-                )
-                || path.starts_with("/calendar/")
-        });
-        if !link.target().is_empty()
-            || !(local.is_some() || link.href().starts_with("https://iqwqi.win/"))
-        {
+        if !link.target().is_empty() || link.has_attribute("download") {
             return;
         }
-        if let Some(path) = local {
-            // Overlap the document request with the existing exit animation.
-            // The same HTML serves every timer mode and calendar date. No prefetch on mere scroll.
-            let doc = document();
-            if doc.get_element_by_id("destination-prefetch").is_none()
-                && let Ok(hint) = doc.create_element("link")
-            {
-                hint.set_id("destination-prefetch");
-                let _ = hint.set_attribute("rel", "prefetch");
-                let _ = hint.set_attribute("href", path.split('#').next().unwrap_or(&path));
-                let _ = doc.body().unwrap().append_child(&hint);
-            }
+        let path = link.pathname();
+        let local = link.origin() == window().location().origin().unwrap_or_default();
+        let section = prefetch::section(&path);
+        if !(local && section.is_some() || link.href().starts_with("https://iqwqi.win/")) {
+            return;
         }
         click.prevent_default();
         // Another selection during the network wait can use the settled bar.
@@ -162,13 +143,16 @@ pub fn install() {
             let _ = window().location().set_href(&link.href());
             return;
         }
-        if destination.borrow_mut().replace(link.href()).is_some() {
-            return;
-        }
         // A visitor can navigate again before the reverse motion settles.
         let nav = by_id("navCard");
         if nav.has_attribute("data-returning") {
             reset_nav();
+        }
+        if local && let Some(section) = section {
+            prefetch::prepare(&format!("{path}{}", link.search()), section);
+        }
+        if destination.borrow_mut().replace(link.href()).is_some() {
+            return;
         }
         let delay = dock::start(false);
         set_siblings_inert(true);

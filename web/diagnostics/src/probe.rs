@@ -11,7 +11,9 @@ use std::{cell::Cell, rc::Rc};
 use ui::{by_id, document, window};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{Document, HtmlElement, HtmlIFrameElement, HtmlImageElement, Performance};
+use web_sys::{
+    Document, HtmlAnchorElement, HtmlElement, HtmlIFrameElement, HtmlImageElement, Performance,
+};
 
 type Result<T> = std::result::Result<T, &'static str>;
 const FIRST: &str = "/cs/posts/cppseries/cppbasics/";
@@ -144,9 +146,8 @@ impl Probe {
             let settled = home
                 .ready
                 .is_some_and(|t| perf.now() >= f64::from(t) + 1200.);
-            let failed = status.as_deref() == Some("failed");
             let frame = self.tick(deadline).await;
-            if settled || failed || frame.is_err() {
+            if settled || frame.is_err() {
                 if !self.connected() {
                     return Err("Interrupted");
                 }
@@ -154,11 +155,9 @@ impl Probe {
                 home.capture(&perf);
                 home.largest = paints.as_ref().and_then(Paints::latest);
                 home.portrait = decoded.get();
-                frame?;
-                return if failed {
-                    Err("Homepage module failed")
-                } else {
-                    Ok(())
+                return match frame {
+                    Err("Timed out") if home.ready.is_none() => Err("Homepage module timed out"),
+                    other => other,
                 };
             }
         }
@@ -174,6 +173,7 @@ impl Probe {
             .get_attribute("href")
             .filter(|href| href.starts_with("/cs/posts/") && href.ends_with('/'))
             .ok_or("Unexpected article link")?;
+        let url = next.unchecked_ref::<HtmlAnchorElement>().href();
         // The element belongs to a different Window. Call the native click in
         // that realm so the real reader's MouseEvent checks and handlers run.
         let click = perf.now();
@@ -195,7 +195,7 @@ impl Probe {
             {
                 // Leave a paint opportunity after the reader replaced the body.
                 self.tick(deadline).await?;
-                return Ok(timing::article(perf, &target, click));
+                return Ok(timing::article(perf, &url, click));
             }
         }
     }

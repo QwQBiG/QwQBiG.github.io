@@ -23,6 +23,7 @@ web-sys = { workspace = true, features = [
   "NodeList", "DomTokenList", "ResizeObserver", "Navigator", "CacheStorage", "Cache",
   "Request", "RequestInit", "RequestCache", "Response", "Headers", "Blob", "Url",
   "AbortController", "AbortSignal", "PageTransitionEvent", "HtmlImageElement", "MediaQueryList",
+  "HtmlAnchorElement", "HtmlTemplateElement", "DocumentFragment", "History", "Location",
   "MouseEvent", "PointerEvent", "HtmlSourceElement", "HtmlCollection",
   "DomRect", "DeviceOrientationEvent", "Performance", "console",
 ] }

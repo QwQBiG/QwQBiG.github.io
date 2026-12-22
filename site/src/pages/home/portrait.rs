@@ -91,73 +91,77 @@ pub(super) fn portrait() -> Element {
                     class: "absolute w-[270px] h-[270px] sm:w-[300px] sm:h-[300px] md:w-[380px] md:h-[380px] desktop:w-[480px] desktop:h-[480px] floating-ring cursor-pointer",
                     style: "perspective: 1000px; transform-style: preserve-3d;",
                     "data-home": "",
-                    svg {
-                        "viewBox": "0 0 300 300",
+                    // Rotating the SVG itself makes the browser reshape the text path every frame.
+                    div {
                         class: "w-full h-full ring-text-rotate",
-                        style: "transform-style: preserve-3d;",
                         "data-home": "",
-                        defs {
+                        svg {
+                            "viewBox": "0 0 300 300",
+                            class: "w-full h-full",
                             "data-home": "",
-                            path {
-                                id: "textCircle",
-                                d: "M 150, 150 m -110, 0 a 110,110 0 1,1 220,0 a 110,110 0 1,1 -220,0",
-                                "fill": "none",
+                            defs {
                                 "data-home": "",
-                            }
-                            linearGradient {
-                                id: "textGradient",
-                                "x1": "0%",
-                                "y1": "0%",
-                                "x2": "100%",
-                                "y2": "100%",
-                                "data-home": "",
-                                stop {
-                                    "offset": "0%",
-                                    style: "stop-color:#8b5cf6;stop-opacity:1",
+                                path {
+                                    id: "textCircle",
+                                    d: "M 150, 150 m -110, 0 a 110,110 0 1,1 220,0 a 110,110 0 1,1 -220,0",
+                                    "fill": "none",
                                     "data-home": "",
                                 }
-                                stop {
-                                    "offset": "50%",
-                                    style: "stop-color:#ec4899;stop-opacity:1",
+                                linearGradient {
+                                    id: "textGradient",
+                                    "x1": "0%",
+                                    "y1": "0%",
+                                    "x2": "100%",
+                                    "y2": "100%",
                                     "data-home": "",
-                                }
-                                stop {
-                                    "offset": "100%",
-                                    style: "stop-color:#8b5cf6;stop-opacity:1",
-                                    "data-home": "",
-                                }
-                            }
-                            filter {
-                                id: "glow",
-                                "data-home": "",
-                                feGaussianBlur {
-                                    "stdDeviation": "2",
-                                    "result": "coloredBlur",
-                                    "data-home": "",
-                                }
-                                feMerge {
-                                    "data-home": "",
-                                    feMergeNode {
-                                        "in": "coloredBlur",
+                                    stop {
+                                        "offset": "0%",
+                                        style: "stop-color:#8b5cf6;stop-opacity:1",
                                         "data-home": "",
                                     }
-                                    feMergeNode {
-                                        "in": "SourceGraphic",
+                                    stop {
+                                        "offset": "50%",
+                                        style: "stop-color:#ec4899;stop-opacity:1",
+                                        "data-home": "",
+                                    }
+                                    stop {
+                                        "offset": "100%",
+                                        style: "stop-color:#8b5cf6;stop-opacity:1",
                                         "data-home": "",
                                     }
                                 }
+                                filter {
+                                    id: "glow",
+                                    "data-home": "",
+                                    feGaussianBlur {
+                                        "stdDeviation": "2",
+                                        "result": "coloredBlur",
+                                        "data-home": "",
+                                    }
+                                    feMerge {
+                                        "data-home": "",
+                                        feMergeNode {
+                                            "in": "coloredBlur",
+                                            "data-home": "",
+                                        }
+                                        feMergeNode {
+                                            "in": "SourceGraphic",
+                                            "data-home": "",
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        text {
-                            class: "text-[11px] md:text-[12px] font-medium tracking-[0.12em] font-['Cormorant_Garamond'] italic",
-                            "fill": "url(#textGradient)",
-                            style: "filter: drop-shadow(0 1px 2px rgba(139, 92, 246, 0.3));",
-                            "data-home": "",
-                            textPath {
-                                href: "#textCircle",
-                                "startOffset": "15%",
+                            text {
+                                class: "text-[11px] md:text-[12px] font-medium tracking-[0.12em] font-['Cormorant_Garamond'] italic",
+                                "fill": "url(#textGradient)",
+                                style: "filter: drop-shadow(0 1px 2px rgba(139, 92, 246, 0.3));",
                                 "data-home": "",
-                                "iqwqi • cs learner • code lover • embedded explorer • dreamer • creator • iqwqi • cs learner • code lover • embedded explorer • dreamer • creator •"
+                                textPath {
+                                    href: "#textCircle",
+                                    "startOffset": "15%",
+                                    "data-home": "",
+                                    "iqwqi • cs learner • code lover • embedded explorer • dreamer • creator • iqwqi • cs learner • code lover • embedded explorer • dreamer • creator •"
+                                }
                             }
                         }
                     }

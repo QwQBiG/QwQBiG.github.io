@@ -12,7 +12,7 @@ pub const TIMER_CSS: &str = concat!(
     include_str!("../../../static/styles/pages/timer.css"),
 );
 
-pub fn page(pkg: &str, css: &str) -> Element {
+pub fn page(module: &str, css: &str) -> Element {
     rsx! {
         head {
             meta { charset: "utf-8" }
@@ -26,8 +26,6 @@ pub fn page(pkg: &str, css: &str) -> Element {
             for font in ["home-sans", "home-serif-italic", "cormorant-garamond-italic-latin"] {
                 link { rel: "preload", "as": "font", "type": "font/woff2", href: "/fonts/{font}.woff2", "crossorigin": "anonymous" }
             }
-            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/timer_bg.wasm" }
-            script { "type": "module", src: "{pkg}/timer.js" }
             style { dangerous_inner_html: css }
         }
         body { class: "site-page-shell gradient-bg",
@@ -52,6 +50,7 @@ pub fn page(pkg: &str, css: &str) -> Element {
                     }
                 }
             }
+            script { "type": "module", dangerous_inner_html: module }
         }
     }
 }
@@ -225,7 +224,7 @@ mod tests {
 
     #[test]
     fn static_dial_has_three_modes_and_an_initial_countdown() {
-        let html = dioxus_ssr::render_element(page("/pkg", TIMER_CSS));
+        let html = dioxus_ssr::render_element(page("initTimer()", TIMER_CSS));
         for mode in ["countdown", "stopwatch", "precision"] {
             assert!(html.contains(&format!("data-mode=\"{mode}\"")));
         }
@@ -238,7 +237,7 @@ mod tests {
 
     #[test]
     fn navigation_remains_available_before_the_timer_can_submit() {
-        let html = dioxus_ssr::render_element(page("/pkg", TIMER_CSS));
+        let html = dioxus_ssr::render_element(page("initTimer()", TIMER_CSS));
         let (shell, rest) = html.split_once("<form ").unwrap();
         assert!(shell.contains("href=\"/#home-return-motion\" data-home-return-link"));
         let (form, fallback) = rest.split_once("</form>").unwrap();
@@ -251,7 +250,7 @@ mod tests {
         assert!(fallback.contains("href=\"/timer/\""));
         assert!(fallback.contains("Enable JavaScript to use the timer."));
         assert!(!fallback.contains("https://iqwqi.win/"));
-        assert!(html.contains("src=\"/pkg/timer.js\""));
+        assert!(html.contains(">initTimer()</script>"));
         assert!(!html.contains("/pkg/home"));
     }
 }

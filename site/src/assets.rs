@@ -89,21 +89,7 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("assets");
     let js = format!("{name}.js");
     let wasm = format!("{name}_bg.wasm");
-    let mut glue = fs::read_to_string(input.join(&js))?;
-    if matches!(
-        name,
-        "timer"
-            | "reading"
-            | "search"
-            | "comments"
-            | "gallery"
-            | "calendar"
-            | "profile"
-            | "garden"
-            | "diagnostics"
-    ) {
-        glue = automatic(&glue)?;
-    }
+    let glue = automatic(&fs::read_to_string(input.join(&js))?)?;
     let binary = fs::read(input.join(&wasm))?;
     let mut pair = vec![
         (js.as_str(), glue.as_bytes()),
@@ -124,11 +110,6 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
         sheets.push((
             "friends.css",
             crate::styles::compact("friends.css", crate::profile::FRIENDS_CSS)?,
-        ));
-    } else if name == "calendar" {
-        sheets.push((
-            "calendar.css",
-            crate::styles::compact("calendar.css", crate::calendar::CSS)?,
         ));
     } else if name == "gallery" {
         sheets.push((
@@ -176,27 +157,52 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
     // revision for older tabs, never arbitrary files left in the old build.
     let manifest = format!("{name}.versions");
     let mut versions = id.clone();
-    if let Some(previous) = previous {
-        let old = fs::read_to_string(previous.join(&manifest)).unwrap_or_default();
-        for key in old.lines().filter(|key| {
-            *key != id && key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
-        }) {
-            let from = previous.join(key);
-            if !pair.iter().all(|(file, _)| from.join(file).is_file()) {
-                continue;
-            }
-            let to = output.join(key);
-            fs::create_dir_all(&to)?;
-            for (file, _) in &pair {
-                fs::copy(from.join(file), to.join(file))?;
-            }
-            versions.push('\n');
-            versions.push_str(key);
-            break;
-        }
+    let files = pair.iter().map(|&(file, _)| file).collect::<Vec<_>>();
+    if let Some(key) = retain_previous(previous, output, name, &id, &files)? {
+        versions.push('\n');
+        versions.push_str(&key);
     }
     fs::write(output.join(manifest), versions)?;
     Ok(format!("/pkg/{id}"))
+}
+
+fn retain_previous(
+    previous: Option<&Path>,
+    output: &Path,
+    name: &str,
+    current: &str,
+    files: &[&str],
+) -> Result<Option<String>> {
+    let Some(previous) = previous else {
+        return Ok(None);
+    };
+    let old = fs::read_to_string(previous.join(format!("{name}.versions"))).unwrap_or_default();
+    for key in old.lines().filter(|key| {
+        *key != current && key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
+    }) {
+        let from = previous.join(key);
+        if !files.iter().all(|file| from.join(file).is_file()) {
+            continue;
+        }
+        let to = output.join(key);
+        fs::create_dir_all(&to)?;
+        for file in files {
+            fs::copy(from.join(file), to.join(file))?;
+        }
+        return Ok(Some(key.to_owned()));
+    }
+    Ok(None)
+}
+
+/// Keep working links for cached HTML for one publication after an entry
+/// moves inline. No new manifest is emitted, so it expires by itself.
+pub fn retire(previous: Option<&Path>, output: &Path, name: &str, css: Option<&str>) -> Result<()> {
+    let js = format!("{name}.js");
+    let wasm = format!("{name}_bg.wasm");
+    let mut files = vec![js.as_str(), wasm.as_str()];
+    files.extend(css);
+    retain_previous(previous, output, name, "", &files)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -276,13 +282,19 @@ mod tests {
         fs::create_dir_all(&root)?;
         let binding = root.join("home.js");
         let wasm = root.join("home_bg.wasm");
-        fs::write(&binding, b"binding")?;
+        fs::write(
+            &binding,
+            "binding\nexport { initSync, __wbg_init as default };",
+        )?;
         fs::write(&wasm, [0])?;
         let initial = root.join("initial");
         let first = publish(&root, &initial, None, "home")?;
         let old = initial.join(first.strip_prefix("/pkg/").unwrap());
         fs::write(old.join("index.html"), b"unrelated")?;
-        fs::write(&binding, b"new binding")?;
+        fs::write(
+            &binding,
+            "new binding\nexport { initSync, __wbg_init as default };",
+        )?;
         let next = root.join("next");
         let second = publish(&root, &next, Some(&initial), "home")?;
         assert_ne!(first, second);
@@ -297,6 +309,16 @@ mod tests {
         let third = publish(&root, &last, Some(&same), "home")?;
         assert_ne!(second, third);
         assert!(!last.join(first.strip_prefix("/pkg/").unwrap()).exists());
+        let inline = root.join("inline");
+        retire(Some(&last), &inline, "home", None)?;
+        assert!(
+            inline
+                .join(third.strip_prefix("/pkg/").unwrap())
+                .join("home.js")
+                .is_file()
+        );
+        assert!(!inline.join("home.versions").exists());
+        assert!(!inline.join(second.strip_prefix("/pkg/").unwrap()).exists());
         for url in [second, third] {
             let dir = last.join(url.strip_prefix("/pkg/").unwrap());
             assert!(dir.join("home.js").is_file() && dir.join("home_bg.wasm").is_file());

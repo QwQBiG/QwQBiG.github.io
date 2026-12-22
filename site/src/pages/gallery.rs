@@ -137,6 +137,27 @@ fn card_style(id: &str, scale: f64, ratio: f64, index: usize, count: usize) -> S
     )
 }
 
+fn preload_thumbnail(photo: &Photo) -> Element {
+    rsx! {
+        link {
+            rel: "preload", "as": "image", "type": "image/avif",
+            "imagesrcset": "{photo.avif_srcset}", "imagesizes": wall_sizes(photo.scale.unwrap_or(1.)),
+            "fetchpriority": "high"
+        }
+    }
+}
+
+// The wall waits for the leading pair. Keep both responsive hints inert
+// until the visitor actually selects the gallery on the homepage.
+pub(super) fn thumbnail_template() -> Element {
+    let photos = photos();
+    rsx! {
+        template { id: "gallery-thumbnail",
+            for photo in photos.iter().take(2) { {preload_thumbnail(photo)} }
+        }
+    }
+}
+
 pub fn page(pkg: &str, layout: &str) -> Element {
     let photos = photos();
     let count = photos.len();
@@ -152,13 +173,7 @@ pub fn page(pkg: &str, layout: &str) -> Element {
             style { dangerous_inner_html: crate::styles::NAVIGATION }
             link { rel: "stylesheet", href: "{pkg}/gallery.css" }
             link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/gallery_bg.wasm" }
-            if let Some(first) = photos.first() {
-                link {
-                    rel: "preload", "as": "image", "type": "image/avif",
-                    "imagesrcset": "{first.avif_srcset}", "imagesizes": wall_sizes(first.scale.unwrap_or(1.)),
-                    "fetchpriority": "high"
-                }
-            }
+            if let Some(first) = photos.first() { {preload_thumbnail(first)} }
             script { "type": "module", dangerous_inner_html: layout }
             script { "type": "module", src: "{pkg}/gallery.js" }
             style { dangerous_inner_html: wall_breakpoints() }
@@ -273,6 +288,14 @@ mod tests {
         assert!(card_style("x", 1., 1., 0, 1).contains("--ring-cos:0.000000;--ring-sin:0.000000"));
         assert!(card_style("x", 1., 1., 6, 7).contains("--deal-delay:960ms"));
         assert!(card_style("x", 1., 1., 100, 101).contains("--deal-delay:1600ms"));
+    }
+
+    #[test]
+    fn only_the_two_leading_thumbnails_are_prepared_on_gallery_click() {
+        let html = dioxus_ssr::render_element(thumbnail_template());
+        assert!(html.starts_with("<template id=\"gallery-thumbnail\">"));
+        assert_eq!(html.matches("imagesrcset=").count(), photos().len().min(2));
+        assert!(!html.contains("data-gallery-full"));
     }
 
     #[test]

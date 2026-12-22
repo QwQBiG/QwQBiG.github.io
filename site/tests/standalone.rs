@@ -16,7 +16,6 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
         let dir = root.join("bindings");
         fs::create_dir_all(&dir)?;
         for name in [
-            "startup",
             "wall_layout",
             "home",
             "calendar",

@@ -7,7 +7,6 @@ use std::{env, error::Error, ffi::OsString, fs, path::Path, process::Command, ti
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 const WASM: &str = "wasm32-unknown-unknown";
 const ENTRIES: &[&str] = &[
-    "startup",
     "home",
     "timer",
     "reading",
@@ -41,11 +40,7 @@ fn browser(action: &str) -> Command {
     let mut cmd = Command::new("cargo");
     cmd.args([action, "--locked", "--target", WASM]);
     for name in ENTRIES {
-        cmd.arg("-p").arg(if *name == "startup" {
-            name.to_string()
-        } else {
-            format!("{name}-browser")
-        });
+        cmd.arg("-p").arg(format!("{name}-browser"));
     }
     cmd
 }
@@ -101,17 +96,12 @@ fn bindings(target: &Path, pkg: &Path) -> Result {
         .is_ok_and(|result| result.status.success());
     for name in ENTRIES.iter().copied().chain(["wall_layout"]) {
         let file = match name {
-            "startup" => "startup.wasm".to_owned(),
             // Cargo keeps the hyphen on the gallery binary target.
             "wall_layout" => "gallery-browser.wasm".to_owned(),
             _ => format!("{name}_browser.wasm"),
         };
         let mut bind = Command::new("wasm-bindgen");
-        if name == "home" {
-            bind.args(["--target", "no-modules", "--no-modules-global", "startHome"]);
-        } else {
-            bind.args(["--target", "web"]);
-        }
+        bind.args(["--target", "web"]);
         run(bind
             .args([
                 "--remove-name-section",

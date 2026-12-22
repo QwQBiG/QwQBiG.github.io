@@ -1,8 +1,5 @@
-//! Shared by the inline homepage entry and the full clock and calendar.
-//! Early taps select an absolute month, so the heading and link agree before
-//! the interactive grid arrives and the main module never replays a click.
-use crate::by_id;
 use js_sys::Date;
+use ui::by_id;
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -15,10 +12,6 @@ const CALENDAR: &str = "/calendar/";
 pub struct Month(u32);
 
 impl Month {
-    // Only the startup entry writes this handoff. A normal visit always
-    // starts at the local month, including across a midnight during loading.
-    const SELECTION: &str = "data-selected-month";
-
     const LAST: Self = Self(9999 * 12 - 1);
 
     pub fn local(now: &Date) -> Self {
@@ -78,27 +71,6 @@ impl Month {
             self.year(),
             self.0 % 12 + 1
         )
-    }
-
-    fn selected(value: &str) -> Option<Self> {
-        let month = Self(value.parse().ok()?);
-        (month <= Self::LAST).then_some(month)
-    }
-
-    pub fn take_selection() -> Option<Self> {
-        let title = by_id("calendar-month-year");
-        let value = title.get_attribute(Self::SELECTION)?;
-        let _ = title.remove_attribute(Self::SELECTION);
-        Self::selected(&value)
-    }
-
-    pub fn select_early(delta: i32) {
-        let today = Self::local(&Date::new_0());
-        if let Some(month) = Self::take_selection().unwrap_or(today).shifted(delta) {
-            let title = by_id("calendar-month-year");
-            let _ = title.set_attribute(Self::SELECTION, &month.0.to_string());
-            month.paint_header(today);
-        }
     }
 
     pub fn paint_header(self, today: Self) {
@@ -176,14 +148,11 @@ mod tests {
     }
 
     #[test]
-    fn earlier_taps_preserve_the_requested_month_through_year_changes() {
-        let today = month(2026, 12);
-        let next = today.shifted(1).unwrap();
-        let restored = Month::selected(&next.0.to_string()).unwrap();
-        assert_eq!(restored.href(1), "/calendar/#2027-01-01");
-        assert_eq!(restored.shifted(-2), Some(month(2026, 11)));
-        assert_eq!(Month::selected("119999"), None);
-        assert_eq!(Month::selected("119988"), None);
-        assert_eq!(Month::selected(""), None);
+    fn month_navigation_crosses_years_but_not_calendar_limits() {
+        let next = month(2026, 12).shifted(1).unwrap();
+        assert_eq!(next.href(1), "/calendar/#2027-01-01");
+        assert_eq!(next.shifted(-2), Some(month(2026, 11)));
+        assert_eq!(Month(0).shifted(-1), None);
+        assert_eq!(Month::LAST.shifted(1), None);
     }
 }

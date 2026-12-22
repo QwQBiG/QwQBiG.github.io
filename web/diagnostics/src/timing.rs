@@ -12,17 +12,13 @@ fn field(entry: &JsValue, key: &str) -> Option<JsValue> {
         .filter(|v| !v.is_null() && !v.is_undefined())
 }
 
-fn time(entry: &JsValue, key: &str) -> Option<u32> {
+fn number(entry: &JsValue, key: &str) -> Option<f64> {
     let n = field(entry, key)?.as_f64()?;
-    (n.is_finite() && n >= 0.).then(|| n.round() as u32)
+    (n.is_finite() && n >= 0.).then_some(n)
 }
 
-fn resource(clock: &Performance, suffix: &str) -> Option<JsValue> {
-    clock.get_entries_by_type("resource").iter().find(|entry| {
-        field(entry, "name")
-            .and_then(|value| value.as_string())
-            .is_some_and(|url| url.ends_with(suffix))
-    })
+fn time(entry: &JsValue, key: &str) -> Option<u32> {
+    number(entry, key).map(|n| n.round() as u32)
 }
 
 pub fn first_paint(clock: &Performance) -> Option<u32> {
@@ -41,16 +37,27 @@ pub fn destination(clock: &Performance, elapsed: f64) -> Navigation {
     }
 }
 
-pub fn article(clock: &Performance, path: &str, click: f64) -> Switch {
+pub fn article(clock: &Performance, url: &str, click: f64) -> Switch {
     let frame = clock.now();
-    let entry = resource(clock, path);
-    let read = |key| time(entry.as_ref()?, key);
+    // Use the latest exact URL if a cancelled hint was retried on click.
+    let entries = clock.get_entries_by_name(url);
+    let entry = entries.length().checked_sub(1).map(|i| entries.get(i));
+    let read = |key| number(entry.as_ref()?, key);
+    switch_timing(click, frame, read("startTime"), read("responseEnd"))
+}
+
+fn switch_timing(click: f64, frame: f64, start: Option<f64>, end: Option<f64>) -> Switch {
+    // Count only the part of the wait the reader actually experienced.
+    // A missing response timestamp is different from a finished prefetch.
+    let wait = end
+        .filter(|&t| t > 0. && t <= frame && start.is_none_or(|s| s <= t))
+        .map(|t| (t - click).max(0.).round() as u32);
     Switch {
         elapsed: (frame - click).round() as u32,
-        request: read("duration"),
-        after_response: read("responseEnd")
-            .filter(|&end| end > 0 && f64::from(end) >= click)
-            .and_then(|end| (frame.round() as u32).checked_sub(end)),
+        wait,
+        lead: start
+            .filter(|_| wait.is_some())
+            .map(|s| (click - s).max(0.).round() as u32),
     }
 }
 
@@ -71,13 +78,10 @@ impl Home {
         let navigation = clock.get_entries_by_type("navigation").get(0);
         self.ttfb = time(&navigation, "responseStart").filter(|t| *t > 0);
         self.fcp = first_paint(clock);
-        if let Some(wasm) = resource(clock, "/home_bg.wasm") {
-            self.wasm = time(&wasm, "duration");
-            self.transfer = time(&wasm, "transferSize");
-            self.after_wasm = self
-                .ready
-                .and_then(|ready| ready.checked_sub(time(&wasm, "responseEnd")?));
-        }
+        self.transfer = time(&navigation, "transferSize");
+        self.after_document = time(&navigation, "responseEnd")
+            .filter(|&end| end > 0)
+            .and_then(|end| self.ready?.checked_sub(end));
     }
 }
 
@@ -135,5 +139,32 @@ impl Paints {
 impl Drop for Paints {
     fn drop(&mut self) {
         self.observer.disconnect();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::switch_timing;
+
+    #[test]
+    fn article_wait_excludes_work_before_the_click() {
+        for (start, end, wait, lead) in
+            [(20., 90., 0, 80), (20., 140., 40, 80), (105., 180., 80, 0)]
+        {
+            let sample = switch_timing(100., 210., Some(start), Some(end));
+            assert_eq!(sample.elapsed, 110);
+            assert_eq!(sample.wait, Some(wait));
+            assert_eq!(sample.lead, Some(lead));
+        }
+    }
+
+    #[test]
+    fn an_absent_or_inconsistent_response_is_not_a_zero_wait() {
+        for end in [None, Some(0.), Some(50.), Some(220.)] {
+            let sample = switch_timing(100., 210., Some(65.), end);
+            assert_eq!(sample.elapsed, 110);
+            assert_eq!(sample.wait, None);
+            assert_eq!(sample.lead, None);
+        }
     }
 }

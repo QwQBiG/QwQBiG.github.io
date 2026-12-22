@@ -732,10 +732,3 @@ body {
   from { opacity: 1; translate: 0; }
   19%, 100% { opacity: 0; translate: -.25rem -4px; }
 }
-[data-ready="failed"] .music-bar[hidden],
-[data-ready="failed"] .portrait-expression-button[hidden] {
-  display: none;
-}
-[data-ready="failed"] audio {
-  max-width: 100%;
-}
