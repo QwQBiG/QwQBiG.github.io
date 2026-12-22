@@ -126,11 +126,17 @@ pub struct Runtime<'a> {
     pub module: &'a str,
 }
 
+pub struct Successor<'a> {
+    pub path: &'a str,
+    pub json: String,
+    pub following: Option<&'a str>,
+}
+
 pub fn page(
     post: &Article,
     pkg: &crate::assets::ReaderAssets,
     runtime: &Runtime<'_>,
-    next: Option<(&str, &str)>,
+    next: Option<Successor<'_>>,
 ) -> Element {
     rsx! {
         head {
@@ -142,8 +148,11 @@ pub fn page(
             {crate::timer::floating_nav("cs")}
             {article_main(post)}
             {footer()}
-            if let Some((path, payload)) = next {
-                script { id: "reader-next", "type": "application/json", "data-path": path, dangerous_inner_html: payload }
+            if let Some(next) = next {
+                script { id: "reader-next", "type": "application/json",
+                    "data-following": next.following, "data-path": next.path,
+                    dangerous_inner_html: next.json
+                }
             }
             script { id: "reader-module", "type": "module",
                 "data-search": "{pkg.search}", "data-comments": "{pkg.comments}", "data-revision": "{pkg.revision}",

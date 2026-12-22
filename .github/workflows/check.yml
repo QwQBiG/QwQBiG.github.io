@@ -193,17 +193,25 @@ jobs:
               if route != "gallery":
                   assert "_bg.wasm" not in html, route
           # A direct post and its in-place version must have identical content.
+          bundle = re.compile(r'<script id="reader-next"[^>]*data-path="([^"]+)"[^>]*>([^<]+)</script>')
           for page in (root / "cs/posts").rglob("index.html"):
               html = page.read_text()
               body = json.loads(page.with_name("reader.json").read_text())
               assert "<main " in body and "data-revision=" in body, page
               assert "data:application/wasm" not in body and "reader-next" not in body, page
               assert body[body.index("<main "):body.rindex("</main>")+7] in html, page
-              cached = re.search(r'<script id="reader-next"[^>]*data-path="([^"]+)">([^<]+)</script>', html)
+              cached = bundle.search(html)
               if cached:
                   path, data = cached.groups()
                   assert f'href="{path}" rel="next"' in body, page
-                  assert json.loads(data) == json.loads((root / unquote(path.lstrip("/")) / "reader.json").read_text()), page
+                  successor = root / unquote(path.lstrip("/"))
+                  assert json.loads(data) == json.loads((successor / "reader.json").read_text()), page
+                  # The optional second hop must be the public, small Next of this successor.
+                  following = bundle.search((successor / "index.html").read_text())
+                  hint = re.search(r'data-following="([^"]+)"', cached[0])
+                  assert (hint and hint[1]) == (following and following[1]), page
+                  if hint:
+                      assert f'href="{hint[1]}" rel="next"' in json.loads(data), page
           # The mobile check needs five real, consecutive Next links.
           route = "/cs/posts/cppseries/cppbasics/"
           visited = {route}

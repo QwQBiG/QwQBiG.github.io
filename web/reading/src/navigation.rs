@@ -102,8 +102,8 @@ fn click(event: Event) {
     };
     event.prevent_default();
     let id = advance();
-    fetch::cancel_other_pages(&path);
-    let cached = prefetch::take(&path);
+    let (cached, following) = prefetch::take(&path);
+    fetch::cancel_other_pages(&path, following.as_deref());
     let request = cached.is_none().then(|| fetch::foreground(&path));
     spawn_local(async move {
         let text = match request {
@@ -129,13 +129,13 @@ pub fn install() {
     listen(&document(), "click", click);
     listen(&window(), "popstate", |_| {
         advance();
-        fetch::cancel_other_pages("");
+        fetch::cancel_other_pages("", None);
         prefetch::clear();
         history::traverse();
     });
     listen(&window(), "pagehide", |_| {
         advance();
-        fetch::cancel_other_pages("");
+        fetch::cancel_other_pages("", None);
     });
 }
 
