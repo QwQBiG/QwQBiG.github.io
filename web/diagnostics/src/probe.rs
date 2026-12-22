@@ -11,9 +11,7 @@ use std::{cell::Cell, rc::Rc};
 use ui::{by_id, document, window};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{
-    Document, HtmlAnchorElement, HtmlElement, HtmlIFrameElement, HtmlImageElement, Performance,
-};
+use web_sys::{Document, HtmlElement, HtmlIFrameElement, HtmlImageElement, Performance};
 
 type Result<T> = std::result::Result<T, &'static str>;
 const FIRST: &str = "/cs/posts/cppseries/cppbasics/";
@@ -173,7 +171,9 @@ impl Probe {
             .get_attribute("href")
             .filter(|href| href.starts_with("/cs/posts/") && href.ends_with('/'))
             .ok_or("Unexpected article link")?;
-        let url = next.unchecked_ref::<HtmlAnchorElement>().href();
+        let bundled = next.has_attribute("data-bundled");
+        let origin = window().location().origin().map_err(|_| "Missing origin")?;
+        let url = format!("{origin}{}", ui::reader_resource(&target));
         // The element belongs to a different Window. Call the native click in
         // that realm so the real reader's MouseEvent checks and handlers run.
         let click = perf.now();
@@ -195,7 +195,7 @@ impl Probe {
             {
                 // Leave a paint opportunity after the reader replaced the body.
                 self.tick(deadline).await?;
-                return Ok(timing::article(perf, &url, click));
+                return Ok(timing::article(perf, &url, click, bundled));
             }
         }
     }
@@ -211,7 +211,7 @@ impl Probe {
         {
             self.tick(deadline).await?;
         }
-        report.reader = Some(perf.now().round() as u32);
+        report.reader = Some(timing::first_article(&perf));
         for index in 0..SWITCHES {
             phase(
                 index + 3,
@@ -220,6 +220,12 @@ impl Probe {
             let pause = self.clock.now() + 180.;
             while self.clock.now() < pause {
                 self.tick(pause + TIMEOUT).await?;
+            }
+            // Some browsers paint the document after the module becomes ready.
+            if index == 0
+                && let Some(first) = &mut report.reader
+            {
+                first.fcp = timing::first_paint(&perf);
             }
             report.switches.push(self.switch(&doc, &perf).await?);
         }

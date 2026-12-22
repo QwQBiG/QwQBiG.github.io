@@ -37,9 +37,11 @@ Check free space and the output location before compiling. Use the scripts so ea
 
 Open `/diagnostics/` in a fresh private session for each network. Select Wi-Fi or 5G and mark any proxy manually. Keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.
 
-**Reading** samples paints until 1.2 seconds after the home module is ready. The check page may warm the connection, so its setup times are reported separately. Version 3 measures the homepage document including its inline WebAssembly.
+**Reading** samples paints until 1.2 seconds after the home module is ready. The check page may warm the connection, so its setup times are reported separately. Version 4 shows first byte, first contentful paint, module readiness and document transfer for both the homepage and the first technical article.
 
-Each simulated Next click runs until one frame after the article changes. *Prefetch lead* measures how early the request started. *Wait* counts only time spent waiting for the response after the click. It can be zero when the next article is already available. *After wait* covers the rest of the switch through the sampled frame. A full reload interrupts the series.
+Each simulated Next click runs until one frame after the article changes. *Prefetch lead* measures how early the request started. *Wait* counts only time spent waiting for the response after the click. It can be zero when the next article is already available. *After wait* covers the rest of the switch through the sampled frame. An *included with article* result means the first click used content shipped with the initial page. Its network cost is part of the first document. A full reload interrupts the series.
+
+Direct technical article links carry the reader stylesheet and module. In-page visits use a sibling `reader.json` containing the same article and metadata without the runtime. The generator includes at most one public successor in direct visits, capped at 224 KiB of escaped JSON and 18 KiB in a build-time gzip estimate. Larger successors use normal connection-aware prefetching. A missing payload or a revision mismatch falls back to the canonical HTML page.
 
 **[Home cards](https://iqwqi.win/diagnostics/#cards)** opens a fresh homepage for each selected control. Choose one card to isolate it or repeat the same selection across networks. Timing includes the exit animation and ends one frame after the destination is ready. Destination TTFB and FCP start at navigation. Shared files may be cached. The gallery loads photos, while music preloading is paused for this check.
 

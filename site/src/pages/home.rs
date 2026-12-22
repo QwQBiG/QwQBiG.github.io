@@ -305,8 +305,10 @@ pub fn page(
                     "fetchpriority":"high"
                 }
                 link { rel:"preload","as":"image", href:"/generated/site/avatar-160.webp",media:"(min-width: 924px)" }
+                // Let mobile paint the cards and portrait first. Desktop grid
+                // measurements benefit from having all three fonts early.
                 for font in ["home-sans", "home-serif", "home-serif-italic"] {
-                    link { rel:"preload", "as":"font", "type":"font/woff2", href:"/fonts/{font}.woff2", "crossorigin":"anonymous" }
+                    link { rel:"preload", "as":"font", "type":"font/woff2", href:"/fonts/{font}.woff2", "crossorigin":"anonymous", media:"(min-width: 924px)" }
                 }
                 style { dangerous_inner_html: css }
                 style { id: "passive-mode", media: "all",

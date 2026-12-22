@@ -211,7 +211,7 @@ pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
     let page = Page::parse(path, text, id)?;
     // Overlap the next HTML read with the transition and incoming layout.
     // Only a validated, explicitly requested article may extend the sequence.
-    super::prefetch::next_article(&page.main);
+    super::prefetch::next_article(&page.main, None);
     super::transition::present(move || {
         // An intervening click, Back or pagehide invalidates this snapshot.
         if super::INTENT.get() != id {

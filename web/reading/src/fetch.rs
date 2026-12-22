@@ -146,14 +146,22 @@ impl Read {
             5_000,
         )?;
         let result = async {
+            // Keep the public URL as the singleflight key and history entry.
+            // Only the transfer uses a smaller, script-free article document.
+            let resource = ui::reader_resource(&self.path);
             let response: Response =
-                JsFuture::from(browser.fetch_with_str_and_init(&self.path, &options))
+                JsFuture::from(browser.fetch_with_str_and_init(&resource, &options))
                     .await?
                     .dyn_into()?;
             if !response.ok() || response.redirected() {
                 return Err(JsValue::from(response.status()));
             }
-            JsFuture::from(response.text()?)
+            let body = if resource != self.path {
+                response.json()?
+            } else {
+                response.text()?
+            };
+            JsFuture::from(body)
                 .await?
                 .as_string()
                 .map(Rc::new)

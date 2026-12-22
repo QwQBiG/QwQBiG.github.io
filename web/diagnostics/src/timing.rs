@@ -1,6 +1,6 @@
 //! Read timestamps from the child timeline. Never mix its origin with the
 //! enclosing page's clock used for consecutive clicks.
-use crate::report::{Connection, Home, Navigation, Switch};
+use crate::report::{ArticleLoad, Connection, Home, Navigation, Switch};
 use js_sys::{Array, Function, Object, Reflect};
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
@@ -37,8 +37,26 @@ pub fn destination(clock: &Performance, elapsed: f64) -> Navigation {
     }
 }
 
-pub fn article(clock: &Performance, url: &str, click: f64) -> Switch {
+pub fn first_article(clock: &Performance) -> ArticleLoad {
+    let nav = clock.get_entries_by_type("navigation").get(0);
+    ArticleLoad {
+        ready: clock.now().round() as u32,
+        ttfb: connection(clock).first_byte,
+        fcp: first_paint(clock),
+        transfer: time(&nav, "transferSize"),
+    }
+}
+
+pub fn article(clock: &Performance, url: &str, click: f64, bundled: bool) -> Switch {
     let frame = clock.now();
+    if bundled {
+        return Switch {
+            elapsed: (frame - click).round() as u32,
+            bundled: true,
+            wait: Some(0),
+            lead: None,
+        };
+    }
     // Use the latest exact URL if a cancelled hint was retried on click.
     let entries = clock.get_entries_by_name(url);
     let entry = entries.length().checked_sub(1).map(|i| entries.get(i));
@@ -53,6 +71,7 @@ fn switch_timing(click: f64, frame: f64, start: Option<f64>, end: Option<f64>) -
         .filter(|&t| t > 0. && t <= frame && start.is_none_or(|s| s <= t))
         .map(|t| (t - click).max(0.).round() as u32);
     Switch {
+        bundled: false,
         elapsed: (frame - click).round() as u32,
         wait,
         lead: start

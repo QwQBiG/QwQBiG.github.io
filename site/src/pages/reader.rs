@@ -47,6 +47,37 @@ pub(crate) fn head_with_visibility(
     has_code: bool,
     hidden: bool,
 ) -> Element {
+    rsx! {
+        head {
+            {metadata(title, description, path, hidden)}
+            {base_links(has_code)}
+            link { rel: "stylesheet", href: "{pkg.reading}/reading.css" }
+            if path == "/search/" {
+                link { rel: "preload", "as": "fetch", "type": "application/json", "crossorigin": "anonymous", href: "/posts.json" }
+                link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.search}/search_bg.wasm" }
+                script { id: "search-module", "type": "module", src: "{pkg.search}/search.js" }
+            }
+            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.reading}/reading_bg.wasm" }
+            script { id: "reader-module", "type": "module", src: "{pkg.reading}/reading.js",
+                "data-search": "{pkg.search}", "data-comments": "{pkg.comments}", "data-revision": "{pkg.revision}"
+            }
+        }
+    }
+}
+
+fn base_links(has_code: bool) -> Element {
+    rsx! {
+        link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+        style { dangerous_inner_html: crate::styles::NAVIGATION }
+        if has_code {
+            for weight in ["400", "700"] {
+                link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2" }
+            }
+        }
+    }
+}
+
+fn metadata(title: &str, description: &str, path: &str, hidden: bool) -> Element {
     let name = format!("{title} - QwQBiG's World");
     let description = if description.is_empty() {
         "Computer science notes by QwQBiG."
@@ -55,43 +86,24 @@ pub(crate) fn head_with_visibility(
     };
     let canonical = format!("https://iqwqi.win{path}");
     rsx! {
-        head {
-            meta { charset: "utf-8" }
-            meta { name: "viewport", content: "width=device-width, initial-scale=1.0" }
-            meta { name: "color-scheme", content: "only light" }
-            title { "{name}" }
-            meta { name: "description", content: "{description}" }
-            if hidden {
-                meta { name: "robots", content: "noindex, nofollow" }
-            }
-            link { rel: "canonical", href: "{canonical}" }
-            meta { "property": "og:title", content: "{name}" }
-            meta { "property": "og:description", content: "{description}" }
-            meta { "property": "og:type", content: if path.contains("/posts/") { "article" } else { "website" } }
-            meta { "property": "og:url", content: "{canonical}" }
-            meta { "property": "og:image", content: "https://iqwqi.win/ZhenXun.png" }
-            meta { name: "twitter:card", content: "summary_large_image" }
-            meta { name: "twitter:title", content: "{name}" }
-            meta { name: "twitter:description", content: "{description}" }
-            meta { name: "twitter:image", content: "https://iqwqi.win/ZhenXun.png" }
-            link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
-            style { dangerous_inner_html: crate::styles::NAVIGATION }
-            link { rel: "stylesheet", href: "{pkg.reading}/reading.css" }
-            if path == "/search/" {
-                link { rel: "preload", "as": "fetch", "type": "application/json", "crossorigin": "anonymous", href: "/posts.json" }
-                link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.search}/search_bg.wasm" }
-                script { id: "search-module", "type": "module", src: "{pkg.search}/search.js" }
-            }
-            if has_code {
-                for weight in ["400", "700"] {
-                    link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2" }
-                }
-            }
-            link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg.reading}/reading_bg.wasm" }
-            script { id: "reader-module", "type": "module", src: "{pkg.reading}/reading.js",
-                "data-search": "{pkg.search}", "data-comments": "{pkg.comments}", "data-revision": "{pkg.revision}"
-            }
+        meta { charset: "utf-8" }
+        meta { name: "viewport", content: "width=device-width, initial-scale=1.0" }
+        meta { name: "color-scheme", content: "only light" }
+        title { "{name}" }
+        meta { name: "description", content: "{description}" }
+        if hidden {
+            meta { name: "robots", content: "noindex, nofollow" }
         }
+        link { rel: "canonical", href: "{canonical}" }
+        meta { "property": "og:title", content: "{name}" }
+        meta { "property": "og:description", content: "{description}" }
+        meta { "property": "og:type", content: if path.contains("/posts/") { "article" } else { "website" } }
+        meta { "property": "og:url", content: "{canonical}" }
+        meta { "property": "og:image", content: "https://iqwqi.win/ZhenXun.png" }
+        meta { name: "twitter:card", content: "summary_large_image" }
+        meta { name: "twitter:title", content: "{name}" }
+        meta { name: "twitter:description", content: "{description}" }
+        meta { name: "twitter:image", content: "https://iqwqi.win/ZhenXun.png" }
     }
 }
 
@@ -108,51 +120,89 @@ pub(crate) fn discussion(path: &str) -> Element {
     }
 }
 
-pub fn page(post: &Article, pkg: &crate::assets::ReaderAssets) -> Element {
+/// A direct visit needs a complete reader. Swaps reuse the one already running.
+pub struct Runtime<'a> {
+    pub css: &'a str,
+    pub module: &'a str,
+}
+
+pub fn page(
+    post: &Article,
+    pkg: &crate::assets::ReaderAssets,
+    runtime: &Runtime<'_>,
+    next: Option<(&str, &str)>,
+) -> Element {
+    rsx! {
+        head {
+            {metadata(&post.title, &post.description, &post.path, post.hidden)}
+            {base_links(post.content.html.contains("<pre"))}
+            style { dangerous_inner_html: runtime.css }
+        }
+        body { class: SHELL,
+            {crate::timer::floating_nav("cs")}
+            {article_main(post)}
+            {footer()}
+            if let Some((path, payload)) = next {
+                script { id: "reader-next", "type": "application/json", "data-path": path, dangerous_inner_html: payload }
+            }
+            script { id: "reader-module", "type": "module",
+                "data-search": "{pkg.search}", "data-comments": "{pkg.comments}", "data-revision": "{pkg.revision}",
+                dangerous_inner_html: runtime.module
+            }
+        }
+    }
+}
+
+pub fn fragment(post: &Article, pkg: &crate::assets::ReaderAssets) -> Element {
+    rsx! {
+        head {
+            {metadata(&post.title, &post.description, &post.path, post.hidden)}
+            meta { id: "reader-module", "data-revision": "{pkg.revision}" }
+        }
+        body { {article_main(post)} }
+    }
+}
+
+fn article_main(post: &Article) -> Element {
     let chapters = contents::group(&post.content.headings);
     let has_code = post.content.html.contains("<pre");
     rsx! {
-        {head_with_visibility(&post.title, &post.description, &post.path, pkg, has_code, post.hidden)}
-        body { class: SHELL,
-            {crate::timer::floating_nav("cs")}
-            main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
-                div { class: "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8",
-                    div { class: "grid grid-cols-1 lg:grid-cols-12 gap-8",
-                        article { class: "min-w-0 lg:col-span-9",
-                            div { class: GLASS,
-                                {header(post)}
-                                if !chapters.is_empty() {
-                                    details { class: "toc article-mobile-toc lg:hidden", "data-mobile-toc": "",
-                                        summary { class: "toc-title", "Contents" }
-                                        a { href: "#article:contents", "data-toc-fallback": "", "View full table of contents" }
-                                    }
-                                }
-                                div { lang: "zh-CN", class: "prose prose-lg max-w-none", dangerous_inner_html: post.content.html.clone() }
-                                if post.collection && !post.entries.is_empty() {
-                                    {collection(&post.entries)}
-                                } else if let Some(index) = post.current {
-                                    {adjacent(index, &post.entries)}
+        main { class: "flex-1 py-12", "data-reader": "", tabindex: "-1",
+            div { class: "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8",
+                div { class: "grid grid-cols-1 lg:grid-cols-12 gap-8",
+                    article { class: "min-w-0 lg:col-span-9",
+                        div { class: GLASS,
+                            {header(post)}
+                            if !chapters.is_empty() {
+                                details { class: "toc article-mobile-toc lg:hidden", "data-mobile-toc": "",
+                                    summary { class: "toc-title", "Contents" }
+                                    a { href: "#article:contents", "data-toc-fallback": "", "View full table of contents" }
                                 }
                             }
-                            {discussion(&post.path)}
+                            div { lang: "zh-CN", class: "prose prose-lg max-w-none", dangerous_inner_html: post.content.html.clone() }
+                            if post.collection && !post.entries.is_empty() {
+                                {collection(&post.entries)}
+                            } else if let Some(index) = post.current {
+                                {adjacent(index, &post.entries)}
+                            }
                         }
-                        aside { class: "lg:col-span-3",
-                            div { class: "article-sidebar sticky top-24 space-y-6",
-                                if !chapters.is_empty() {
-                                    {contents::sidebar(&chapters)}
-                                }
-                                if !post.collection && !post.entries.is_empty() {
-                                    {series_navigation(post)}
-                                }
+                        {discussion(&post.path)}
+                    }
+                    aside { class: "lg:col-span-3",
+                        div { class: "article-sidebar sticky top-24 space-y-6",
+                            if !chapters.is_empty() {
+                                {contents::sidebar(&chapters)}
+                            }
+                            if !post.collection && !post.entries.is_empty() {
+                                {series_navigation(post)}
                             }
                         }
                     }
                 }
-                if has_code {
-                    {code::controls()}
-                }
             }
-            {footer()}
+            if has_code {
+                {code::controls()}
+            }
         }
     }
 }
@@ -410,7 +460,20 @@ mod tests {
             current: Some(1),
             content: crate::markdown::render("## Chapter\n\nBody text.").unwrap(),
         };
-        let html = dioxus_ssr::render_element(page(&post, &crate::assets::ReaderAssets::fixture()));
+        let pkg = crate::assets::ReaderAssets::fixture();
+        let runtime = Runtime {
+            css: ".example{display:grid}",
+            module: "runtime-test",
+        };
+        let html = dioxus_ssr::render_element(page(&post, &pkg, &runtime, None));
+        let swap = dioxus_ssr::render_element(fragment(&post, &pkg));
+        for doc in [&html, &swap] {
+            assert!(doc.contains("data-revision="));
+            assert!(doc.contains("Body text."));
+            assert!(doc.contains("rel=\"next\""));
+        }
+        assert!(!swap.contains("<script") && !swap.contains("<style"));
+        assert!(html.contains(runtime.module) && html.contains(runtime.css));
         assert!(html.contains("Body text."));
         assert!(!html.contains("one < two"));
         assert_eq!(html.matches("data-article-toc").count(), 1);
@@ -422,7 +485,7 @@ mod tests {
         assert!(html.contains("href=\"/cs/posts/example/two/\""));
         assert!(!html.contains("https://iqwqi.win/cs/posts/example/two/#waline"));
         assert!(html.contains("Enable JavaScript to load comments."));
-        assert!(html.contains("/pkg/test/reading.js"));
+        assert!(!html.contains("/pkg/test/reading.js"));
         assert!(html.contains("data-composer"));
         assert!(html.contains("data-discussion-fallback"));
         assert!(!html.contains("comments.js") && !html.contains("comments_bg.wasm"));

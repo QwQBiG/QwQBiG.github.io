@@ -1,10 +1,11 @@
 //! Render local article routes, resolving related works against the public catalog only.
-use crate::publication::render;
+use crate::publication::{article_payload, render};
 use crate::{content::Record, listing, markdown, reader};
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, FixedOffset};
 use rayon::prelude::*;
 use std::{collections::BTreeSet, path::Path, thread};
+use std::{fs, io::Write};
 
 pub struct Link {
     pub title: String,
@@ -105,8 +106,12 @@ pub(crate) fn series_members<'a>(catalog: &'a [Post], names: &[String]) -> Vec<&
         .iter()
         .filter(|p| !p.record.collection && p.record.series.iter().any(|n| names.contains(n)))
         .collect();
-    members.sort_by_key(|p| (p.record.weight, p.when, &p.record.path));
+    members.sort_by_key(|p| series_order(p));
     members
+}
+
+fn series_order(post: &Post) -> (i32, DateTime<FixedOffset>, &str) {
+    (post.record.weight, post.when, &post.record.path)
 }
 
 pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
@@ -138,6 +143,7 @@ pub fn publish(
     unlisted: &[Post],
     pkg: &crate::assets::ReaderAssets,
     tag_pages: &BTreeSet<String>,
+    runtime: &reader::Runtime<'_>,
 ) -> Result<()> {
     // Syntax parsing dominates native rendering. Bound worker count even on
     // many-core builders. Keep document writes and error order deterministic.
@@ -150,9 +156,13 @@ pub fn publish(
     #[cfg(feature = "diagnostics")]
     let parent = fastrace::Span::enter_with_local_parent("article preparation");
     for (rows, hidden) in [(catalog, false), (unlisted, true)] {
+        // Every Next link points forward in series_order, even for multi-series
+        // posts. Reverse it so that the successor is available on disk first.
+        let mut ordered = rows.iter().collect::<Vec<_>>();
+        ordered.sort_by_key(|p| std::cmp::Reverse(series_order(p)));
         // Limit retained HTML for large libraries. Indexed parallel iteration
-        // collects into catalog order, irrespective of completion order.
-        for batch in rows.chunks(32) {
+        // collects in publication order, irrespective of completion order.
+        for batch in ordered.chunks(32) {
             let prepared: Vec<_> = pool.install(|| {
                 batch
                     .par_iter()
@@ -166,16 +176,66 @@ pub fn publish(
             });
             for post in prepared {
                 let post = post?;
-                render(&post.path, reader::page(&post, pkg))?;
+                let next = post
+                    .current
+                    .and_then(|i| post.entries.get(i + 1))
+                    .filter(|_| !post.collection && !post.hidden);
+                let bundle = match next {
+                    Some(entry) => {
+                        read_successor(&entry.href)?.map(|json| (entry.href.as_str(), json))
+                    }
+                    None => None,
+                };
+                let payload = bundle.as_ref().map(|(path, json)| (*path, json.as_str()));
+                render(&post.path, reader::page(&post, pkg, runtime, payload))?;
+                // This response has no runtime or successor of its own.
+                let fragment = dioxus_ssr::render_element(reader::fragment(&post, pkg));
+                fs::write(article_payload(&post.path)?, serde_json::to_vec(&fragment)?)?;
             }
         }
     }
     render("/cs/", listing::page(catalog, pkg))
 }
 
+// Bound both the parsed size and estimated transfer cost. Larger articles
+// still use the reader's ordinary, connection-aware speculative request.
+const MAX_JSON: u64 = 224 * 1024;
+const MAX_GZIP: u64 = 18 * 1024;
+
+fn read_successor(path: &str) -> Result<Option<String>> {
+    let file = article_payload(path)?;
+    if file.metadata()?.len() > MAX_JSON {
+        return Ok(None);
+    }
+    inline_json(&fs::read_to_string(file)?)
+}
+
+fn inline_json(json: &str) -> Result<Option<String>> {
+    // A JSON string can contain a literal HTML script terminator.
+    let safe = json.replace('<', r"\u003c");
+    if safe.len() as u64 > MAX_JSON {
+        return Ok(None);
+    }
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gzip.write_all(safe.as_bytes())?;
+    Ok((gzip.finish()?.len() as u64 <= MAX_GZIP).then_some(safe))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inline_payload_is_inert_bounded_and_lossless() -> Result<()> {
+        let source = "</sCRipt><img src=x> & 诗歌";
+        let packed = inline_json(&serde_json::to_string(source)?)?.unwrap();
+        assert!(!packed.contains('<'));
+        assert_eq!(serde_json::from_str::<String>(&packed)?, source);
+        assert!(inline_json(&"x".repeat(MAX_JSON as usize + 1))?.is_none());
+        let varied = (0..20000).map(|n| format!("{n:05},")).collect::<String>();
+        assert!(inline_json(&varied)?.is_none());
+        Ok(())
+    }
+
     #[test]
     fn articles_have_real_neighbors_in_the_local_catalog() -> Result<()> {
         let rows = crate::content::scan(Path::new(crate::content::DEFAULT))?;
