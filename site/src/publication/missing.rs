@@ -19,6 +19,7 @@ pub(super) fn page(pkg: &str, pages: &BTreeSet<String>) -> String {
             title { "404 - Page not found" }
             meta { name: "description", content: "The requested page could not be found." }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             link { rel: "stylesheet", href: "{pkg}/reading.css" }
             script { "type": "module", src: "{pkg}/reading.js" }
         }

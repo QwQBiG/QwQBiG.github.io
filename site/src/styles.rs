@@ -49,6 +49,26 @@ mod tests {
     }
 
     #[test]
+    fn gradient_covers_the_canvas_without_animating_paint() -> Result<()> {
+        let canvas = compact("navigation.css", NAVIGATION)?;
+        assert!(canvas.contains("background-color:#f7d7e6"));
+        let motion = compact(
+            "motion.css",
+            include_str!("../../static/styles/foundation/motion.css"),
+        )?;
+        let start = motion.find("@keyframes gradientShift").unwrap();
+        let frames = motion[start..].split("}}").next().unwrap();
+        assert!(
+            frames.contains("transform:") && frames.contains("-75%"),
+            "{frames}"
+        );
+        assert!(!frames.contains("background-position"));
+        assert!(motion.contains("prefers-reduced-motion:no-preference"));
+        assert!(motion.contains("min-height:100lvh"));
+        Ok(())
+    }
+
+    #[test]
     fn full_navigations_reveal_a_live_destination() -> Result<()> {
         let opt_in = compact("navigation.css", NAVIGATION)?;
         assert!(opt_in.contains("types:site") || opt_in.contains("types: site"));

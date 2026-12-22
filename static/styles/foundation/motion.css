@@ -9,20 +9,27 @@ body.gradient-bg::before,
 body.gradient-bg[data-home]::after {
   position: fixed;
   inset: 0;
+  min-height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(135deg, #cdb4db, #ffc8dd, #ffafcc, #bde0fe, #a2d2ff) 0% 50% / 400% 400%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  body.gradient-bg::before { animation: gradientShift 15s ease infinite; }
+  /* Slide the painted middle strip. Four widths reproduce the original
+     background, but only one viewport of its height needs to be drawn. */
+  body.gradient-bg::before {
+    right: -300%;
+    background-size: 100% 400%;
+    animation: gradientShift 15s ease infinite;
+  }
   @media (hover: none) and (pointer: coarse) {
     body.gradient-bg::before { animation-duration: 20s; }
   }
 }
 @keyframes gradientShift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-75%); }
 }
 
 @keyframes plain-action-bounce {
