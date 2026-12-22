@@ -89,11 +89,46 @@ fn flags() -> Result<OsString> {
     Ok(flags)
 }
 
+// CI supplies the exact verified executable. Only a missing local installation
+// may skip this pass. Never silently continue after an optimizer failure.
+fn optimizer() -> Result<Option<OsString>> {
+    if let Some(tool) = env::var_os("WASM_OPT") {
+        return Ok(Some(tool));
+    }
+    match Command::new("wasm-opt").arg("--version").status() {
+        Ok(status) if status.success() => Ok(Some("wasm-opt".into())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("  wasm-opt unavailable, keeping wasm-bindgen output");
+            Ok(None)
+        }
+        _ => Err("Cannot run wasm-opt --version".into()),
+    }
+}
+
+fn optimize(tool: &std::ffi::OsStr, pkg: &Path, name: &str) -> Result {
+    let wasm = pkg.join(format!("{name}_bg.wasm"));
+    let candidate = wasm.with_extension("opt.wasm");
+    let before = wasm.metadata()?.len();
+    run(Command::new(tool)
+        .arg("-Oz")
+        .arg(&wasm)
+        .arg("-o")
+        .arg(&candidate))?;
+    let after = candidate.metadata()?.len();
+    if after == 0 {
+        return Err(format!("Empty optimized module for {name}").into());
+    }
+    if after < before {
+        fs::rename(candidate, wasm)?;
+    } else {
+        fs::remove_file(candidate)?;
+    }
+    eprintln!("  wasm-opt {name}: {before} -> {} bytes", before.min(after));
+    Ok(())
+}
+
 fn bindings(target: &Path, pkg: &Path) -> Result {
-    let optimize = Command::new("wasm-opt")
-        .arg("--version")
-        .output()
-        .is_ok_and(|result| result.status.success());
+    let tool = optimizer()?;
     for name in ENTRIES.iter().copied().chain(["wall_layout"]) {
         let file = match name {
             // Cargo keeps the hyphen on the gallery binary target.
@@ -113,13 +148,8 @@ fn bindings(target: &Path, pkg: &Path) -> Result {
             ])
             .arg(pkg)
             .arg(target.join(WASM).join("web").join(file)))?;
-        if optimize {
-            let wasm = pkg.join(format!("{name}_bg.wasm"));
-            run(Command::new("wasm-opt")
-                .arg("-Oz")
-                .arg(&wasm)
-                .arg("-o")
-                .arg(&wasm))?;
+        if let Some(tool) = &tool {
+            optimize(tool, pkg, name)?;
         }
     }
     Ok(())

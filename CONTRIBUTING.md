@@ -33,6 +33,8 @@ For an alternate collection, set `CONTENT_DIR` to a directory containing both `c
 
 Check free space and the output location before compiling. Use the scripts so each run owns a private `target/run.*` directory. The launcher removes it on success, failure and handled signals. Verify that the reported directory is gone afterwards. After a power loss or forced stop, confirm ownership and check for active processes before removing a specific leftover directory. Preserve other jobs, previews, toolchains and shared caches.
 
+Checks and Pages use the same [pinned Binaryen release](.github/actions/setup-site/action.yml). For matching local measurements, install that version of `wasm-opt` on PATH or set `WASM_OPT` to its executable. The build logs raw bytes before and after optimization. Only smaller modules are kept. The optional `bench` report also measures inline modules and individual stylesheets before HTTP compression.
+
 ## Comparing phone connections
 
 Open `/diagnostics/` in a fresh private session for each network. Select Wi-Fi or 5G and mark any proxy manually. Keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.

@@ -28,6 +28,8 @@ pub fn compact(name: &str, source: &str) -> Result<String> {
         !css.to_ascii_lowercase().contains("</style"),
         "Invalid inline CSS in {name}"
     );
+    #[cfg(feature = "diagnostics")]
+    crate::diagnostics::size(name, css.len());
     Ok(css)
 }
 

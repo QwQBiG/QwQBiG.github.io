@@ -1,5 +1,5 @@
 name: Set up the site build
-description: Install the pinned Rust toolchain and the matching Linux wasm-bindgen binary
+description: Install the pinned Rust toolchain, wasm-bindgen and Binaryen
 runs:
   using: composite
   steps:
@@ -22,3 +22,17 @@ runs:
         echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz' | sha256sum --check
         tar -xzf wasm-bindgen.tar.gz "$tool/wasm-bindgen"
         echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"
+
+    - name: Install wasm-opt
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        version=version_134.a
+        tool="binaryen-$version"
+        curl --fail --location --silent --show-error --retry 3 -o binaryen.tar.gz \
+          "https://github.com/WebAssembly/binaryen/releases/download/$version/$tool-x86_64-linux.tar.gz"
+        echo '1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen.tar.gz' | sha256sum --check
+        tar -xzf binaryen.tar.gz "$tool/bin/wasm-opt"
+        rm binaryen.tar.gz
+        "$tool/bin/wasm-opt" --version
+        echo "WASM_OPT=$RUNNER_TEMP/$tool/bin/wasm-opt" >> "$GITHUB_ENV"
