@@ -33,6 +33,12 @@ For an alternate collection, set `CONTENT_DIR` to a directory containing both `c
 
 Check free space and the output location before compiling. Use the scripts so each run owns a private `target/run.*` directory. The launcher removes it on success, failure and handled signals. Verify that the reported directory is gone afterwards. After a power loss or forced stop, confirm ownership and check for active processes before removing a specific leftover directory. Preserve other jobs, previews, toolchains and shared caches.
 
+## Comparing phone connections
+
+Open `/diagnostics/` in a fresh private session for each network. Pick the connection manually, keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.
+
+The check page may warm the connection. Its DNS, connect and first-byte times are separate from the homepage timings. The preview samples paints until 1.2 seconds after the home module is ready. Each reader sample starts at a simulated Next click and ends one frame after the article changes. A full reload interrupts the series. Compare runs in the same browser under similar conditions.
+
 ## Version updates
 
 Version badges follow the configuration on `main`. Set the Rust channel in [rust-toolchain.toml](rust-toolchain.toml), shared dependencies in [Cargo.toml](Cargo.toml) and Dioxus in [site/Cargo.toml](site/Cargo.toml).

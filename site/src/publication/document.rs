@@ -97,7 +97,7 @@ pub(crate) fn standalone(path: &str, page: Element) -> Result<()> {
         "/gallery/" => {
             r#" data-theme="light" data-gallery-pending style="color-scheme:only light""#
         }
-        "/timer/" | "/calendar/" => LIGHT,
+        "/timer/" | "/calendar/" | crate::pages::diagnostics::PATH => LIGHT,
         "/garden/" => "",
         _ => anyhow::bail!("unknown standalone route {path}"),
     };

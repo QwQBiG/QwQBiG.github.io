@@ -1,0 +1,70 @@
+/* Keep the check independent of all homepage and reader assets. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(.8rem, 4vw, 2rem);
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: #4b385c;
+  background: radial-gradient(ellipse at top left, #ffcedf, transparent 63%),
+              radial-gradient(ellipse at bottom right, #bddfff, transparent 67%), #eddef8;
+}
+main {
+  width: min(100%, 27rem);
+  min-width: 0;
+  padding: clamp(1.15rem, 5.8vw, 2rem);
+  border: 1px solid #fff;
+  border-radius: 2.2rem;
+  background: linear-gradient(140deg, #ffffffb3, #ffffff70);
+  box-shadow: inset 0 1px 0 white, 0 24px 65px -32px #5d39795e;
+}
+header, .bar, li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+header { color: #bb4880; }
+.brand, .bar span { font-size: .8rem; font-weight: 700; letter-spacing: .09em; }
+h1 { margin: 1.2rem 0 .5rem; font: italic bold clamp(2.3rem, 10vw, 3rem)/1.05 Georgia, serif; letter-spacing: -.04em; }
+h2 { margin: 0; font-size: 1rem; font-weight: 550; color: #87477a; outline: none; }
+h3, legend { font-size: .95rem; font-weight: 650; margin: 0 0 .55rem; padding: 0; }
+p { margin: 0; }
+fieldset { min-width: 0; padding: 0; margin: 1.6rem 0 1rem; border: 0; }
+.networks, #scores { display: flex; gap: .35rem; border-radius: 1.4rem; background: #83579812; padding: .3rem; }
+label { flex: 1; position: relative; }
+input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+label span, button { display: block; font: 650 1rem/1.25 system-ui, sans-serif; text-align: center; border-radius: 1.15rem; padding: .85rem; }
+input:checked + span { background: #fff; color: #9e3975; box-shadow: 0 3px 10px #6949811a; }
+input:focus-visible + span, :is(button,summary):focus-visible { outline: 3px solid #784c9d; outline-offset: 2px; }
+button { width: 100%; border: 0; background: #ffffff94; color: inherit; cursor: pointer; }
+button.primary { padding: 1rem; color: white; background: linear-gradient(110deg,#8050a5,#b23a78); box-shadow: 0 9px 20px -10px #8b316c85; }
+button:disabled { opacity: .6; cursor: wait; }
+button:active { filter: brightness(.93); }
+.small, footer { text-align: center; color: #695774; font-size: .84rem; margin-top: .65rem; }
+aside { background: #ffffff73; border-radius: 1.25rem; padding: 1rem; margin-top: 1.25rem; font-size: .9rem; }
+aside strong { display: block; margin-bottom: .25rem; }
+footer { margin-top: 1.35rem; font-size: .78rem; }
+#scores { margin: 1.2rem 0; padding: .95rem .4rem; text-align: center; }
+.score { flex: 1; display: grid; align-content: space-between; }
+.score span { font-size: .77rem; }
+.score strong { font-size: clamp(.9rem,4vw,1.15rem); font-variant-numeric: tabular-nums; }
+ol { padding: 0; margin: 0 0 1rem; }
+li { font-variant-numeric: tabular-nums; font-size: .87rem; padding: .16rem 0; }
+li span { min-width: 4.5rem; text-align: right; }
+meter { flex: 1; height: .62rem; min-width: 0; border: 0; border-radius: 1rem; background: #764d8e15; }
+meter::-webkit-meter-bar { background: transparent; border: none; }
+meter::-webkit-meter-optimum-value { background: linear-gradient(90deg,#8f71cf,#db649c); border-radius: 1rem; }
+meter::-moz-meter-bar { background: #a25599; border-radius: 1rem; }
+details { margin: .45rem 0; }
+summary { padding: .8rem 0; cursor: pointer; }
+textarea { display: block; width: 100%; padding: .65rem; background: #ffffffa6; color: inherit; border: 0; border-radius: .7rem; font-size: 1rem; }
+body:has(#stage:not([hidden])) { overflow: hidden; }
+#stage, iframe { position: fixed; inset: 0; height: 100%; width: 100%; border: 0; background: #f6e7f3; }
+iframe { pointer-events: none; }
+.bar {
+  position: absolute; left: 50%; bottom: max(1rem,env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(93%,24rem); border-radius: 1.5rem;
+  background: #fffafd; padding: .7rem .8rem .7rem 1.2rem; box-shadow: 0 8px 24px #6543763d;
+}
+.bar span { display: block; color: #995078; letter-spacing: .03em; }
+.bar button { width: auto; background: #f4e5f2; padding-inline: 1.1rem; }

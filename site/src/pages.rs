@@ -2,6 +2,7 @@ pub(crate) mod about;
 pub(crate) mod browse;
 pub(crate) mod calendar;
 pub(crate) mod calendar_index;
+pub(crate) mod diagnostics;
 pub(crate) mod friends;
 pub(crate) mod gallery;
 pub(crate) mod garden;

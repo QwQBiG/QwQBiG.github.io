@@ -95,6 +95,14 @@ pub fn install() {
             }
             return;
         }
+        // A click may land on the SVG path or the number inside a button.
+        let Ok(Some(target)) = target.closest("button") else {
+            return;
+        };
+        if let Some(id) = attr_id(&target, "data-like") {
+            reactions::toggle(target, panel, id);
+            return;
+        }
         if let Some(page) = attr_id(&target, "data-reply-page")
             && let Ok(Some(details)) = target.closest(".wl-thread")
             && let Some(first) = replies::open(&details, page)
@@ -341,6 +349,22 @@ fn render(panel: &Element, data: &JsValue, rows: Array, page: u32, sort: usize) 
     }
 }
 
+fn icon_button(parent: &Element, title: &str, path: &str) -> Element {
+    const SVG: Option<&str> = Some("http://www.w3.org/2000/svg");
+    let button = append(parent, "button", "wl-action", "");
+    let _ = button.set_attribute("type", "button");
+    let _ = button.set_attribute("title", title);
+    let _ = button.set_attribute("aria-label", title);
+    let svg = document().create_element_ns(SVG, "svg").unwrap();
+    let _ = svg.set_attribute("viewBox", "0 0 24 24");
+    let _ = svg.set_attribute("aria-hidden", "true");
+    let icon = document().create_element_ns(SVG, "path").unwrap();
+    let _ = icon.set_attribute("d", path);
+    svg.append_child(&icon).unwrap();
+    button.append_child(&svg).unwrap();
+    button
+}
+
 fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
     let card = append(parent, "div", "wl-card", "");
     let id = number(item, "objectId");
@@ -356,7 +380,8 @@ fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
         let _ = img.set_attribute("referrerpolicy", "no-referrer");
         let _ = img.set_attribute("src", &avatar);
     }
-    append(&head, "strong", "wl-nick", &text(item, "nick"));
+    let nick = text(item, "nick");
+    append(&head, "strong", "wl-nick", &nick);
     if text(item, "type") == "administrator" {
         append(&head, "span", "wl-badge", "Admin");
     } else if session::user().is_some_and(|u| u.id == number(item, "user_id")) {
@@ -368,10 +393,11 @@ fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
     if get(item, "sticky").is_truthy() {
         append(&head, "span", "wl-badge", "Pinned");
     }
+    let meta = append(&head, "div", "discussion-meta", "");
     if let Some(ms) = get(item, "time").as_f64().filter(|ms| ms.abs() <= 8.64e15) {
         let date = js_sys::Date::new(&ms.into());
         append(
-            &head,
+            &meta,
             "time",
             "wl-time",
             &format!(
@@ -381,6 +407,25 @@ fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
                 date.get_date()
             ),
         );
+    }
+    if id > 0 && root > 0 {
+        let tools = append(&meta, "div", "discussion-tools", "");
+        let like = icon_button(
+            &tools,
+            "Like",
+            "M12 21C8 18.5 2 14 2 8.5a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3C22 14 16 18.5 12 21Z",
+        );
+        append(&like, "span", "wl-like-count", "");
+        reactions::init(&like, id, number(item, "like"));
+        let reply = icon_button(&tools, "Reply", "M2 3h20v15H12l-6 4v-4H2ZM7 8h10M7 13h6");
+        let _ = reply.set_attribute("data-reply", &id.to_string());
+        let _ = reply.set_attribute("data-root", &root.to_string());
+        let _ = reply.set_attribute("data-nick", &nick);
+        if !nick.is_empty() {
+            let _ = reply.set_attribute("aria-label", &format!("Reply to {nick}"));
+        }
+        let status = append(&card, "div", "discussion-error", "");
+        let _ = status.set_attribute("role", "status");
     }
     let wrapper = append(&card, "div", "wl-content", "");
     let body = append(&wrapper, "div", "", "");
@@ -393,16 +438,5 @@ fn comment(parent: &Element, item: &JsValue, root: u32) -> Element {
     );
     let _ = fold.set_attribute("aria-expanded", "false");
     let _ = fold.set_attribute("hidden", "");
-    if id > 0 && root > 0 {
-        let tools = append(&card, "div", "discussion-tools", "");
-        let reply = append(&tools, "button", "discussion-action", "Reply");
-        let _ = reply.set_attribute("data-reply", &id.to_string());
-        let _ = reply.set_attribute("data-root", &root.to_string());
-        let _ = reply.set_attribute("data-nick", &text(item, "nick"));
-        let like = append(&tools, "button", "discussion-action", "");
-        reactions::init(&like, id, number(item, "like"));
-        let status = append(&tools, "span", "discussion-error", "");
-        let _ = status.set_attribute("role", "status");
-    }
     card
 }

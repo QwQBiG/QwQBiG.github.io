@@ -92,7 +92,15 @@ pub fn publish(input: &Path, output: &Path, previous: Option<&Path>, name: &str)
     let mut glue = fs::read_to_string(input.join(&js))?;
     if matches!(
         name,
-        "timer" | "reading" | "search" | "comments" | "gallery" | "calendar" | "profile" | "garden"
+        "timer"
+            | "reading"
+            | "search"
+            | "comments"
+            | "gallery"
+            | "calendar"
+            | "profile"
+            | "garden"
+            | "diagnostics"
     ) {
         glue = automatic(&glue)?;
     }
