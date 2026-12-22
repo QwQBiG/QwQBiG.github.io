@@ -6,6 +6,8 @@ pub const SWITCHES: usize = 5;
 #[derive(Default)]
 pub struct Report {
     pub network: &'static str,
+    pub proxy: bool,
+    pub cards: Vec<CardResult>,
     pub connection: Connection,
     pub home: Option<Home>,
     pub reader: Option<u32>,
@@ -37,6 +39,24 @@ pub struct Home {
 pub struct Switch {
     pub elapsed: u32,
     pub request: Option<u32>,
+    pub after_response: Option<u32>,
+}
+
+pub struct CardResult {
+    pub name: &'static str,
+    pub result: Result<CardTiming, &'static str>,
+}
+
+pub struct CardTiming {
+    pub elapsed: u32,
+    pub navigation: Option<Navigation>,
+    pub frames: Frames,
+}
+
+pub struct Navigation {
+    pub before: Option<u32>,
+    pub ttfb: Option<u32>,
+    pub paint: Option<u32>,
 }
 
 #[derive(Default)]
@@ -72,8 +92,44 @@ impl Report {
         Some(values[SWITCHES / 2])
     }
 
+    pub fn label(&self) -> String {
+        let suffix = if self.proxy { " · proxy" } else { "" };
+        format!("{}{suffix}", self.network)
+    }
+
+    fn card_text(&self, out: &mut String) {
+        out.push_str("Home cards · simulated click to ready frame, including exit motion. Audio preload off.\n");
+        out.push_str("TTFB and FCP start at destination navigation. Shared files may be cached.\n");
+        for sample in &self.cards {
+            let _ = write!(out, "{} · ", sample.name);
+            match &sample.result {
+                Err(message) => {
+                    let _ = writeln!(out, "{message}");
+                }
+                Ok(value) => {
+                    let _ = write!(out, "{} ms", value.elapsed);
+                    if let Some(nav) = &value.navigation {
+                        let _ = write!(
+                            out,
+                            " · before navigation {} · TTFB {} · FCP {}",
+                            ms(nav.before),
+                            ms(nav.ttfb),
+                            ms(nav.paint)
+                        );
+                    }
+                    let _ = writeln!(
+                        out,
+                        " · gaps >50 ms {}/{} · longest {} ms",
+                        value.frames.slow, value.frames.samples, value.frames.worst
+                    );
+                }
+            }
+        }
+        out.push_str("— means unavailable. Gallery timing ends at the first decoded photo on the interactive wall.");
+    }
+
     pub fn text(&self, result: &str) -> String {
-        let mut out = format!("iqwqi.win · Speed check v1 · {}\n{result}\n", self.network);
+        let mut out = format!("iqwqi.win · Speed check v2 · {}\n{result}\n", self.label());
         let c = &self.connection;
         let _ = writeln!(
             out,
@@ -82,6 +138,10 @@ impl Report {
             ms(c.connect),
             ms(c.first_byte)
         );
+        if !self.cards.is_empty() {
+            self.card_text(&mut out);
+            return out;
+        }
         if let Some(h) = &self.home {
             let _ = writeln!(
                 out,
@@ -93,6 +153,9 @@ impl Report {
                 ms(h.portrait),
                 h.cutoff
             );
+            if matches!((h.fcp, h.largest), (Some(first), Some(largest)) if largest < first) {
+                out.push_str("Early LCP precedes FCP. Treat paint timings as inconsistent.\n");
+            }
             let bytes = h.transfer.map_or_else(|| "—".into(), |n| format!("{n} B"));
             let _ = writeln!(
                 out,
@@ -103,16 +166,17 @@ impl Report {
         }
         let _ = writeln!(
             out,
-            "First article ready {}\nNext article · simulated click to frame after content swap (request)",
+            "First article ready {}\nNext article · simulated click to frame after content swap (request) · response end to frame",
             ms(self.reader)
         );
         for (index, sample) in self.switches.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "{}. {} ({})",
+                "{}. {} ({}) · {}",
                 index + 1,
                 ms(Some(sample.elapsed)),
-                ms(sample.request)
+                ms(sample.request),
+                ms(sample.after_response)
             );
         }
         let _ = writeln!(
@@ -147,12 +211,65 @@ mod tests {
             report.switches.push(Switch {
                 elapsed,
                 request: None,
+                after_response: None,
             });
         }
         assert_eq!(report.median(), Some(150));
         let text = report.text("Complete");
         assert!(text.contains("1. 410 ms (—)"));
         assert!(text.contains("slowest 720 ms"));
+    }
+
+    #[test]
+    fn a_card_error_does_not_hide_successes_or_invent_article_metrics() {
+        let report = Report {
+            network: "Wi-Fi",
+            proxy: true,
+            cards: vec![
+                CardResult {
+                    name: "Timer",
+                    result: Err("Timed out"),
+                },
+                CardResult {
+                    name: "Calendar",
+                    result: Ok(CardTiming {
+                        elapsed: 875,
+                        frames: Frames::default(),
+                        navigation: Some(Navigation {
+                            before: Some(650),
+                            ttfb: Some(105),
+                            paint: None,
+                        }),
+                    }),
+                },
+            ],
+            ..Report::default()
+        };
+        let text = report.text("Partial");
+        for line in [
+            "Wi-Fi · proxy",
+            "Timer · Timed out",
+            "Calendar · 875 ms",
+            "TTFB 105 ms · FCP —",
+        ] {
+            assert!(text.contains(line));
+        }
+        assert!(!text.contains("First article"));
+    }
+
+    #[test]
+    fn warn_on_inconsistent_paint_order_without_rewriting_the_sample() {
+        let report = Report {
+            home: Some(Home {
+                fcp: Some(2149),
+                largest: Some(1855),
+                ..Home::default()
+            }),
+            ..Report::default()
+        };
+        let text = report.text("Complete");
+        assert!(text.contains("early LCP 1855 ms"));
+        assert!(text.contains("precedes FCP"));
     }
 
     #[test]

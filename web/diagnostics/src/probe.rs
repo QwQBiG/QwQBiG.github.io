@@ -1,9 +1,11 @@
 //! Exercise the deployed pages in a visible, full-size preview. All probes
-//! are observers except for the same-site Next links in the article series.
+//! exercise the same controls as a reader without posting any data.
+mod cards;
 use crate::{
     report::{Frames, Home, Report, SWITCHES, Switch},
     timing::{self, Paints},
 };
+pub use cards::{CARDS, Card, DEFAULT_COUNT};
 use js_sys::{Promise, Reflect};
 use std::{cell::Cell, rc::Rc};
 use ui::{by_id, document, window};
@@ -39,7 +41,7 @@ fn clock(doc: &Document) -> Result<Performance> {
 }
 
 impl Probe {
-    pub fn new() -> Result<Self> {
+    pub fn new(cards: bool) -> Result<Self> {
         let clock = window().performance().ok_or("Browser timing unavailable")?;
         let frame: HtmlIFrameElement = document()
             .create_element("iframe")
@@ -48,6 +50,10 @@ impl Probe {
         frame.set_title("Live speed check");
         frame.set_tab_index(-1);
         let _ = frame.set_attribute("inert", "");
+        if cards {
+            let _ = frame.set_attribute("data-defer-audio", "");
+        }
+        by_id("screen").set_text_content(None);
         frame.set_src("/");
         by_id("screen")
             .append_child(&frame)
@@ -170,6 +176,7 @@ impl Probe {
             .ok_or("Unexpected article link")?;
         // The element belongs to a different Window. Call the native click in
         // that realm so the real reader's MouseEvent checks and handlers run.
+        let click = perf.now();
         let started = self.clock.now();
         next.unchecked_ref::<HtmlElement>().click();
         let deadline = started + TIMEOUT;
@@ -188,10 +195,7 @@ impl Probe {
             {
                 // Leave a paint opportunity after the reader replaced the body.
                 self.tick(deadline).await?;
-                return Ok(Switch {
-                    elapsed: (self.clock.now() - started).round() as u32,
-                    request: timing::request(perf, &target),
-                });
+                return Ok(timing::article(perf, &target, click));
             }
         }
     }
@@ -246,8 +250,11 @@ impl Probe {
         }
     }
 
-    pub async fn run(&mut self, report: &mut Report) -> Result<()> {
+    pub async fn run(&mut self, report: &mut Report, cards: &[Card]) -> Result<()> {
         report.connection = timing::connection(&self.clock);
+        if !cards.is_empty() {
+            return self.cards(report, cards).await;
+        }
         let outcome = async {
             self.home(report).await?;
             self.reader(report).await

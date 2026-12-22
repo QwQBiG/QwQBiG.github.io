@@ -69,7 +69,21 @@
   font-size: .875rem;
 }
 
-#waline .comment-thread-toggle { margin-top: .8rem; }
+/* The two controls share a line. The reply groups inside details stay block-level. */
+#waline .wl-thread { display: inline; }
+#waline .comment-fold-button,
+#waline .comment-thread-toggle {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  margin-top: .75rem;
+}
+#waline .comment-fold-button { margin-inline-end: .5rem; }
+#waline .comment-thread-toggle { gap: .5rem; }
+@media (max-width: 360px) {
+  #waline .comment-fold-button,
+  #waline .comment-thread-toggle { padding-inline: .4rem; }
+}
 #waline .wl-thread[open] > summary .thread-show,
 #waline .wl-thread:not([open]) > summary .thread-hide { display: none; }
 #waline .discussion-status { padding-block: 1rem; text-align: center; }
@@ -137,7 +151,6 @@
 #waline .wl-card { scroll-margin-top: 6rem; }
 #waline .wl-card:is(:focus, :target) { border-color: #e780a2; }
 #waline .wl-card:focus > .wl-head .wl-nick { text-decoration: underline; text-underline-offset: .25em; }
-#waline .comment-fold-button { margin-top: .65rem; }
 #waline .comment-content-folded {
   max-height: 14rem;
   overflow: hidden;
@@ -156,11 +169,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-}
-#waline .comment-thread-toggle {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
 }
 #waline .comment-thread-toggle::-webkit-details-marker { display: none; }
 #waline .comment-thread-toggle::before {
