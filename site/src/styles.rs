@@ -3,6 +3,9 @@
 use anyhow::{Result, anyhow, ensure};
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 
+// The destination needs to opt in before its external stylesheet arrives.
+pub const NAVIGATION: &str = include_str!("../../static/styles/foundation/navigation.css");
+
 pub fn compact(name: &str, source: &str) -> Result<String> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("css");
@@ -46,12 +49,18 @@ mod tests {
     }
 
     #[test]
-    fn only_reader_swaps_use_snapshots() -> Result<()> {
+    fn full_navigations_reveal_a_live_destination() -> Result<()> {
+        let opt_in = compact("navigation.css", NAVIGATION)?;
+        assert!(opt_in.contains("types:site") || opt_in.contains("types: site"));
+        assert!(opt_in.contains("prefers-reduced-motion:no-preference"));
         let reader = compact("reading.css", crate::reader::CSS)?;
         assert!(reader.contains("::view-transition-old(root)"));
         assert!(reader.contains("::view-transition-new(root)"));
-        // Full navigations keep the live page until the next paint.
-        assert!(!reader.contains("@view-transition"));
+        for sheet in [reader, compact("home.css", crate::home::HOME_CSS)?] {
+            assert!(sheet.contains(":active-view-transition-type(site){view-transition-name:none"));
+            assert!(sheet.contains("::view-transition-old(home-departure)"));
+            assert!(!sheet.contains("::view-transition-new(home-departure)"));
+        }
         Ok(())
     }
 

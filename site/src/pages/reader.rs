@@ -75,6 +75,7 @@ pub(crate) fn head_with_visibility(
             meta { name: "twitter:description", content: "{description}" }
             meta { name: "twitter:image", content: "https://iqwqi.win/ZhenXun.png" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             link { rel: "stylesheet", href: "{pkg.reading}/reading.css" }
             if path == "/search/" {
                 link { rel: "preload", "as": "fetch", "type": "application/json", "crossorigin": "anonymous", href: "/posts.json" }
@@ -339,6 +340,19 @@ pub(crate) fn footer() -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_browser_can_opt_in_before_the_reader_stylesheet_loads() {
+        let html = dioxus_ssr::render_element(head(
+            "Posts",
+            "",
+            "/cs/",
+            &crate::assets::ReaderAssets::fixture(),
+            false,
+        ));
+        let (early, _) = html.split_once("rel=\"stylesheet\"").unwrap();
+        assert!(early.contains("@view-transition"));
+    }
 
     #[test]
     fn pages_with_code_preload_both_optional_monospace_weights() {

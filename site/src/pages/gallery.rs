@@ -149,6 +149,7 @@ pub fn page(pkg: &str, layout: &str) -> Element {
             meta { name: "description", content: "Drag photos around the gallery or select one for a closer look." }
             link { rel: "canonical", href: "https://iqwqi.win/gallery/" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             link { rel: "stylesheet", href: "{pkg}/gallery.css" }
             link { rel: "preload", "as": "fetch", "type": "application/wasm", "crossorigin": "anonymous", href: "{pkg}/gallery_bg.wasm" }
             if let Some(first) = photos.first() {
@@ -281,7 +282,7 @@ mod tests {
         assert_eq!(html.matches("class=\"photo-card\"").count(), manifest.len());
         assert_eq!(html.matches("imagesrcset=").count(), 1);
         assert_eq!(html.matches("<dialog ").count(), 1);
-        assert!(html.contains("href=\"/\" data-home-return-link"));
+        assert!(html.contains("href=\"/#home-return-motion\" data-home-return-link"));
         assert!(
             html.find("place_cards()").unwrap() < html.find("src=\"/pkg/gallery.js\"").unwrap()
         );

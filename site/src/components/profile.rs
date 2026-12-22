@@ -63,6 +63,7 @@ pub fn head(pkg: &str, about: bool) -> Element {
             meta { name: "description", content: "{description}" }
             link { rel: "canonical", href: "{canonical}" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             if about {
                 meta { "property": "og:title", content: "{title}" }
                 meta { "property": "og:description", content: "{description}" }

@@ -22,6 +22,7 @@ pub fn page(pkg: &str, css: &str) -> Element {
             meta { name: "description", content: "Set a countdown or measure elapsed time in seconds or milliseconds." }
             link { rel: "canonical", href: "https://iqwqi.win/timer/" }
             link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
+            style { dangerous_inner_html: crate::styles::NAVIGATION }
             for font in ["home-sans", "home-serif-italic", "cormorant-garamond-italic-latin"] {
                 link { rel: "preload", "as": "font", "type": "font/woff2", href: "/fonts/{font}.woff2", "crossorigin": "anonymous" }
             }
@@ -58,7 +59,7 @@ pub fn page(pkg: &str, css: &str) -> Element {
 pub(crate) fn floating_nav(active: &str) -> Element {
     let links = rsx! {
         div { class: "nav-container",
-            a { href: "/", "data-home-return-link": "", "aria-label": "Home",
+            a { href: "/#home-return-motion", "data-home-return-link": "", "aria-label": "Home",
                 div { class: "nav-avatar",
                     img { src: "/generated/site/avatar-160.webp", alt: "iqwqi", width: "32", height: "32" }
                 }
@@ -239,7 +240,7 @@ mod tests {
     fn navigation_remains_available_before_the_timer_can_submit() {
         let html = dioxus_ssr::render_element(page("/pkg", TIMER_CSS));
         let (shell, rest) = html.split_once("<form ").unwrap();
-        assert!(shell.contains("href=\"/\" data-home-return-link"));
+        assert!(shell.contains("href=\"/#home-return-motion\" data-home-return-link"));
         let (form, fallback) = rest.split_once("</form>").unwrap();
         assert!(form.split_once('>').unwrap().0.contains("inert"));
         let start = form

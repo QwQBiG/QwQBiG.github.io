@@ -285,6 +285,7 @@ pub fn page(data: &HomeData, pkg: &str, startup: &str, css: &str, passive: &str)
                 meta { name:"description",content:"Notes on computer science, algorithms, programming, and embedded systems." }
                 link { rel:"canonical", href:"https://iqwqi.win/" }
                 link { rel:"icon", href:"/generated/site/avatar-160.webp", "type":"image/webp" }
+                style { dangerous_inner_html: crate::styles::NAVIGATION }
                 link { rel:"preload","as":"image","type":"image/avif",
                     "imagesrcset":"/generated/site/portrait-smile-192.avif 192w, /generated/site/portrait-smile-352.avif 352w, /generated/site/portrait-smile-528.avif 528w, /generated/site/portrait-smile.avif 640w",
                     "imagesizes":"(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem",
@@ -301,7 +302,7 @@ pub fn page(data: &HomeData, pkg: &str, startup: &str, css: &str, passive: &str)
                     dangerous_inner_html: passive
                 }
             }
-            body { class: "gradient-bg", "data-home": "",
+            body { id: "home-return-motion", class: "gradient-bg", "data-home": "",
                 {home(data)}
                 script { "type": "module", dangerous_inner_html: startup }
             }
@@ -324,6 +325,7 @@ mod tests {
         assert!(data.popular.len() <= 8);
         let html = dioxus_ssr::render_element(page(&data, "/pkg", "", HOME_CSS, ""));
         assert!(html.contains(&post.href));
+        assert!(html.contains("id=\"home-return-motion\""));
         for tag in &data.popular {
             assert!(tag.href.starts_with("/tags/"));
             assert!(html.contains(&tag.href));

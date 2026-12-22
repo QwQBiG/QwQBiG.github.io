@@ -30,3 +30,27 @@ body.gradient-bg[data-home]::after {
   36% { translate: 0 -3px; }
   70% { translate: 0 1px; }
 }
+
+/* Only the departing home is captured. The destination is live underneath,
+   including its toolbar. Never crossfade two full-document snapshots. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(:active-view-transition-type(site)) {
+    html:active-view-transition-type(site) { view-transition-name: none; }
+    html:active-view-transition-type(site):has(#navCard[aria-busy="true"]) {
+      view-transition-name: home-departure;
+    }
+    ::view-transition { pointer-events: none; }
+    ::view-transition-group(home-departure) { animation-duration: .2s; }
+    ::view-transition-old(home-departure) {
+      animation: leave-home .2s ease-in-out both;
+      mix-blend-mode: normal;
+    }
+  }
+  /* The browser can skip the overlay. Keep the incoming content visible
+     from its very first frame. In-place reader swaps already have a fade. */
+  html:not([data-reader-ready]) .site-page-shell > main {
+    animation: enter-page .18s ease-out;
+  }
+}
+@keyframes leave-home { to { opacity: 0; } }
+@keyframes enter-page { from { opacity: .72; } }
