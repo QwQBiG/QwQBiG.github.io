@@ -31,18 +31,26 @@ body.gradient-bg[data-home]::after {
   70% { translate: 0 1px; }
 }
 
-/* Only the departing home is captured. The destination is live underneath,
-   including its toolbar. Never crossfade two full-document snapshots. */
+/* Only capture the outgoing document. The destination and its toolbar are
+   live underneath. In-place article changes do not use these types. */
 @media (prefers-reduced-motion: no-preference) {
   @supports selector(:active-view-transition-type(site)) {
     html:active-view-transition-type(site) { view-transition-name: none; }
     html:active-view-transition-type(site):has(#navCard[aria-busy="true"]) {
       view-transition-name: home-departure;
     }
+    html:active-view-transition-type(home-return) {
+      view-transition-name: inner-departure;
+    }
     ::view-transition { pointer-events: none; }
     ::view-transition-group(home-departure) { animation-duration: .2s; }
     ::view-transition-old(home-departure) {
-      animation: leave-home .2s ease-in-out both;
+      animation: fade-departure .2s ease-in-out both;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-group(inner-departure) { animation-duration: .14s; }
+    ::view-transition-old(inner-departure) {
+      animation: fade-departure .14s ease-out both;
       mix-blend-mode: normal;
     }
   }
@@ -52,5 +60,5 @@ body.gradient-bg[data-home]::after {
     animation: enter-page .18s ease-out;
   }
 }
-@keyframes leave-home { to { opacity: 0; } }
+@keyframes fade-departure { to { opacity: 0; } }
 @keyframes enter-page { from { opacity: .72; } }

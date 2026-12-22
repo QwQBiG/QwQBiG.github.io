@@ -14,5 +14,5 @@ wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = [
   "FocusOptions", "ScrollBehavior", "ScrollToOptions",
   "CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget",
-  "HtmlElement", "MediaQueryList", "MouseEvent", "NodeList", "PointerEvent", "Window",
+  "HtmlElement", "MediaQueryList", "MouseEvent", "NodeList", "PointerEvent", "Url", "Window",
 ] }

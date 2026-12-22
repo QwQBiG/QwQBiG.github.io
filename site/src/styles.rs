@@ -58,8 +58,10 @@ mod tests {
         assert!(reader.contains("::view-transition-new(root)"));
         for sheet in [reader, compact("home.css", crate::home::HOME_CSS)?] {
             assert!(sheet.contains(":active-view-transition-type(site){view-transition-name:none"));
-            assert!(sheet.contains("::view-transition-old(home-departure)"));
-            assert!(!sheet.contains("::view-transition-new(home-departure)"));
+            for name in ["home-departure", "inner-departure"] {
+                assert!(sheet.contains(&format!("::view-transition-old({name})")));
+                assert!(!sheet.contains(&format!("::view-transition-new({name})")));
+            }
         }
         Ok(())
     }

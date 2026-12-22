@@ -389,5 +389,5 @@ pub fn start() {
     calendar.install();
     calendar.read_location();
     calendar.sync_day();
-    ui::tilt_cards();
+    ui::mount_inner_page();
 }

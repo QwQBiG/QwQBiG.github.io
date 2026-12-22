@@ -63,7 +63,7 @@ pub fn start() -> Result<(), JsValue> {
     });
     let root = doc.document_element().unwrap().dyn_into::<HtmlElement>()?;
     layout::restore(&root, &cards);
-    ui::tilt_cards();
+    ui::mount_inner_page();
     preview::install();
     images::install(root);
     drag::install(wall);

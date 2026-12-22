@@ -18,7 +18,7 @@ fn mount() {
 
 #[wasm_bindgen(start)]
 pub fn start() {
-    ui::tilt_cards();
+    ui::mount_inner_page();
     controls::install();
     if let Some(keys) = ui::document()
         .body()

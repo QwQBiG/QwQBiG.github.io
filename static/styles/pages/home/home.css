@@ -593,7 +593,7 @@ body {
     }
     & .nav-avatar img { border-radius: .5rem; }
     & .nav-avatar .absolute { width: .625rem; height: .625rem; }
-    & .nav-links { flex-direction: row; gap: .25rem; }
+    & .nav-links { flex: none; flex-direction: row; gap: .25rem; }
     & .nav-link {
       position: relative;
       width: 2rem;
@@ -614,74 +614,124 @@ body {
     }
     @media (min-width: 924px) { & { --avatar-scale: 2; } }
   }
-  :where(body:target, html:active-view-transition-type(site) body):not([data-entered]) #home-cards > :not(#navCard) {
-    animation: wait-for-dock .4s step-end;
-  }
 }
-@keyframes wait-for-dock { from { opacity: .25; } }
-/* Both directions use the same measured endpoints. The reverse easing keeps
-   the initial lift brisk and lets the glass settle back into its grid slot. */
+/* One clock for both directions. All pieces meet at the avatar before
+   spreading into the toolbar, so the column never shears into a diagonal. */
 #navCard[data-measuring], #navCard[data-measuring] * { transition: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   #navCard[data-docking] {
     --direction: normal;
-    --dock-ease: cubic-bezier(.32,.02,.18,1.09);
-    --icon-ease: cubic-bezier(.32,.02,.2,1.1);
+    --fold: var(--dock-time) cubic-bezier(.45,0,.46,1) var(--direction) both;
+    --bounce: var(--dock-time) ease-in-out var(--direction) both;
+    animation: dock-travel var(--dock-time) cubic-bezier(.4,0,.3,1) var(--direction) both;
   }
-  #navCard[data-returning] {
-    --direction: reverse;
-    --dock-ease: cubic-bezier(.82,-.09,.68,.98);
-    --icon-ease: cubic-bezier(.8,-.1,.68,.98);
+  #navCard[data-returning] { --direction: reverse; }
+  #navCard[data-docking] .glass-card {
+    animation: dock-glass var(--fold);
   }
-  #navCard[data-docking="move"] {
-    animation: dock-travel var(--dock-time) var(--dock-ease) var(--direction) both;
+  #navCard[data-docking] .nav-avatar {
+    z-index: 1;
+    animation: dock-gather var(--fold), dock-avatar var(--bounce);
   }
-  #navCard[data-docking="move"] .glass-card {
-    animation: dock-glass var(--dock-time) var(--dock-ease) var(--direction) both;
+  #navCard[data-docking] .nav-avatar img {
+    animation: dock-portrait var(--bounce);
   }
-  #navCard[data-docking="move"] .nav-link {
-    animation: dock-icon var(--dock-time) var(--icon-ease) var(--direction) both;
+  #navCard[data-docking] .nav-avatar .absolute {
+    animation: dock-status var(--bounce);
   }
-  #navCard[data-docking="move"] .nav-avatar {
-    animation: dock-icon var(--dock-time) var(--icon-ease) var(--direction) both,
-               dock-avatar var(--dock-time) ease-in-out var(--direction) both;
+  #navCard[data-docking] .nav-link {
+    animation: dock-gather var(--fold), dock-tuck var(--bounce);
   }
-  #navCard[data-docking="move"] .nav-link span {
-    animation: dock-label 145ms ease-out both;
+  #navCard[data-docking] .nav-link span {
+    animation: dock-label var(--bounce);
   }
-  #navCard[data-docking="move"][data-returning] .nav-link span {
-    animation: dock-label 165ms ease-in calc(var(--dock-time) - 185ms) reverse both;
+  /* Mirror the stagger too. A hop ending 12 ms early on the way out
+     starts 12 ms late on the way back. */
+  #navCard[data-docking] .nav-link svg {
+    --beat: 13ms;
+    --order: var(--step);
+    animation: dock-hop calc(var(--dock-time) - var(--last) * var(--beat))
+      ease-in-out calc(var(--order) * var(--beat)) var(--direction) both;
   }
-  #navCard[data-docking="appear"] {
-    animation: dock-appear .25s ease-out var(--direction) both;
+  #navCard[data-returning] .nav-link svg { --order: calc(var(--last) - var(--step)); }
+  #navCard[data-docking] .nav-avatar::before,
+  #navCard[data-docking] .nav-avatar::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    width: 10px;
+    height: 13px;
+    top: -4px;
+    right: -6px;
+    background: #fff8bf;
+    clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+    animation: dock-twinkle var(--bounce);
+  }
+  #navCard[data-docking] .nav-avatar::after {
+    inset: auto auto -2px -5px;
+    background: #fff;
+    width: 7px;
+    height: 9px;
   }
   body.gradient-bg:has(#navCard[data-docking]:not([data-returning]))::after {
     content: "";
     animation: settle-backdrop .36s ease-out;
   }
-  #home-cards:has(> #navCard[data-returning]) > :not(#navCard) {
-    animation: home-arrive .26s ease-out;
-  }
 }
-@keyframes home-arrive { from { opacity: .25; translate: 0 5px; } }
 @keyframes settle-backdrop { from { opacity: 0; } }
-@keyframes dock-travel { from { translate: var(--dock-offset); } }
-@keyframes dock-icon { from { translate: var(--icon-offset); } }
+/* Let the last few frames settle at the exact toolbar bounds. They also
+   hold the toolbar still while the page underneath changes on return. */
+@keyframes dock-travel {
+  from { translate: var(--dock-offset); }
+  89%, to { translate: 0; }
+}
+@keyframes dock-gather {
+  from { translate: var(--icon-offset); }
+  40% { translate: var(--bubble-offset); animation-timing-function: cubic-bezier(.23,.79,.28,1.08); }
+  89%, to { translate: 0; }
+}
 @keyframes dock-glass {
   from { width: var(--from-w); height: var(--from-h); }
-  to { width: var(--to-w); height: var(--to-h); }
+  40% {
+    width: var(--bubble);
+    height: var(--bubble);
+    border-radius: calc(var(--bubble) / 2);
+    animation-timing-function: cubic-bezier(.23,.79,.28,1.08);
+  }
+  89%, to { width: var(--to-w); height: var(--to-h); }
+}
+@keyframes dock-tuck {
+  0%, 10%, 65%, 100% { opacity: 1; scale: 1; }
+  35%, 44% { opacity: 0; scale: .2; }
+}
+@keyframes dock-hop {
+  0%, 51%, 89%, 100% { translate: 0; scale: 1; }
+  66% { translate: 0 -4px; scale: 1.15; color: #bf5baf; }
+  79% { translate: 0 1.5px; scale: .96; }
 }
 @keyframes dock-avatar {
   from { scale: var(--avatar-scale); }
-  19% { scale: var(--avatar-scale); rotate: -8deg; }
-  56% { scale: .93; rotate: 4deg; }
-  77% { scale: 1.045; rotate: -1deg; }
+  26% { scale: 1.26; rotate: -9deg; }
+  42% { scale: 1.4; rotate: 6deg; }
+  65% { scale: .95; rotate: -3deg; }
+  78% { scale: 1.045; }
+  89%, to { scale: 1; rotate: 0deg; }
+}
+@keyframes dock-portrait {
+  from { border-width: calc(2px / var(--avatar-scale)); border-radius: calc(1rem / var(--avatar-scale)); }
+  40% { border-radius: 50%; }
+}
+@keyframes dock-status {
+  from { scale: calc(1.4 / var(--avatar-scale)); }
+}
+@keyframes dock-twinkle {
+  0%, 24%, 62%, 100% { scale: 0; rotate: -36deg; }
+  42% { scale: 1; rotate: 8deg; }
 }
 @keyframes dock-label {
-  from { opacity: 1; translate: -.5rem 0; }
-  to { opacity: 0; translate: -.25rem -4px; }
+  from { opacity: 1; translate: 0; }
+  19%, 100% { opacity: 0; translate: -.25rem -4px; }
 }
-@keyframes dock-appear { from { opacity: 0; translate: 0 -8px; scale: .96; } }
 [data-ready="failed"] .music-bar[hidden],
 [data-ready="failed"] .portrait-expression-button[hidden] {
   display: none;
