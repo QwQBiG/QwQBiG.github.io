@@ -20,6 +20,8 @@ fn automatic(glue: &str) -> Result<String> {
 }
 
 pub fn startup(input: &Path, entry: &str) -> Result<String> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("inline module");
     let glue = automatic(&fs::read_to_string(input.join(format!("{entry}.js")))?)?;
     let wasm = fs::read(input.join(format!("{entry}_bg.wasm")))?;
     let filename = format!("'{entry}_bg.wasm'");
@@ -36,6 +38,8 @@ pub fn startup(input: &Path, entry: &str) -> Result<String> {
     Base64::encode_append(&wasm, &mut script);
     script.push('\'');
     script.push_str(suffix);
+    #[cfg(feature = "diagnostics")]
+    crate::diagnostics::size(&format!("{entry} inline"), script.len());
     Ok(script)
 }
 
