@@ -1,7 +1,7 @@
 //! Overlap the chosen page with the dock motion. These hints do not execute
 //! the destination, and a browser that ignores them still navigates normally.
-use ui::{by_id, document};
-use wasm_bindgen::JsCast;
+use ui::{by_id, document, window};
+use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{Element, HtmlTemplateElement};
 
 pub(super) fn section(path: &str) -> Option<&'static str> {
@@ -23,6 +23,10 @@ pub(super) fn section(path: &str) -> Option<&'static str> {
 }
 
 const ID: &str = "destination-prefetch";
+// On slow links the smaller HTML can finish first. Navigating then interrupts
+// the module download and the next document requests it again. Give the
+// package a head start within the dock motion without delaying navigation.
+const PACKAGE_LEAD_MS: i32 = 130;
 
 pub(super) fn clear() {
     if let Some(hints) = document().get_element_by_id(ID) {
@@ -71,14 +75,16 @@ pub(super) fn prepare(url: &str, section: &str) {
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
     let _ = group.set_attribute("data-url", url);
-    hint(&group, url, false);
+    let inline = matches!(section, "timer" | "calendar");
     if section == "search" {
         // Search mounts inside the reader and uses its own index.
         module(&group, "reading");
         hint(&group, "/posts.json", true);
     }
     // The timer and calendar already contain their complete application.
-    if !matches!(section, "timer" | "calendar") {
+    if inline {
+        hint(&group, url, false);
+    } else {
         module(&group, section);
     }
     if section == "gallery"
@@ -90,6 +96,21 @@ pub(super) fn prepare(url: &str, section: &str) {
         let _ = group.append_child(&photo);
     }
     let _ = doc.body().unwrap().append_child(&group);
+    if !inline {
+        let page = Closure::once_into_js(move || {
+            // A different card may have replaced this group in the meantime.
+            if group.is_connected()
+                && !doc.hidden()
+                && let Some(url) = group.get_attribute("data-url")
+            {
+                hint(&group, &url, false);
+            }
+        });
+        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(
+            page.unchecked_ref(),
+            PACKAGE_LEAD_MS,
+        );
+    }
 }
 
 #[cfg(test)]
