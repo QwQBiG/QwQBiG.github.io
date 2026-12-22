@@ -44,7 +44,7 @@ fn build() -> Result<()> {
         public,
         hidden,
     } = content::scan(root)?;
-    let hidden_paths = hidden.paths();
+    let mut hidden_paths = hidden.paths();
     let posts = articles::catalog(public.articles)?;
     let poems = public.poems;
     let unlisted = articles::catalog(hidden.articles)?;
@@ -87,6 +87,10 @@ fn build() -> Result<()> {
         include_str!("../../static/styles/pages/home/passive.css"),
     )?;
     standalone("/", home::page(&data, &home_pkg, &startup, &css, &passive))?;
+    let diagnostics_pkg = publish("diagnostics")?;
+    let check = pages::diagnostics::PATH;
+    standalone(check, pages::diagnostics::page(&diagnostics_pkg)?)?;
+    hidden_paths.insert(check.into());
     publication::publish(&posts, &poems, &hidden_paths, &reading_pkg.reading)?;
     println!(
         "{} posts, {} series, {} tags, {} poems",

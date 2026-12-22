@@ -7,8 +7,17 @@ use std::{env, error::Error, ffi::OsString, fs, path::Path, process::Command, ti
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 const WASM: &str = "wasm32-unknown-unknown";
 const ENTRIES: &[&str] = &[
-    "startup", "home", "timer", "reading", "search", "comments", "gallery", "calendar", "profile",
+    "startup",
+    "home",
+    "timer",
+    "reading",
+    "search",
+    "comments",
+    "gallery",
+    "calendar",
+    "profile",
     "garden",
+    "diagnostics",
 ];
 
 fn run(cmd: &mut Command) -> Result {

@@ -21,6 +21,7 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
             "home",
             "calendar",
             "timer",
+            "diagnostics",
             "gallery",
             "reading",
             "comments",
@@ -75,6 +76,21 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
+    let check = fs::read_to_string(output.join("diagnostics/index.html"))?;
+    for key in ["noindex", "/diagnostics.js", "/diagnostics_bg.wasm"] {
+        assert!(check.contains(key), "{key}");
+    }
+    for file in [
+        "index.html",
+        "cs/posts/first/index.html",
+        "404.html",
+        "sitemap-0.xml",
+    ] {
+        assert!(
+            !fs::read_to_string(output.join(file))?.contains("/diagnostics"),
+            "{file}"
+        );
+    }
     let project = fs::read_to_string(output.join("projects/demo/index.html"))?;
     assert!(project.contains("<strong>Hello</strong>"));
     assert!(project.contains("https://github.com/owner/demo"));

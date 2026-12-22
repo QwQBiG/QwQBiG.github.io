@@ -65,8 +65,13 @@ jobs:
             grep -Fq 'data-reader' "$page"
           done
           reader=dist/cs/posts/rustseries/rustbasics/index.html
-          for entry in home timer gallery garden calendar profile reading; do
+          for entry in home timer gallery garden calendar profile reading diagnostics; do
             page=dist/index.html
+            if [ "$entry" = diagnostics ]; then
+              page=dist/diagnostics/index.html
+              grep -Fq 'content="noindex,nofollow"' "$page"
+              test -s dist/cs/posts/webcommentssection/index.html
+            fi
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi
             if [ "$entry" = calendar ]; then
               page=dist/calendar/index.html
@@ -183,6 +188,14 @@ jobs:
 
           root = Path("dist")
           home = (root / "index.html").read_text()
+          # The mobile check needs five real, consecutive Next links.
+          route = "/cs/posts/cppseries/cppbasics/"
+          visited = {route}
+          for _ in range(5):
+              article = (root / route.lstrip("/") / "index.html").read_text()
+              route = re.search(r'href="(/cs/posts/[^"]+/)" rel="next"', article)[1]
+              assert route not in visited and (root / route.lstrip("/") / "index.html").is_file()
+              visited.add(route)
           stats = {key: int(n) for n, key in re.findall(r'aria-label="(\d+) [^"]+" data-stat="(\w+)"', home)}
           entries = json.loads((root / "posts.json").read_text())
           assert Counter(e["collection"] for e in entries) == {"cs": stats["posts"], "poetry": stats["poetry"]}
@@ -216,7 +229,7 @@ jobs:
           PY
           if grep -Eq '/(timer|home)(_bg.wasm|.js)"' "$reader"; then exit 1; fi
           sha256sum dist/index.html dist/timer/index.html dist/gallery/index.html dist/calendar/index.html dist/cs/index.html "$reader" \
-            dist/{series,tags,archives,projects,search,about,friends,garden}/index.html dist/posts.json dist/tags/c++/index.html \
+            dist/{series,tags,archives,projects,search,about,friends,garden,diagnostics}/index.html dist/posts.json dist/tags/c++/index.html \
             dist/projects/*/index.html \
             dist/poetry/index.html "$genre" "$poem" dist/rss.xml dist/sitemap-0.xml dist/404.html > "$RUNNER_TEMP/before.sha256"
 

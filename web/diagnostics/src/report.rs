@@ -1,0 +1,166 @@
+//! Only timings and the manually selected connection leave the running view.
+use std::fmt::Write;
+
+pub const SWITCHES: usize = 5;
+
+#[derive(Default)]
+pub struct Report {
+    pub network: &'static str,
+    pub connection: Connection,
+    pub home: Option<Home>,
+    pub reader: Option<u32>,
+    pub switches: Vec<Switch>,
+    pub frames: Frames,
+    pub comments: Option<u32>,
+}
+
+#[derive(Default)]
+pub struct Connection {
+    pub dns: Option<u32>,
+    pub connect: Option<u32>,
+    pub first_byte: Option<u32>,
+}
+
+#[derive(Default)]
+pub struct Home {
+    pub ttfb: Option<u32>,
+    pub fcp: Option<u32>,
+    pub largest: Option<u32>,
+    pub ready: Option<u32>,
+    pub wasm: Option<u32>,
+    pub transfer: Option<u32>,
+    pub after_wasm: Option<u32>,
+    pub portrait: Option<u32>,
+    pub cutoff: u32,
+}
+
+pub struct Switch {
+    pub elapsed: u32,
+    pub request: Option<u32>,
+}
+
+#[derive(Default)]
+pub struct Frames {
+    last: Option<f64>,
+    samples: usize,
+    slow: usize,
+    worst: u32,
+}
+
+impl Frames {
+    pub fn tick(&mut self, now: f64) {
+        if let Some(last) = self.last.replace(now) {
+            let gap = now - last;
+            self.samples += 1;
+            self.slow += usize::from(gap > 50.);
+            self.worst = self.worst.max(gap.round() as u32);
+        }
+    }
+}
+
+pub fn ms(value: Option<u32>) -> String {
+    value.map_or_else(|| "—".into(), |t| format!("{t} ms"))
+}
+
+impl Report {
+    pub fn median(&self) -> Option<u32> {
+        if self.switches.len() != SWITCHES {
+            return None;
+        }
+        let mut values: Vec<_> = self.switches.iter().map(|s| s.elapsed).collect();
+        values.sort_unstable();
+        Some(values[SWITCHES / 2])
+    }
+
+    pub fn text(&self, result: &str) -> String {
+        let mut out = format!("iqwqi.win · Speed check v1 · {}\n{result}\n", self.network);
+        let c = &self.connection;
+        let _ = writeln!(
+            out,
+            "Check page · DNS {} · connect {} · TTFB {}",
+            ms(c.dns),
+            ms(c.connect),
+            ms(c.first_byte)
+        );
+        if let Some(h) = &self.home {
+            let _ = writeln!(
+                out,
+                "Home · TTFB {} · FCP {} · early LCP {}\nModule ready {} · portrait decoded {} · observed until {} ms",
+                ms(h.ttfb),
+                ms(h.fcp),
+                ms(h.largest),
+                ms(h.ready),
+                ms(h.portrait),
+                h.cutoff
+            );
+            let bytes = h.transfer.map_or_else(|| "—".into(), |n| format!("{n} B"));
+            let _ = writeln!(
+                out,
+                "Home WASM · request {} · transferred {bytes} · end to ready {}",
+                ms(h.wasm),
+                ms(h.after_wasm)
+            );
+        }
+        let _ = writeln!(
+            out,
+            "First article ready {}\nNext article · simulated click to frame after content swap (request)",
+            ms(self.reader)
+        );
+        for (index, sample) in self.switches.iter().enumerate() {
+            let _ = writeln!(
+                out,
+                "{}. {} ({})",
+                index + 1,
+                ms(Some(sample.elapsed)),
+                ms(sample.request)
+            );
+        }
+        let _ = writeln!(
+            out,
+            "Median {} · slowest {}",
+            ms(self.median()),
+            ms(self.switches.iter().map(|s| s.elapsed).max())
+        );
+        let f = &self.frames;
+        if f.samples > 0 {
+            let _ = writeln!(
+                out,
+                "Home + reader frame gaps over 50 ms · {}/{} · longest {} ms",
+                f.slow, f.samples, f.worst
+            );
+        }
+        let _ = writeln!(out, "Comments page to list {}", ms(self.comments));
+        out.push_str("Same-site preview · connection or cache may be warm. — means unavailable.");
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_complete_series_has_a_median_and_order_is_preserved() {
+        let mut report = Report::default();
+        for elapsed in [410, 90, 720, 75, 150] {
+            assert_eq!(report.median(), None);
+            report.switches.push(Switch {
+                elapsed,
+                request: None,
+            });
+        }
+        assert_eq!(report.median(), Some(150));
+        let text = report.text("Complete");
+        assert!(text.contains("1. 410 ms (—)"));
+        assert!(text.contains("slowest 720 ms"));
+    }
+
+    #[test]
+    fn frame_gaps_are_measured_after_the_first_frame() {
+        let mut frames = Frames::default();
+        for timestamp in [500., 550., 633., 649.] {
+            frames.tick(timestamp);
+        }
+        assert_eq!((frames.slow, frames.samples, frames.worst), (1, 3, 83));
+    }
+}
