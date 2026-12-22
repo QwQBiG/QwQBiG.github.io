@@ -347,9 +347,6 @@
     .days button:enabled:hover span { transform: translateY(-2px); }
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  body.gradient-bg { animation: none; }
-}
 @media (forced-colors: active) {
   .number { color: CanvasText; }
   .days [aria-pressed=true] span, .choices [aria-pressed=true] { outline: 2px solid Highlight; }

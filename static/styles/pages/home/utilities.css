@@ -18,7 +18,7 @@
   }
 }
 @media(hover:hover)and (pointer:fine)and (prefers-reduced-motion:no-preference) {
-  .plain-action:not(:disabled,.nav-card-layout-change *,[data-home-return-motion] *):hover>* {
+  .plain-action:not(:disabled,.nav-card-layout-change *):hover>* {
     animation: plain-action-bounce .36s ease-in-out;
   }
 }

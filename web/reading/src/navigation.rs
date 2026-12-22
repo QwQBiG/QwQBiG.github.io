@@ -1,6 +1,7 @@
 //! Only replace the reading surface. The floating nav and animated body stay live.
 mod history;
 mod prefetch;
+mod transition;
 
 use crate::fetch;
 pub(crate) use history::{remember_query, saved_query};

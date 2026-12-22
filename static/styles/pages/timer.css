@@ -218,7 +218,6 @@ button svg { width: 1.1rem; height: 1.1rem; flex: none; }
 }
 @keyframes glimmer { 0%, 60%, 100% { opacity: .6; } 30% { transform: translateY(-2px); opacity: 1; } }
 @keyframes finish { 50% { transform: scale(1.035); } }
-@media (prefers-reduced-motion: reduce) { body.gradient-bg { animation: none; } }
 @media (forced-colors: active) {
   [data-minutes] { -webkit-text-fill-color: CanvasText; }
   .modes [aria-pressed='true'] { outline: 1px solid Highlight; }

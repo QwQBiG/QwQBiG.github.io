@@ -46,6 +46,16 @@ mod tests {
     }
 
     #[test]
+    fn only_reader_swaps_use_snapshots() -> Result<()> {
+        let reader = compact("reading.css", crate::reader::CSS)?;
+        assert!(reader.contains("::view-transition-old(root)"));
+        assert!(reader.contains("::view-transition-new(root)"));
+        // Full navigations keep the live page until the next paint.
+        assert!(!reader.contains("@view-transition"));
+        Ok(())
+    }
+
+    #[test]
     fn profile_pages_do_not_carry_the_article_typography() {
         for source in [crate::profile::ABOUT_CSS, crate::profile::FRIENDS_CSS] {
             assert!(!source.contains(".prose"));

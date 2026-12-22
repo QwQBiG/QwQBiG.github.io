@@ -53,9 +53,9 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
         r#"<pre class="language-{lang}" data-language="{lang}" data-processed="true" data-line-numbers-hidden="false">"#
     );
     toolbar(&mut out, lang, count > 15);
-    // A phone screen fits roughly 32 lines. Keep small examples in normal
-    // layout and only defer the expensive, multi-screen code blocks.
-    if rows >= 32 {
+    // Defer offscreen examples that take roughly a third of a phone screen.
+    // Keep small snippets in normal flow and reserve exact space for the rest.
+    if rows >= 12 {
         write!(
             out,
             r#"<div class="code-content long-code" style="--code-rows:{rows}">"#
@@ -365,12 +365,12 @@ println!("Vec and vec!");
 
     #[test]
     fn intrinsic_size_counts_only_rendered_rows() -> Result<()> {
-        let short = render(&"x\n".repeat(31), "text")?;
+        let short = render(&"x\n".repeat(11), "text")?;
         assert!(!short.contains("long-code"));
         for last in ["x\n", "x", "\n"] {
-            let html = render(&("x\n".repeat(31) + last), "text")?;
-            assert!(html.contains(r#"long-code" style="--code-rows:32""#));
-            assert_eq!(html.matches(r#"class="line""#).count(), 32);
+            let html = render(&("x\n".repeat(11) + last), "text")?;
+            assert!(html.contains(r#"long-code" style="--code-rows:12""#));
+            assert_eq!(html.matches(r#"class="line""#).count(), 12);
         }
         Ok(())
     }
