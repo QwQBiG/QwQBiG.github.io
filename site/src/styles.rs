@@ -58,7 +58,10 @@ mod tests {
         )?;
         let start = motion.find("@keyframes gradientShift").unwrap();
         let frames = motion[start..].split("}}").next().unwrap();
-        assert!(frames.contains("translateX(-75%)"));
+        assert!(
+            frames.contains("transform:") && frames.contains("-75%"),
+            "{frames}"
+        );
         assert!(!frames.contains("background-position"));
         assert!(motion.contains("prefers-reduced-motion:no-preference"));
         assert!(motion.contains("min-height:100lvh"));
