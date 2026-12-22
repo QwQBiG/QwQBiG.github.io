@@ -3,22 +3,14 @@
   color-scheme: only light;
   --site-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Consolas, monospace;
   /* 浅色模式颜色 */
-  --color-primary-light: #ff6b9d;
   --color-primary-dark: #c44569;
   --color-secondary: #a18cd1;
-  --color-accent: #fad0c4;
-
-  /* 紫罗兰色 - 深色模式主色 */
-  --color-violet: #bd93f9;
-  --color-violet-light: #d4b5ff;
-  --color-violet-dark: #9a6de0;
 
   /* 文本颜色 */
   --text-secondary: #636e72;
   --text-muted: #b2bec3;
 
   /* 背景颜色 */
-  --bg-primary: #ffffff;
   --bg-secondary: #fff5f7;
   --bg-code: #fff0f5;
 
@@ -44,8 +36,6 @@ body {
   font-family: var(--site-sans);
   line-height: 1.6;
   color: var(--text-primary);
-  background-color: var(--bg-primary);
-  transition: color 0.3s ease, background-color 0.3s ease;
   /* 全局禁用文本光标 */
   caret-color: transparent;
   /* 全局禁用文本选择 */

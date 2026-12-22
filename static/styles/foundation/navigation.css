@@ -1,3 +1,6 @@
+/* Cover the canvas before external styles arrive, including rubber-band scroll. */
+html { background-color: #f7d7e6; }
+
 @media (prefers-reduced-motion: no-preference) {
   @supports selector(:active-view-transition-type(site)) {
     @view-transition { navigation: auto; types: site; }
