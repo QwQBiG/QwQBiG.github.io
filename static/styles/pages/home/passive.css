@@ -21,6 +21,8 @@
    Keep the compact links if scripts are disabled or the player fails. */
 @media (scripting: enabled) and (width < 924px) {
   body:not([data-entered]) {
+    /* Match the custom transport before scroll restoration. */
+    & #audio-player { height: 3.25rem; }
     & :is(.calendar-weekdays, .calendar-days) {
       display: grid !important;
       visibility: hidden;

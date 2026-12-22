@@ -64,11 +64,13 @@ pub(super) fn navigation() -> Element {
                         }
                         nav {
                             class: "nav-links flex flex-col gap-2",
+                            style: "--last: {NAV_LINKS.len() - 1}",
                             "data-home": "",
-                            for (path,label,icon) in NAV_LINKS {
+                            for (index, (path,label,icon)) in NAV_LINKS.into_iter().enumerate() {
                                 a {
                                     href: crate::cards::nav_url(path),
                                     class: "nav-link plain-action font-['Home_Sans']",
+                                    style: "--step: {index}",
                                     "data-home": "",
                                     svg {
                                         class: "w-4 h-4 flex-shrink-0", "fill": "none", "stroke": "currentColor",

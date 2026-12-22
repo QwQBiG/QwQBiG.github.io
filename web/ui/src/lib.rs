@@ -85,3 +85,33 @@ pub fn tilt_cards() {
         }
     }
 }
+
+/// Shared by pages with a floating Home link, including the in-place reader.
+pub fn mount_inner_page() {
+    tilt_cards();
+    listen(&window(), "pageswap", |event| {
+        let _ = mark_home_return(&event);
+    });
+}
+
+// PageSwapEvent is not in web-sys yet. Mark only this outgoing transition,
+// never the cached document. Without it the home animation works on its own.
+fn mark_home_return(event: &web_sys::Event) -> Option<()> {
+    use js_sys::{Function, Reflect};
+    use wasm_bindgen::JsValue;
+
+    let get = |object: &JsValue, key: &str| Reflect::get(object, &key.into()).ok();
+    let transition = get(event, "viewTransition")?;
+    if !transition.is_object() {
+        return None;
+    }
+    let entry = get(&get(event, "activation")?, "entry")?;
+    let url = web_sys::Url::new(&get(&entry, "url")?.as_string()?).ok()?;
+    if url.pathname() != "/" {
+        return None;
+    }
+    let types = get(&transition, "types")?;
+    let add = get(&types, "add")?.dyn_into::<Function>().ok()?;
+    add.call1(&types, &"home-return".into()).ok()?;
+    Some(())
+}

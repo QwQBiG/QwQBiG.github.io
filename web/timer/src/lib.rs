@@ -278,7 +278,7 @@ pub fn mount() {
     app.watch_controls();
     app.view.primary.remove_attribute("disabled").unwrap();
     app.view.card.remove_attribute("inert").unwrap();
-    ui::tilt_cards();
+    ui::mount_inner_page();
     app.document
         .document_element()
         .unwrap()
