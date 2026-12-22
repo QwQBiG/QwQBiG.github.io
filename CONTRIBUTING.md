@@ -35,9 +35,11 @@ Check free space and the output location before compiling. Use the scripts so ea
 
 ## Comparing phone connections
 
-Open `/diagnostics/` in a fresh private session for each network. Pick the connection manually, keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.
+Open `/diagnostics/` in a fresh private session for each network. Select Wi-Fi or 5G and mark any proxy manually. Keep the tab visible and copy the report before closing all private tabs. The check makes ordinary page and comment reads. It does not upload results.
 
-The check page may warm the connection. Its DNS, connect and first-byte times are separate from the homepage timings. The preview samples paints until 1.2 seconds after the home module is ready. Each reader sample starts at a simulated Next click and ends one frame after the article changes. A full reload interrupts the series. Compare runs in the same browser under similar conditions.
+**Reading** samples paints until 1.2 seconds after the home module is ready. The check page may warm the connection, so its setup times are reported separately. Each simulated Next click runs until one frame after the article changes. The report also shows the interval from response completion to that frame when available. A full reload interrupts the series.
+
+**[Home cards](https://iqwqi.win/diagnostics/#cards)** opens a fresh homepage for each selected control. Choose one card to isolate it or repeat the same selection across networks. Timing includes the exit animation and ends one frame after the destination is ready. Destination TTFB and FCP start at navigation. Shared files may be cached. The gallery loads photos, while music preloading is paused for this check.
 
 ## Version updates
 

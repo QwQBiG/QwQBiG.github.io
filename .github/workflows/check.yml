@@ -70,6 +70,9 @@ jobs:
             if [ "$entry" = diagnostics ]; then
               page=dist/diagnostics/index.html
               grep -Fq 'content="noindex,nofollow"' "$page"
+              grep -Fq 'href="#cards"' "$page"
+              grep -Fq 'id="choices"' "$page"
+              grep -Fq 'id="proxy"' "$page"
               test -s dist/cs/posts/webcommentssection/index.html
             fi
             if [ "$entry" = timer ]; then page=dist/timer/index.html; fi

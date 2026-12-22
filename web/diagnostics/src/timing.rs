@@ -1,6 +1,6 @@
 //! Read timestamps from the child timeline. Never mix its origin with the
 //! enclosing page's clock used for consecutive clicks.
-use crate::report::{Connection, Home};
+use crate::report::{Connection, Home, Navigation, Switch};
 use js_sys::{Array, Function, Object, Reflect};
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
@@ -25,8 +25,33 @@ fn resource(clock: &Performance, suffix: &str) -> Option<JsValue> {
     })
 }
 
-pub fn request(clock: &Performance, path: &str) -> Option<u32> {
-    time(&resource(clock, path)?, "duration")
+pub fn first_paint(clock: &Performance) -> Option<u32> {
+    time(
+        &clock.get_entries_by_name("first-contentful-paint").get(0),
+        "startTime",
+    )
+}
+
+pub fn destination(clock: &Performance, elapsed: f64) -> Navigation {
+    let before = elapsed - clock.now();
+    Navigation {
+        before: (before >= -1.).then(|| before.round() as u32),
+        ttfb: connection(clock).first_byte,
+        paint: first_paint(clock),
+    }
+}
+
+pub fn article(clock: &Performance, path: &str, click: f64) -> Switch {
+    let frame = clock.now();
+    let entry = resource(clock, path);
+    let read = |key| time(entry.as_ref()?, key);
+    Switch {
+        elapsed: (frame - click).round() as u32,
+        request: read("duration"),
+        after_response: read("responseEnd")
+            .filter(|&end| end > 0 && f64::from(end) >= click)
+            .and_then(|end| (frame.round() as u32).checked_sub(end)),
+    }
 }
 
 // The first request to the site is for the check page. Keep its setup
@@ -45,10 +70,7 @@ impl Home {
     pub fn capture(&mut self, clock: &Performance) {
         let navigation = clock.get_entries_by_type("navigation").get(0);
         self.ttfb = time(&navigation, "responseStart").filter(|t| *t > 0);
-        self.fcp = time(
-            &clock.get_entries_by_name("first-contentful-paint").get(0),
-            "startTime",
-        );
+        self.fcp = first_paint(clock);
         if let Some(wasm) = resource(clock, "/home_bg.wasm") {
             self.wasm = time(&wasm, "duration");
             self.transfer = time(&wasm, "transferSize");

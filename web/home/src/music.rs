@@ -202,7 +202,15 @@ impl Player {
             return;
         }
         let connection = Reflect::get(&window().navigator(), &"connection".into()).ok();
-        if connection.and_then(|c| Reflect::get(&c, &"saveData".into()).ok()) == Some(JsValue::TRUE)
+        // Short-lived previews can opt out of repeatedly fetching the track.
+        let skip_audio = window()
+            .frame_element()
+            .ok()
+            .flatten()
+            .is_some_and(|frame| frame.has_attribute("data-defer-audio"));
+        if skip_audio
+            || connection.and_then(|c| Reflect::get(&c, &"saveData".into()).ok())
+                == Some(JsValue::TRUE)
         {
             let _ = self.audio.set_attribute("data-music-cache", "deferred");
             return;

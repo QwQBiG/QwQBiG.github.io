@@ -93,10 +93,10 @@ fn paint() {
                 }
                 return view.restore.take().map(|saved| (saved, results.clone()));
             }
-            let message = if query.is_empty() {
-                "Type to search."
-            } else if matches!(catalog, Catalog::Failed) {
+            let message = if matches!(catalog, Catalog::Failed) {
                 r#"Couldn’t load search. <button type="button" class="underline" data-retry>Try again</button>"#
+            } else if query.is_empty() {
+                "Type to search."
             } else {
                 "Loading search…"
             };

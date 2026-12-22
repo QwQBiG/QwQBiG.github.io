@@ -30,7 +30,24 @@ pub(crate) fn page(pkg: &str) -> anyhow::Result<Element> {
                 }
                 h1 { "Speed check" }
                 section { id: "setup",
-                    p { "We’ll open the homepage, follow five “Next” links and load a comment thread." }
+                    nav { class: "modes", "aria-label": "Choose a check",
+                        a { id: "reading-tab", href: "#reading", "Reading" }
+                        a { id: "cards-tab", href: "#cards", "Home cards" }
+                    }
+                    p { id: "reading-intro", "We’ll open the homepage, follow five “Next” links and load a comment thread." }
+                    div { id: "card-options", hidden: true,
+                        p { "Time each tap from the homepage until the destination is ready, including the transition." }
+                        details {
+                            summary { id: "selection", "Choose cards" }
+                            div { class: "presets",
+                                button { id: "core", "Default" }
+                                button { id: "all", "All" }
+                                button { id: "none", "Clear" }
+                            }
+                            div { id: "choices" }
+                        }
+                        p { class: "hint", "The gallery loads photos. Music preloading is off for this check." }
+                    }
                     fieldset {
                         legend { "Which network are you using?" }
                         div { class: "networks",
@@ -41,6 +58,10 @@ pub(crate) fn page(pkg: &str) -> anyhow::Result<Element> {
                                 }
                             }
                         }
+                    }
+                    label { class: "option proxy",
+                        input { id: "proxy", "type": "checkbox" }
+                        "Using a proxy"
                     }
                     button { id: "start", class: "primary", disabled: true, "Start check" }
                     p { class: "small", id: "note", role: "status", "Loading the check… If it doesn’t start, reload this page." }
@@ -53,22 +74,22 @@ pub(crate) fn page(pkg: &str) -> anyhow::Result<Element> {
                     h2 { id: "outcome", tabindex: "-1" }
                     div { id: "scores",
                         for (id, name) in [("first-byte", "First byte"), ("home-ready", "Module ready"), ("median", "Median switch")] {
-                            div { class: "score", span { "{name}" } strong { id, "—" } }
+                            div { class: "score", span { id: "{id}-label", "{name}" } strong { id, "—" } }
                         }
                     }
                     div { id: "switches",
-                        h3 { "Article switches" }
+                        h3 { id: "chart-title", "Article switches" }
                         ol { id: "times" }
                     }
                     button { id: "copy", class: "primary", "Copy report" }
-                    p { id: "copy-status", role: "status", class: "small", "Only you can share this report." }
+                    p { id: "copy-status", role: "status", class: "small", "Your results stay in this tab." }
                     details { id: "details",
                         summary { "Full report" }
                         textarea { id: "report", "aria-label": "Full report", readonly: true, rows: 12 }
                     }
                     button { id: "reset", "New check" }
                 }
-                footer { "No device details collected. Results stay in this tab." }
+                footer { "Reports include timings and your selections. No device model is recorded." }
             }
             div { id: "stage", hidden: true,
                 div { id: "screen" }
