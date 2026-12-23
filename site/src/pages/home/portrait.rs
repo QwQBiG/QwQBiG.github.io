@@ -14,7 +14,7 @@ pub(super) fn portrait() -> Element {
                     "data-home": "",
                 }
                 div {
-                    class: "absolute w-44 h-44 sm:w-52 sm:h-52 md:w-64 md:h-64 desktop:w-80 desktop:h-80 rounded-full overflow-hidden z-10 breathing-sphere",
+                    class: "absolute w-44 h-44 sm:w-52 sm:h-52 md:w-64 md:h-64 desktop:w-80 desktop:h-80 rounded-full z-10 breathing-sphere",
                     "data-home": "",
                     character-portrait {
                         class: "portrait",
