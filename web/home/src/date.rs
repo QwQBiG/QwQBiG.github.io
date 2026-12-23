@@ -1,10 +1,11 @@
 //! The clock and calendar share one wake-up, aligned with the local wall clock.
 use crate::dom::{by_id, document, listen, window};
-use js_sys::{Array, Date};
+use crate::observe;
+use js_sys::Date;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
-use web_sys::{Element, IntersectionObserver, IntersectionObserverEntry, IntersectionObserverInit};
+use web_sys::Element;
 
 mod civil;
 use civil::{Month, date_label, paint_digits};
@@ -155,30 +156,6 @@ impl Widgets {
             self.sync();
         }
     }
-}
-
-fn observe(
-    target: &Element,
-    margin: &str,
-    mut handle: impl FnMut(bool, IntersectionObserver) + 'static,
-) -> bool {
-    let options = IntersectionObserverInit::new();
-    options.set_root_margin(margin);
-    let callback = Closure::<dyn FnMut(Array, IntersectionObserver)>::new(
-        move |entries: Array, observer: IntersectionObserver| {
-            if let Ok(entry) = entries.get(0).dyn_into::<IntersectionObserverEntry>() {
-                handle(entry.is_intersecting(), observer);
-            }
-        },
-    );
-    let Ok(observer) =
-        IntersectionObserver::new_with_options(callback.as_ref().unchecked_ref(), &options)
-    else {
-        return false;
-    };
-    observer.observe(target);
-    let _ = callback.into_js_value();
-    true
 }
 
 pub fn mount() {

@@ -12,25 +12,34 @@ struct Ring {
     touch: bool,
     reduced: MediaQueryList,
     active: Cell<bool>,
+    visible: Cell<bool>,
     scheduled: Cell<bool>,
     pointer: Cell<Option<(i32, i32)>>,
     target: Cell<(f64, f64)>,
     current: Cell<(f64, f64)>,
 }
 impl Ring {
+    fn set_active(&self, active: bool) {
+        if self.active.replace(active) != active {
+            let depth = if active { "30px" } else { "0px" };
+            let _ = self.el.style().set_property("--translateZ", depth);
+        }
+    }
+
     fn schedule(self: &Rc<Self>) {
-        if self.scheduled.replace(true) {
+        if !self.visible.get() || self.scheduled.replace(true) {
             return;
         }
         let ring = self.clone();
         let f = Closure::once_into_js(move || {
             ring.scheduled.set(false);
-            ring.draw();
+            if ring.visible.get() {
+                ring.draw();
+            }
         });
         let _ = window().request_animation_frame(f.unchecked_ref());
     }
     fn draw(self: &Rc<Self>) {
-        let style = self.el.style();
         if let Some((x, y)) = self.pointer.take() {
             let (dx, dy) = relative(&self.el, x, y);
             self.target.set((-dy * 15., dx * 15.));
@@ -47,18 +56,18 @@ impl Ring {
         };
         let next = (ease(current.0, goal.0), ease(current.1, goal.1));
         self.current.set(next);
-        let _ = style.set_property("--rotateX", &angle(next.0));
-        let _ = style.set_property("--rotateY", &angle(next.1));
-        let _ = style.set_property(
-            "--translateZ",
-            if self.active.get() { "30px" } else { "0px" },
-        );
+        if next.0 != current.0 {
+            let _ = self.el.style().set_property("--rotateX", &angle(next.0));
+        }
+        if next.1 != current.1 {
+            let _ = self.el.style().set_property("--rotateY", &angle(next.1));
+        }
         if next != goal {
             self.schedule();
         }
     }
     fn reset(self: &Rc<Self>) {
-        self.active.set(false);
+        self.set_active(false);
         self.pointer.take();
         self.target.set((0., 0.));
         self.schedule();
@@ -72,11 +81,23 @@ fn ring(reduced: &MediaQueryList) {
         reduced: reduced.clone(),
         touch: query("(pointer:coarse)").matches(),
         active: Cell::default(),
+        visible: Cell::new(true),
         scheduled: Cell::default(),
         pointer: Cell::default(),
         target: Cell::default(),
         current: Cell::default(),
     });
+    if let Ok(Some(slot)) = el.closest(".home-portrait-slot") {
+        let s = state.clone();
+        // Keep the glow moving until the entire shadow has left the viewport.
+        crate::observe(&slot.clone(), "128px 0px", move |visible, _| {
+            s.visible.set(visible);
+            let _ = slot.toggle_attribute_with_force("data-paused", !visible);
+            if visible && (s.current.get() != s.target.get() || s.pointer.get().is_some()) {
+                s.schedule();
+            }
+        });
+    }
     for event in ["pointerenter", "pointermove"] {
         let s = state.clone();
         listen(&el, event, move |ev| {
@@ -84,7 +105,7 @@ fn ring(reduced: &MediaQueryList) {
             if !p.is_primary() || s.reduced.matches() {
                 return;
             }
-            s.active.set(true);
+            s.set_active(true);
             s.pointer.set(Some((p.client_x(), p.client_y())));
             s.schedule();
         });
@@ -101,16 +122,22 @@ fn ring(reduced: &MediaQueryList) {
     let s = state.clone();
     listen(reduced, "change", move |_| s.reset());
     listen(&window(), "deviceorientation", move |e| {
-        if state.active.get() || state.reduced.matches() || document().hidden() {
+        if !state.visible.get()
+            || state.active.get()
+            || state.reduced.matches()
+            || document().hidden()
+        {
             return;
         }
         let e: DeviceOrientationEvent = e.unchecked_into();
         if let (Some(beta), Some(gamma)) = (e.beta(), e.gamma()) {
-            state.target.set((
+            let goal = (
                 (beta * 0.3).clamp(-15., 15.),
                 (gamma * 0.3).clamp(-15., 15.),
-            ));
-            state.schedule();
+            );
+            if state.target.replace(goal) != goal {
+                state.schedule();
+            }
         }
     });
 }

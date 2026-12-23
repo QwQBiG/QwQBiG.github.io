@@ -71,6 +71,20 @@ mod tests {
     }
 
     #[test]
+    fn portrait_pulse_animates_only_scale_and_opacity() -> Result<()> {
+        let home = compact("home.css", crate::home::HOME_CSS)?;
+        for (name, property) in [("breathe", "transform"), ("breathe-shadow", "opacity")] {
+            let start = home.find(&format!("@keyframes {name}{{")).unwrap();
+            let frames = home[start..].split("}}").next().unwrap();
+            assert!(
+                frames.contains(property) && !frames.contains("box-shadow"),
+                "{frames}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn full_navigations_reveal_a_live_destination() -> Result<()> {
         let opt_in = compact("navigation.css", NAVIGATION)?;
         assert!(opt_in.contains("types:site") || opt_in.contains("types: site"));

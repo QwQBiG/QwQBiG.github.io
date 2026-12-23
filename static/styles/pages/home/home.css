@@ -29,6 +29,8 @@ body,
 }
 .portrait[data-portrait] {
   display: block;
+  overflow: hidden;
+  border-radius: inherit;
   position: relative;
   width: 100%;
   height: 100%;
@@ -419,20 +421,47 @@ body {
 }
 .breathing-sphere[data-home] {
   background: radial-gradient(circle at 30% 30%,rgba(255,255,255,.9) 0%,rgba(255,255,255,.4) 20%,transparent 50%),radial-gradient(circle at 70% 70%,rgba(192,132,252,.4) 0%,rgba(236,72,153,.2) 40%,transparent 70%),linear-gradient(135deg,#dbb4ff4d,#ffb4dc4d,#b4dcff4d);
+}
+/* Fade between the two resting shadows without repainting seven blurs per frame. */
+.breathing-sphere[data-home]::before,
+.breathing-sphere[data-home]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.breathing-sphere[data-home]::before {
   box-shadow: 0 20px 60px -10px #9333ea4d,0 30px 80px -15px #ec489940,0 40px 100px -20px #3b82f633,inset -10px -10px 30px #9333ea26,inset 10px 10px 30px #fff9,0 0 0 1px #fff6,0 0 30px #c084fc33;
-  animation: breathe 4s ease-in-out infinite;
-  transform-style: preserve-3d;
-  perspective: 1000px;
+}
+.breathing-sphere[data-home]::after {
+  opacity: 0;
+  box-shadow: 0 25px 70px -8px #9333ea59,0 35px 90px -12px #ec48994d,0 45px 110px -18px #3b82f640,inset -12px -12px 35px #9333ea33,inset 12px 12px 35px #ffffffb3,0 0 0 1px #ffffff80,0 0 40px #c084fc4d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .breathing-sphere[data-home] {
+    animation: breathe 4s ease-in-out infinite;
+  }
+  .breathing-sphere[data-home]::before {
+    animation: breathe-shadow 2s ease-in-out infinite alternate-reverse;
+  }
+  .breathing-sphere[data-home]::after {
+    animation: breathe-shadow 2s ease-in-out infinite alternate;
+  }
 }
 @keyframes breathe {
-  0%,to {
-    transform: scale(1) translateZ(0);
-    box-shadow: 0 20px 60px -10px #9333ea4d,0 30px 80px -15px #ec489940,0 40px 100px -20px #3b82f633,inset -10px -10px 30px #9333ea26,inset 10px 10px 30px #fff9,0 0 0 1px #fff6,0 0 30px #c084fc33;
-  }
-  50% {
-    transform: scale(1.03) translateZ(10px);
-    box-shadow: 0 25px 70px -8px #9333ea59,0 35px 90px -12px #ec48994d,0 45px 110px -18px #3b82f640,inset -12px -12px 35px #9333ea33,inset 12px 12px 35px #ffffffb3,0 0 0 1px #ffffff80,0 0 40px #c084fc4d;
-  }
+  0%,to { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.03) translateZ(10px); }
+}
+@keyframes breathe-shadow {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.home-portrait-slot[data-paused] :is(.ring-text-rotate, .breathing-sphere),
+.home-portrait-slot[data-paused] .breathing-sphere::before,
+.home-portrait-slot[data-paused] .breathing-sphere::after {
+  animation-play-state: paused;
 }
 .tag[data-home] {
   display: inline-block;
