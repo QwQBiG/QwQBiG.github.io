@@ -139,7 +139,17 @@ impl Page {
         }
         crate::mount();
         for (port, left) in self.columns {
+            // A reattached long example can still have a skipped layout.
+            // Resolve its width before scrollLeft is clamped to zero.
+            let classes = port.class_list();
+            let deferred = classes.contains("long-code");
+            if deferred {
+                let _ = classes.remove_1("long-code");
+            }
             port.set_scroll_left(left);
+            if deferred {
+                let _ = classes.add_1("long-code");
+            }
         }
         let restored = self.focus.as_ref().or_else(|| self.main.dyn_ref());
         if let Some(focus) = restored {
