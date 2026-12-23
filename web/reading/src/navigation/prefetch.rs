@@ -242,6 +242,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_idle_fragment_jumps_keep_the_current_reads() {
+        use crate::navigation::{NAVIGATING, history_changed};
+
+        for (same_visit, navigating) in [(true, false), (false, false), (true, true)] {
+            let intent = INTENT.get();
+            NAVIGATING.set(navigating);
+            remember("b".into(), Rc::new("body".into()), intent, None, None);
+            let (pending, _permit) = fetch::speculative("c").unwrap();
+            history_changed(same_visit);
+
+            let keep = same_visit && !navigating;
+            assert_eq!(is_warm("b"), keep);
+            assert_eq!(INTENT.get() == intent, keep);
+            assert_eq!(Rc::ptr_eq(&pending, &fetch::foreground("c")), keep);
+            assert!(!NAVIGATING.get());
+            fetch::cancel_other_pages("", None);
+            clear();
+        }
+    }
+
+    #[test]
     fn following_read_survives_only_its_bundled_parent_click() {
         for completed in [false, true] {
             let hint = Rc::new(Hint {

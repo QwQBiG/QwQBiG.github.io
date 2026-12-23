@@ -67,7 +67,7 @@ impl Page {
     // departure, without binding a scroll listener to every inline formula.
     fn remember_columns(&mut self) {
         let Ok(ports) = self.main.query_selector_all(
-            ".article-table-scroll, .article-table-region, .ip-header-wide, .article-math, .mermaid-container",
+            ".code-content, .article-table-scroll, .article-table-region, .ip-header-wide, .article-math, .mermaid-container",
         ) else {
             return;
         };
@@ -139,7 +139,17 @@ impl Page {
         }
         crate::mount();
         for (port, left) in self.columns {
+            // A reattached long example can still have a skipped layout.
+            // Resolve its width before scrollLeft is clamped to zero.
+            let classes = port.class_list();
+            let deferred = classes.contains("long-code");
+            if deferred {
+                let _ = classes.remove_1("long-code");
+            }
             port.set_scroll_left(left);
+            if deferred {
+                let _ = classes.add_1("long-code");
+            }
         }
         let restored = self.focus.as_ref().or_else(|| self.main.dyn_ref());
         if let Some(focus) = restored {
@@ -217,6 +227,7 @@ pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
         if super::INTENT.get() != id {
             return;
         }
+        super::NAVIGATING.set(false);
         let target = page.path.clone();
         if push_visit(&target, id).is_err() || page.activate().is_none() {
             let _ = window().location().assign(&target);
@@ -231,10 +242,13 @@ pub(super) fn is_current(path: &str) -> bool {
 
 pub(super) fn traverse() {
     let Ok(path) = window().location().pathname() else {
+        super::history_changed(false);
         return;
     };
     let visit = visit_id();
-    if is_current(&path) && visit.is_none_or(|id| id == CURRENT.get()) {
+    let same_visit = is_current(&path) && visit.is_none_or(|id| id == CURRENT.get());
+    super::history_changed(same_visit);
+    if same_visit {
         return;
     }
     let page = BACK.with_borrow_mut(|pages| {
