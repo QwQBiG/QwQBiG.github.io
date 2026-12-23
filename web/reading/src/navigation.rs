@@ -14,6 +14,8 @@ use web_sys::{Element, Event, HtmlAnchorElement, MouseEvent};
 
 thread_local! {
     static INTENT: Cell<u32> = const { Cell::new(0) };
+    // A visit restored by Back can have an older ID than INTENT, even at rest.
+    static NAVIGATING: Cell<bool> = const { Cell::new(false) };
 }
 
 const SECTIONS: [&str; 7] = [
@@ -84,6 +86,21 @@ fn advance() -> u32 {
     id
 }
 
+fn interrupt() {
+    NAVIGATING.set(false);
+    advance();
+    fetch::cancel_other_pages("", None);
+}
+
+fn history_changed(same_visit: bool) {
+    // A native heading jump can fire popstate. Preserve even a pending
+    // speculative read, unless the jump supersedes an explicit navigation.
+    if !same_visit || NAVIGATING.get() {
+        interrupt();
+        prefetch::clear();
+    }
+}
+
 fn click(event: Event) {
     let Some(m) = event.dyn_ref::<MouseEvent>() else {
         return;
@@ -102,6 +119,7 @@ fn click(event: Event) {
     };
     event.prevent_default();
     let id = advance();
+    NAVIGATING.set(true);
     let (cached, following) = prefetch::take(&path);
     fetch::cancel_other_pages(&path, following.as_deref());
     let request = cached.is_none().then(|| fetch::foreground(&path));
@@ -119,6 +137,7 @@ fn click(event: Event) {
             return;
         }
         // Network failure, incompatible build, or History API unavailable.
+        NAVIGATING.set(false);
         let _ = window().location().assign(&path);
     });
 }
@@ -127,16 +146,8 @@ pub fn install() {
     INTENT.set(history::install());
     prefetch::install();
     listen(&document(), "click", click);
-    listen(&window(), "popstate", |_| {
-        advance();
-        fetch::cancel_other_pages("", None);
-        prefetch::clear();
-        history::traverse();
-    });
-    listen(&window(), "pagehide", |_| {
-        advance();
-        fetch::cancel_other_pages("", None);
-    });
+    listen(&window(), "popstate", |_| history::traverse());
+    listen(&window(), "pagehide", |_| interrupt());
 }
 
 #[cfg(test)]

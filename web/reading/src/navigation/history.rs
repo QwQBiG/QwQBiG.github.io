@@ -217,6 +217,7 @@ pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
         if super::INTENT.get() != id {
             return;
         }
+        super::NAVIGATING.set(false);
         let target = page.path.clone();
         if push_visit(&target, id).is_err() || page.activate().is_none() {
             let _ = window().location().assign(&target);
@@ -231,10 +232,13 @@ pub(super) fn is_current(path: &str) -> bool {
 
 pub(super) fn traverse() {
     let Ok(path) = window().location().pathname() else {
+        super::history_changed(false);
         return;
     };
     let visit = visit_id();
-    if is_current(&path) && visit.is_none_or(|id| id == CURRENT.get()) {
+    let same_visit = is_current(&path) && visit.is_none_or(|id| id == CURRENT.get());
+    super::history_changed(same_visit);
+    if same_visit {
         return;
     }
     let page = BACK.with_borrow_mut(|pages| {
