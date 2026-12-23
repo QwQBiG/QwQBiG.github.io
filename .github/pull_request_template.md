@@ -1,3 +1,4 @@
+<!-- Use a Conventional Commits title, e.g. fix(reader): restore scroll position on back navigation -->
 <!-- Replace the example number. Use "Refs" for partial work. -->
 Closes #<issue>
 
