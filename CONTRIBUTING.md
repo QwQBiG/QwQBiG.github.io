@@ -58,8 +58,9 @@ Version badges follow the configuration on `main`. Set the Rust channel in [rust
 ## Pull requests
 
 1. Find or open an issue with the affected route or command, observed behavior and expected result. Use English for issues, commit subjects and pull requests.
-2. Branch from `main`. Use a short name such as `reading/restore-scroll` and a subject such as `Restore scroll on Back (#123)`. Keep unrelated changes and private material out of the diff.
-3. Open a draft against `main`. Include `Closes #123`, the change and verification results. For UI changes, cover desktop and narrow screens and identify emulation. For performance claims, include comparable measurements. Control timing and request order in async tests.
-4. Mark the PR ready after checking the latest revision. Follow required reviews and checks. After merging, confirm the issue closed, verify [Pages](.github/workflows/deploy.yml) and remove the merged branch.
+2. Branch from `main` with a short name such as `reading/restore-scroll`. Keep unrelated changes and private material out of the diff.
+3. Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for commit subjects and PR titles, e.g. `fix(reader): restore scroll position on back navigation`. Put the issue number in the PR description.
+4. Open a draft against `main`. Include `Closes #123`, the change and verification results. For UI changes, cover desktop and narrow screens and identify emulation. For performance claims, include comparable measurements. Control timing and request order in async tests.
+5. Mark the PR ready after checking the latest revision. Once required reviews and checks pass, use **Squash and merge**. Keep the PR title and number in the commit subject. Confirm the issue closed, verify [Pages](.github/workflows/deploy.yml) and remove the merged branch.
 
-Only `main` publishes. Keep [static/CNAME](static/CNAME) in sync with the Pages domain. To roll back, revert the merge relative to its first parent through a new PR.
+Only `main` publishes. Keep [static/CNAME](static/CNAME) in sync with the Pages domain. To roll back a squashed PR, revert its commit in a new PR. For older merge commits, use the first parent as the mainline.
