@@ -67,7 +67,7 @@ impl Page {
     // departure, without binding a scroll listener to every inline formula.
     fn remember_columns(&mut self) {
         let Ok(ports) = self.main.query_selector_all(
-            ".article-table-scroll, .article-table-region, .ip-header-wide, .article-math, .mermaid-container",
+            ".code-content, .article-table-scroll, .article-table-region, .ip-header-wide, .article-math, .mermaid-container",
         ) else {
             return;
         };

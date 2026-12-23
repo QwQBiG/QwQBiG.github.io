@@ -57,24 +57,6 @@ fn select_bracket(pre: &Element, bracket: Element) {
     }
 }
 
-fn line_hover(event: Event) {
-    let Some(line) = target(&event).and_then(|el| el.closest(".prose pre .line").ok().flatten())
-    else {
-        return;
-    };
-    if event
-        .dyn_ref::<MouseEvent>()
-        .and_then(MouseEvent::related_target)
-        .and_then(|el| el.dyn_into::<web_sys::Node>().ok())
-        .is_some_and(|node| line.contains(Some(&node)))
-    {
-        return;
-    }
-    let _ = line
-        .class_list()
-        .toggle_with_force("line-current", event.type_() == "mouseover");
-}
-
 thread_local! {
     static COPY_ID: Cell<u32> = const { Cell::new(0) };
 }
@@ -190,8 +172,6 @@ fn click(event: Event) {
 pub fn install() {
     let doc = document();
     listen(&doc, "click", click);
-    listen(&doc, "mouseover", line_hover);
-    listen(&doc, "mouseout", line_hover);
     listen(&doc, "mouseup", |_| {
         let selected = window()
             .get_selection()
