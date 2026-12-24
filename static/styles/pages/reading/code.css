@@ -1197,12 +1197,6 @@ code[class*="language-"]:focus {
   gap: 8px;
 }
 
-/* 语言标签容器 */
-.prose pre[class*="language-"] .code-lang-container {
-  display: flex;
-  align-items: center;
-}
-
 /* 复制按钮 */
 .prose pre[class*="language-"] .custom-copy-code {
   height: 24px;
@@ -1355,13 +1349,43 @@ code[class*="language-"]:focus {
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
   pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.prose pre[class*="language-"] .code-lang-btn:hover {
-  color: #ff6b9d;
-  background: rgba(232, 74, 122, 0.08);
+.code-lang-btn:focus-visible {
+  outline: 2px solid #9e4d80;
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+.code-lang-btn > span {
+  display: inline-block;
+  position: relative;
+}
+
+.code-lang-btn > span::after {
+  content: "";
+  position: absolute;
+  inset-inline: -0.15em;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: currentColor;
+  border-radius: 2px;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.code-lang-btn[aria-pressed="false"] > span::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .code-lang-btn > span::after {
+    transition: transform 180ms ease-out;
+  }
 }
 
 /* 折叠状态 */
@@ -1463,9 +1487,7 @@ code[class*="language-"]:focus {
   text-decoration: wavy underline;
 }
 
-/* 括号悬停效果 */
-.rainbow-bracket:hover {
-  opacity: 0.8;
+.rainbow-bracket {
   cursor: pointer;
 }
 
@@ -1478,7 +1500,7 @@ code[class*="language-"]:focus {
 }
 
 /* 未匹配括号的高亮 */
-.bracket-match-highlight.bracket-unmatched {
+.bracket-match-highlight.rainbow-bracket-unmatched {
   background: rgba(255, 100, 100, 0.25) !important;
   box-shadow: 0 0 0 2px rgba(255, 100, 100, 0.5);
   animation: bracket-unmatched-pulse 1s ease-in-out infinite;
@@ -1510,9 +1532,24 @@ pre[class*="language-"] .line {
   transition: background-color 0.2s ease;
 }
 
-/* 鼠标悬停高亮 - 柔和的粉色 */
-pre[class*="language-"] .line:hover {
-  background: rgba(234, 118, 203, 0.1);
+/* Touch taps must not leave a hover tint after deselection. */
+@media (hover: hover) {
+  .prose pre[class*="language-"] .code-lang-btn:hover {
+    color: #ff6b9d;
+    background: rgba(232, 74, 122, 0.08);
+  }
+
+  .rainbow-bracket:hover {
+    opacity: 0.8;
+  }
+
+  pre[class*="language-"] .line:hover {
+    background: rgba(234, 118, 203, 0.1);
+  }
+
+  pre[class*="language-"] [data-code-lines] > .line:hover::before {
+    color: #ea76cb;
+  }
 }
 
 /* 点击后的持久高亮 - 柔和的薰衣草紫色 */
@@ -1529,10 +1566,6 @@ pre[class*="language-"] .line.line-highlight {
 pre[class*="language-"] :where([data-code-lines]) > .line::before {
   color: #8c8fa1;
   transition: color 0.2s ease;
-}
-
-pre[class*="language-"] [data-code-lines] > .line:hover::before {
-  color: #ea76cb;
 }
 
 pre[class*="language-"] [data-code-lines] > .line.line-highlight::before {
@@ -1831,7 +1864,8 @@ pre[class*="language-"]:focus-within {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .code-search-overlay, .token.search-match.current { animation: none; }
+  .code-search-overlay, .token.search-match.current,
+  .rainbow-bracket.bracket-match-highlight { animation: none; }
 }
 
 .code-search-overlay:not([hidden]) {
