@@ -34,7 +34,8 @@ fn display_name(lang: &str) -> String {
 // Render the toolbar disabled until its delegated event listeners are installed.
 // Consequently loading the reader cannot push the article down.
 fn toolbar(out: &mut String, lang: &str, fold: bool) {
-    write!(out, r#"<div class="code-header" lang="en"><div class="code-lang-container"><button disabled class="code-lang-btn" title="Toggle line numbers" aria-pressed="true">{}</button></div><div class="code-header-buttons">"#, display_name(lang)).unwrap();
+    let name = display_name(lang);
+    write!(out, r#"<div class="code-header" lang="en"><button disabled type="button" class="code-lang-btn" title="Toggle line numbers" aria-label="{name} line numbers" aria-pressed="true"><span>{name}</span></button><div class="code-header-buttons">"#).unwrap();
     out.push_str(r#"<button disabled class="code-search-btn" title="Find in this block" aria-label="Find in this block"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>"#);
     if fold {
         out.push_str(r#"<button disabled class="code-fold-toggle" title="Collapse code" aria-label="Collapse code" aria-expanded="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg></button>"#);
@@ -49,9 +50,8 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
     let lines = source.split_inclusive('\n');
     let rows = lines.clone().count();
     let count = rows + usize::from(source.is_empty() || source.ends_with('\n'));
-    let mut out = format!(
-        r#"<pre class="language-{lang}" data-language="{lang}" data-processed="true" data-line-numbers-hidden="false">"#
-    );
+    let mut out =
+        format!(r#"<pre class="language-{lang}" data-language="{lang}" data-processed="true">"#);
     toolbar(&mut out, lang, count > 15);
     // Defer offscreen examples that take roughly a third of a phone screen.
     // Keep small snippets in normal flow and reserve exact space for the rest.
@@ -372,6 +372,17 @@ println!("Vec and vec!");
             assert!(html.contains(r#"long-code" style="--code-rows:12""#));
             assert_eq!(html.matches(r#"class="line""#).count(), 12);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn line_numbers_start_visible_and_bracket_pairs_stay_local() -> Result<()> {
+        let html = render("(\n[]\n)}", "text")?;
+        assert!(html.contains(r#"aria-label="Text line numbers" aria-pressed="true""#));
+        assert_eq!(html.matches(r#"data-bracket-pair="0""#).count(), 2);
+        assert_eq!(html.matches("data-bracket-pair=").count(), 4);
+        assert_eq!(html.matches("rainbow-bracket-unmatched").count(), 1);
+        assert!(!html.contains("bracket-match-highlight"));
         Ok(())
     }
 

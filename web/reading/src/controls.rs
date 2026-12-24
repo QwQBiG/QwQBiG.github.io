@@ -36,24 +36,29 @@ fn fold(pre: &Element, folded: bool) {
     }
 }
 
-fn select_bracket(pre: &Element, bracket: Element) {
-    for previous in elements(pre.query_selector_all(".bracket-match-highlight").unwrap()) {
-        let _ = previous
-            .class_list()
-            .remove_2("bracket-match-highlight", "bracket-unmatched");
+fn toggle_bracket(pre: &Element, bracket: &Element) {
+    const ACTIVE: &str = "bracket-match-highlight";
+    let selected = bracket.class_list().contains(ACTIVE);
+    if let Ok(previous) = pre.query_selector_all(".bracket-match-highlight") {
+        for endpoint in elements(previous) {
+            let _ = endpoint.class_list().remove_1(ACTIVE);
+        }
     }
+    if selected {
+        return;
+    }
+
+    // Pair IDs are local to a code block and can span multiple lines.
     if let Some(pair) = bracket
         .get_attribute("data-bracket-pair")
         .and_then(|id| id.parse::<u32>().ok())
+        && let Ok(endpoints) = pre.query_selector_all(&format!("[data-bracket-pair='{pair}']"))
     {
-        let selector = format!("[data-bracket-pair='{pair}']");
-        for partner in elements(pre.query_selector_all(&selector).unwrap()) {
-            let _ = partner.class_list().add_1("bracket-match-highlight");
+        for endpoint in elements(endpoints) {
+            let _ = endpoint.class_list().add_1(ACTIVE);
         }
     } else {
-        let _ = bracket
-            .class_list()
-            .add_2("bracket-match-highlight", "bracket-unmatched");
+        let _ = bracket.class_list().add_1(ACTIVE);
     }
 }
 
@@ -131,15 +136,10 @@ fn click(event: Event) {
         let class = button.class_list();
         if let Ok(Some(pre)) = button.closest(".prose pre") {
             if class.contains("code-lang-btn") {
-                let hidden = pre
-                    .class_list()
-                    .toggle("line-numbers-hidden")
-                    .unwrap_or(false);
-                let _ = pre.set_attribute(
-                    "data-line-numbers-hidden",
-                    if hidden { "true" } else { "false" },
-                );
-                let _ = button.set_attribute("aria-pressed", if hidden { "false" } else { "true" });
+                if let Ok(hidden) = pre.class_list().toggle("line-numbers-hidden") {
+                    let _ =
+                        button.set_attribute("aria-pressed", if hidden { "false" } else { "true" });
+                }
             } else if class.contains("code-fold-toggle") {
                 fold(&pre, !pre.class_list().contains("folded"));
             } else if class.contains("custom-copy-code") {
@@ -157,15 +157,16 @@ fn click(event: Event) {
     } else if let Ok(Some(line)) = el.closest(".prose pre .line")
         && let Ok(Some(pre)) = line.closest("pre")
     {
+        if let Ok(Some(bracket)) = el.closest(".rainbow-bracket") {
+            toggle_bracket(&pre, &bracket);
+            return;
+        }
         if let Ok(Some(previous)) = pre.query_selector(".line-highlight")
             && previous != line
         {
             let _ = previous.class_list().remove_1("line-highlight");
         }
         let _ = line.class_list().toggle("line-highlight");
-        if let Ok(Some(bracket)) = el.closest(".rainbow-bracket") {
-            select_bracket(&pre, bracket);
-        }
     }
 }
 
