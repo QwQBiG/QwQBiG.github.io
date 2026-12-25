@@ -6,7 +6,7 @@ stack: [Java, Spring Boot, Vue, ECharts]
 repo: QwQBiG/Definitely-not-a-crud
 launch:
   label: Open dashboard
-  href: https://iqwqi.win/projects/java/car-sales-management-system/
+  href: https://cars.iqwqi.win/projects/java/car-sales-management-system/
 weight: 30
 ---
 

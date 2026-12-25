@@ -1,6 +1,16 @@
-//! Recover old mixed-case tag bookmarks only when the tag exists.
-//! Keep the 404 links as ordinary navigation, even if the bookmark is malformed.
+//! Recover old sales and mixed-case tag bookmarks. The HTML links stay
+//! usable even if a bookmark is malformed or a redirect fails.
 use js_sys::decode_uri_component;
+
+pub fn sales_bookmark(target: &str) -> Option<()> {
+    if !target.starts_with("https://cars.iqwqi.win/projects/java/car-sales-management-system/") {
+        return None;
+    }
+    let location = ui::window().location();
+    let query = location.search().ok()?;
+    let hash = location.hash().ok()?;
+    location.replace(&format!("{target}{query}{hash}")).ok()
+}
 
 pub fn recover(keys: &str) -> Option<()> {
     let location = ui::window().location();

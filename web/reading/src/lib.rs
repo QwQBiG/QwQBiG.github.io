@@ -18,12 +18,17 @@ fn mount() {
 
 #[wasm_bindgen(start)]
 pub fn start() {
+    let body = ui::document().body();
+    if let Some(target) = body
+        .as_ref()
+        .and_then(|b| b.get_attribute("data-sales-target"))
+    {
+        missing::sales_bookmark(&target);
+        return;
+    }
     ui::mount_inner_page();
     controls::install();
-    if let Some(keys) = ui::document()
-        .body()
-        .and_then(|body| body.get_attribute("data-tag-keys"))
-    {
+    if let Some(keys) = body.and_then(|body| body.get_attribute("data-tag-keys")) {
         missing::recover(&keys);
         controls::mount();
         return;

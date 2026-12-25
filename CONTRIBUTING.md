@@ -16,7 +16,9 @@ Prefer [Apache Asyncband](https://github.com/apache/asyncband) for coordinating 
 
 Copy [a project entry](src/content/projects/garden/index.md) to `src/content/projects/<slug>/index.md`. Use lowercase letters, digits and single hyphens. The folder sets the public URL, so keep it stable when a repository moves. Use `draft: true` to keep work in progress out of the build.
 
-Set `repo` to the GitHub owner and repository. Omit `launch` for a source-only project. Cards use `static/images/projects/<slug>.svg` when available and sort by ascending `weight`, then slug. The [project renderer](site/src/pages/projects.rs) handles optional custom previews. The reader leaves deeper paths such as the sales app to their own deployments.
+Set `repo` to the GitHub owner and repository. Omit `launch` for a source-only project. Cards use `static/images/projects/<slug>.svg` when available and sort by ascending `weight`, then slug. The [project renderer](site/src/pages/projects.rs) handles optional custom previews.
+
+The apex goes directly to GitHub Pages. The sales app and its API live on `cars.iqwqi.win`. Keep the [old dashboard bookmarks](site/src/publication/document.rs) out of the reader and sitemap. They must work without a redirect rule at the DNS provider.
 
 ## Local workflow
 
