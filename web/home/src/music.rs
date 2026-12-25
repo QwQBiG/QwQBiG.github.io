@@ -21,6 +21,8 @@ struct Player {
     audio: Audio,
     seek: HtmlInputElement,
     listed_duration: f64,
+    visible: Cell<bool>,
+    readout: Cell<Option<(u32, f64)>>,
     preview: Cell<bool>,
     playback: Cell<Playback>,
     warming: RefCell<Option<AbortController>>,
@@ -156,6 +158,10 @@ impl Player {
             self.audio.current_time()
         }
         .min(length);
+        self.sync_readout(pos, length);
+        if !self.visible.get() {
+            return;
+        }
         let hundredths = if length > 0.0 {
             (pos / length * 10_000.0).round() as u32
         } else {
@@ -164,20 +170,34 @@ impl Player {
         let pct = format!("{}.{:02}%", hundredths / 100, hundredths % 100);
         let _ = by_id("progress-fill").style().set_property("width", &pct);
         let _ = by_id("progress-thumb").style().set_property("left", &pct);
-        self.seek.set_disabled(length == 0.0);
-        self.seek.set_max(&(length.ceil() as u32).to_string());
+    }
+
+    // Keep the native range and its accessible value live offscreen.
+    // Media events can fire many times within a displayed second.
+    fn sync_readout(&self, pos: f64, length: f64) {
+        let readout = (pos as u32, length);
+        let previous = self.readout.replace(Some(readout));
+        if previous.map(|(_, duration)| duration) != Some(length) {
+            self.seek.set_disabled(length == 0.0);
+            self.seek.set_max(&(length.ceil() as u32).to_string());
+        }
         if !self.preview.get() {
-            self.seek.set_value_as_number(if pos >= length {
+            let value = if pos >= length {
                 length.ceil()
             } else {
                 pos.round()
-            });
+            };
+            if self.seek.value_as_number() != value {
+                self.seek.set_value_as_number(value);
+            }
         }
-        let (pos, length) = (timestamp(pos), timestamp(length));
-        let _ = self
-            .seek
-            .set_attribute("aria-valuetext", &format!("{pos} of {length}"));
-        by_id("time-display").set_text_content(Some(&format!("{pos} / {length}")));
+        if previous != Some(readout) {
+            let (pos, length) = (timestamp(pos), timestamp(length));
+            let _ = self
+                .seek
+                .set_attribute("aria-valuetext", &format!("{pos} of {length}"));
+            by_id("time-display").set_text_content(Some(&format!("{pos} / {length}")));
+        }
     }
 
     fn volume(&self) {
@@ -210,7 +230,7 @@ impl Player {
             .ok()
             .flatten()
             .is_some_and(|frame| frame.has_attribute("data-defer-audio"));
-        if skip_audio || !ui::can_prefetch() {
+        if skip_audio || !ui::can_prefetch(ui::Prefetch::Speculative) {
             let _ = self.audio.set_attribute("data-music-cache", "deferred");
             return;
         }
@@ -285,6 +305,8 @@ pub fn mount() {
         audio: by_id("audio-player").unchecked_into(),
         listed_duration: seek.max().parse().unwrap_or_default(),
         seek,
+        visible: Cell::new(true),
+        readout: Cell::default(),
         preview: Cell::new(false),
         playback: Cell::default(),
         warming: RefCell::new(None),
@@ -383,6 +405,15 @@ pub fn mount() {
     player.sync();
     player.progress();
     player.volume();
+    if let Ok(Some(bar)) = play.closest(".music-bar") {
+        crate::observe(&bar.clone(), "64px 0px", move |visible, _| {
+            let was_visible = player.visible.replace(visible);
+            let _ = bar.toggle_attribute_with_force("data-offscreen", !visible);
+            if visible && !was_visible {
+                player.progress();
+            }
+        });
+    }
     observe_title();
 }
 

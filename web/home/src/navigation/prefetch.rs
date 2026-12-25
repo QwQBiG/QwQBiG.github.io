@@ -67,7 +67,7 @@ pub(super) fn prepare(url: &str, section: &str) {
         }
         previous.remove();
     }
-    if !ui::can_prefetch() {
+    if !ui::can_prefetch(ui::Prefetch::Intent) {
         return;
     }
     let Ok(group) = doc.create_element("div") else {

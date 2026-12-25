@@ -118,6 +118,51 @@ pub(crate) fn standalone(path: &str, page: Element) -> Result<()> {
 
 const LIGHT: &str = r#" data-theme="light" style="color-scheme:only light""#;
 
+/// GitHub Pages serves static files. Only bridge existing browser bookmarks,
+/// leaving assets, API requests and the Vue application on the sales host.
+pub(super) fn sales_bookmarks(pkg: &str) -> Result<()> {
+    use dioxus::prelude::*;
+
+    const BASE: &str = "projects/java/car-sales-management-system/";
+    for route in [
+        "",
+        "login",
+        "dashboard",
+        "sales",
+        "brands",
+        "import",
+        "users",
+    ] {
+        let target = format!("https://cars.iqwqi.win/{BASE}{route}");
+        let dir = if route.is_empty() {
+            BASE.into()
+        } else {
+            format!("{BASE}{route}/")
+        };
+        let file = directory(Path::new("dist"), &dir)?.join("index.html");
+        ensure!(
+            !file.is_symlink() && !file.exists(),
+            "unexpected sales page at {dir}"
+        );
+        let page = rsx! {
+            head {
+                meta { charset: "utf-8" }
+                meta { name: "viewport", content: "width=device-width, initial-scale=1" }
+                meta { name: "robots", content: "noindex" }
+                link { rel: "canonical", href: "{target}" }
+                title { "Car sales dashboard" }
+                noscript { meta { "http-equiv": "refresh", content: "0;url={target}" } }
+                script { "type": "module", src: "{pkg}/reading.js" }
+            }
+            body { "data-sales-target": "{target}",
+                a { href: "{target}", "Open the car sales dashboard" }
+            }
+        };
+        write(file, "", page)?;
+    }
+    Ok(())
+}
+
 fn write(file: PathBuf, attrs: &str, page: Element) -> Result<()> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("render");

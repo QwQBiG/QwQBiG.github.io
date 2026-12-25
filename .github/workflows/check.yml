@@ -41,8 +41,16 @@ jobs:
             grep -Fq 'data-reader' "$page"
           done
           grep -Fq 'href="/garden/"' dist/projects/garden/index.html
-          grep -Fq 'href="https://iqwqi.win/projects/java/car-sales-management-system/"' dist/projects/car-sales/index.html
-          test ! -e dist/projects/java
+          sales=projects/java/car-sales-management-system
+          grep -Fq "href=\"https://cars.iqwqi.win/$sales/\"" dist/projects/car-sales/index.html
+          for route in '' login dashboard sales brands import users; do
+            page="dist/$sales/${route:+$route/}index.html"
+            grep -Fq "data-sales-target=\"https://cars.iqwqi.win/$sales/$route\"" "$page"
+            grep -Fq 'content="noindex"' "$page"
+            grep -Fq '<noscript>' "$page"
+          done
+          test ! -e "dist/$sales/api"
+          if grep -Fq "/$sales/" dist/sitemap-0.xml; then exit 1; fi
           if grep -Fq '/poetry/posts/' dist/archives/index.html; then exit 1; fi
           grep -Fq 'id="tag-query"' dist/tags/index.html
           grep -Fq 'href="/tags/c%2B%2B/"' dist/tags/index.html
@@ -181,6 +189,15 @@ jobs:
 
           root = Path("dist")
           home = (root / "index.html").read_text()
+          for section in ("cs", "poetry"):
+              listing = (root / section / "index.html").read_text()
+              assert 'id="reader-recovery"' in listing, section
+              sources = re.findall(r' data-source="([^"]+)"', listing)
+              assert sources, section
+              for source in sources:
+                  path = Path(unquote(source))
+                  assert path.parts[:2] == (section, "posts") and ".." not in path.parts, source
+                  assert (Path("src/content") / path).is_file(), source
           # Inline modules must also be complete and free of local build paths.
           for route in ("", "calendar", "timer", "gallery", "cs/posts/rustseries/rustbasics"):
               html = (root / route / "index.html").read_text()

@@ -87,6 +87,18 @@ pub fn tag_url(label: &str) -> String {
     )
 }
 
+// Keep the repository spelling and extension. A public slug loses both.
+fn source_path(relative: &Path) -> String {
+    relative
+        .iter()
+        .map(|part| {
+            let name = part.to_string_lossy().nfc().collect::<String>();
+            utf8_percent_encode(&name, SEGMENT).to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 fn slug(path: &Path) -> String {
     path.with_extension("")
         .iter()
@@ -118,6 +130,7 @@ pub(crate) fn read<T: serde::de::DeserializeOwned>(source: &str) -> Result<(T, &
 
 pub struct Record {
     pub path: String,
+    pub source: Option<String>,
     pub title: String,
     pub description: String,
     pub date: DateTime<FixedOffset>,
@@ -132,6 +145,7 @@ pub struct Record {
 #[derive(Default)]
 pub struct Poem {
     pub path: String,
+    pub source: Option<String>,
     pub title: String,
     pub date: DateTime<FixedOffset>,
     pub genre: String,
@@ -221,7 +235,8 @@ pub fn scan(dir: &Path) -> Result<Content> {
                 .map(|s| s.trim().nfc().collect::<String>())
                 .filter(|s| !s.is_empty() && labels.insert(s.clone()))
                 .collect();
-            let mut link = slug(path.strip_prefix(dir)?);
+            let relative = path.strip_prefix(dir)?;
+            let mut link = slug(relative);
             let is_index = section == "cs" && matches!(index.as_str(), "index" | "_index");
             if is_index {
                 link.truncate(link.len() - index.len() - 1);
@@ -251,9 +266,11 @@ pub fn scan(dir: &Path) -> Result<Content> {
             } else {
                 &mut public
             };
+            let source = (!meta.hidden && !body.trim().is_empty()).then(|| source_path(relative));
             if section == "cs" {
                 library.articles.push(Record {
                     path: format!("/{link}/"),
+                    source,
                     title: meta.title.clone(),
                     description: meta.description.clone().unwrap_or_default(),
                     date: when,
@@ -267,6 +284,7 @@ pub fn scan(dir: &Path) -> Result<Content> {
             } else {
                 library.poems.push(Poem {
                     path: format!("/{link}/"),
+                    source,
                     title: meta.title.clone(),
                     date: when,
                     genre: if meta.genre.trim().is_empty() {
@@ -379,6 +397,14 @@ mod tests {
             slug(Path::new("Café.md")),
             slug(Path::new("Cafe\u{301}.md"))
         );
+        assert_eq!(
+            source_path(Path::new("poetry/posts/folder-01/ST000_前言.md")),
+            "poetry/posts/folder-01/ST000_%E5%89%8D%E8%A8%80.md"
+        );
+        assert_eq!(
+            source_path(Path::new("cs/posts/C++/Cafe\u{301} #1.md")),
+            "cs/posts/C%2B%2B/Caf%C3%A9%20%231.md"
+        );
     }
 
     #[test]
@@ -431,6 +457,22 @@ mod tests {
             hidden,
         } = result?;
         assert_eq!(public.poems.len(), 1);
+        assert_eq!(
+            public.poems[0].source.as_deref(),
+            Some("poetry/posts/song.md")
+        );
+        assert!(hidden.articles[0].source.is_none());
+        assert!(hidden.poems[0].source.is_none());
+        assert_eq!(
+            public
+                .articles
+                .iter()
+                .find(|r| !r.collection)
+                .unwrap()
+                .source
+                .as_deref(),
+            Some("cs/posts/Rust%20Basics.md")
+        );
         assert_eq!(public.poems[0].verse().as_deref(), Some("a verse"));
         assert_eq!(public.articles.len(), 2);
         assert_eq!(

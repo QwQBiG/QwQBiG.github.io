@@ -56,7 +56,8 @@ pub(crate) fn publish(
         "dist/ZhenXun.png",
     )?;
     fs::write("dist/404.html", missing::page(reading_pkg, &pages))?;
-    Ok(())
+    // Bookmarks are redirects, never reader pages or sitemap entries.
+    document::sales_bookmarks(reading_pkg)
 }
 
 // macOS can return a decomposed spelling for a directory created in NFC.

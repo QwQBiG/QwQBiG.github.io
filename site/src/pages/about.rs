@@ -324,6 +324,7 @@ mod tests {
         let date = "2026-04-05T08:00:00+08:00";
         let post = |name: &str, collection| Record {
             path: format!("/cs/posts/{name}/"),
+            source: None,
             date: date.parse().unwrap(),
             title: name.into(),
             description: String::new(),

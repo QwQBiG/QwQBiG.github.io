@@ -235,7 +235,7 @@ fn pump() {
     if STOPPED.get() || document().hidden() {
         return;
     }
-    let preheat = OPEN.get() && ui::can_prefetch();
+    let preheat = OPEN.get() && ui::can_prefetch(ui::Prefetch::Speculative);
     let overdue = OVERDUE.get();
     while let Some(permit) = BACKGROUND.try_acquire(1) {
         let next = photos()

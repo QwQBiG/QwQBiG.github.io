@@ -15,6 +15,7 @@ use std::{
 pub struct Link {
     pub title: String,
     pub href: String,
+    pub source: Option<String>,
     pub description: String,
 }
 pub struct Article {
@@ -47,6 +48,7 @@ impl Post {
         Link {
             title: self.record.title.clone(),
             href: self.record.path.clone(),
+            source: self.record.source.clone(),
             description: self.record.description.clone(),
         }
     }
@@ -72,6 +74,7 @@ impl Post {
                     .unwrap_or_else(|| Link {
                         title: name.clone(),
                         href: "/series/".into(),
+                        source: None,
                         description: String::new(),
                     })
             })

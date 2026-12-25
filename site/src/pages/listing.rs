@@ -94,7 +94,7 @@ pub(crate) struct Preview<'a> {
     pub tags: &'a [String],
     pub when: DateTime<FixedOffset>,
     pub poem: bool,
-    href: String,
+    source: Option<&'a str>,
     summary: String,
     series: Option<&'a str>,
 }
@@ -108,7 +108,7 @@ impl<'a> Preview<'a> {
             tags: &r.tags,
             when: post.when,
             poem: false,
-            href: post.record.path.clone(),
+            source: r.source.as_deref(),
             summary: r.description.trim().to_owned(),
             series: r.series.first().map(String::as_str),
         }
@@ -126,7 +126,7 @@ impl<'a> Preview<'a> {
             tags: &poem.tags,
             when: poetry::when(poem),
             poem: true,
-            href: poem.path.clone(),
+            source: poem.source.as_deref(),
             summary,
             series: None,
         }
@@ -148,7 +148,7 @@ impl<'a> Preview<'a> {
             self.title.to_owned()
         };
         rsx! {
-            a { href: "{self.href}", "aria-label": "{label}", draggable: "false",
+            a { href: "{self.path}", "data-source": self.source, "aria-label": "{label}", draggable: "false",
                 "data-kind": kind, class: "post-preview",
                 article { class: "group",
                     div { class: "post-byline",

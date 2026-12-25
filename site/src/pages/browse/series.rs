@@ -82,6 +82,7 @@ fn card(group: &Series<'_>) -> Element {
     rsx! {
         article { class: "series-card group",
             a { class: "series-overview", href: "{entry.record.path}", "aria-label": "Browse {entry.record.title}",
+                "data-source": entry.record.source.as_deref(),
                 div { class: "series-meta",
                     span {
                         svg { "viewBox": "0 0 20 20", width: "17", height: "17",
@@ -111,6 +112,7 @@ fn card(group: &Series<'_>) -> Element {
 fn shortcut(label: &str, post: &Post) -> Element {
     rsx! {
         a { class: "series-shortcut", href: "{post.record.path}",
+            "data-source": post.record.source.as_deref(),
             span { "{label}" }
             strong { "{post.record.title}" }
             svg { "viewBox": "0 0 16 16", width: "14", height: "14",
@@ -134,6 +136,7 @@ mod tests {
             when: date.parse().unwrap(),
             record: Record {
                 path: href,
+                source: None,
                 title: title.to_owned(),
                 description: String::new(),
                 date: date.parse().unwrap(),

@@ -274,7 +274,8 @@ home-clock[data-clock]:not([data-ticking]) .clock-seconds[data-clock] {
 .track-scroll-container[data-music].can-scroll .track-scroll-content[data-music] {
   animation: scroll-text 12s linear infinite;
 }
-.track-scroll-container[data-music].can-scroll:hover .track-scroll-content[data-music] {
+.track-scroll-container[data-music].can-scroll:hover .track-scroll-content[data-music],
+.music-bar[data-offscreen] .track-scroll-container.can-scroll .track-scroll-content[data-music] {
   animation-play-state: paused;
 }
 @keyframes scroll-text {
@@ -289,33 +290,24 @@ home-clock[data-clock]:not([data-ticking]) .clock-seconds[data-clock] {
   color: #8b5cf6b3;
   letter-spacing: .02em;
 }
+/* Keep each bar at its peak layout height and pulse from the baseline. */
+#playing-indicator > span {
+  transform-origin: bottom;
+}
 @keyframes bar1 {
-  0%,to {
-    height: 4px;
-  }
-  50% {
-    height: 12px;
-  }
+  0%,to { transform: scaleY(calc(1 / 3)); }
+  50% { transform: scaleY(1); }
 }
 @keyframes bar2 {
-  0%,to {
-    height: 10px;
-  }
-  50% {
-    height: 4px;
-  }
+  50% { transform: scaleY(.4); }
 }
 @keyframes bar3 {
-  0%,to {
-    height: 6px;
-  }
-  50% {
-    height: 12px;
-  }
+  0%,to { transform: scaleY(.5); }
+  50% { transform: scaleY(1); }
 }
 .animate-bar-1[data-music] {
   animation: bar1 .6s ease-in-out infinite;
-  height: 4px;
+  height: 12px;
 }
 .animate-bar-2[data-music] {
   animation: bar2 .5s ease-in-out infinite;
@@ -323,9 +315,10 @@ home-clock[data-clock]:not([data-ticking]) .clock-seconds[data-clock] {
 }
 .animate-bar-3[data-music] {
   animation: bar3 .7s ease-in-out infinite;
-  height: 6px;
+  height: 12px;
 }
-#playing-indicator[data-music].opacity-0>span[data-music] {
+#playing-indicator[data-music].opacity-0>span[data-music],
+.music-bar[data-offscreen] #playing-indicator > span {
   animation-play-state: paused;
 }
 .progress-track[data-music] {

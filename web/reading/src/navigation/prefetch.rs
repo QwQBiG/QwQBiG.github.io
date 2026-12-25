@@ -1,13 +1,13 @@
 //! Keep just two completed bodies. Pending URLs and the speculative
 //! request budget are shared by pointer, focus and visibility hints.
-use super::{INTENT, destination, history, link_path};
+use super::{INTENT, anchor, history, link_path};
 use crate::fetch::{self, Body};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
     rc::Rc,
 };
-use ui::{document, listen, window};
+use ui::{Prefetch, document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry};
@@ -92,8 +92,16 @@ fn warm(event: Event) {
     if history::RESTORING.get() {
         return;
     }
-    if let Some(path) = destination(&event) {
-        let _ = prefetch(path);
+    if let Some(link) = anchor(&event)
+        && link.id() != "reader-retry"
+        && let Some(path) = link_path(link)
+    {
+        let kind = if event.type_() == "pointerover" {
+            Prefetch::Speculative
+        } else {
+            Prefetch::Intent
+        };
+        let _ = prefetch(path, kind);
     }
 }
 
@@ -101,8 +109,8 @@ fn is_warm(path: &str) -> bool {
     WARM.with_borrow(|pages| pages.iter().any(|page| page.path == path))
 }
 
-fn prefetch(path: String) -> Option<Rc<Hint>> {
-    if is_warm(&path) || !ui::can_prefetch() {
+fn prefetch(path: String, kind: Prefetch) -> Option<Rc<Hint>> {
+    if is_warm(&path) || !ui::can_prefetch(kind) {
         return None;
     }
     let (read, permit) = fetch::speculative(&path)?;
@@ -113,7 +121,7 @@ fn prefetch(path: String) -> Option<Rc<Hint>> {
     let pending = hint.clone();
     spawn_local(async move {
         let _permit = permit;
-        if let Some(body) = read.body().await {
+        if let Ok(body) = read.body().await {
             remember(pending.path.clone(), body, pending.intent.get(), None, None);
         }
     });
@@ -143,7 +151,7 @@ fn following_hint(script: &Element, next: &str) -> Option<Rc<Hint>> {
     {
         return None;
     }
-    prefetch(path)
+    prefetch(path, Prefetch::Speculative)
 }
 
 // Only the initial document may carry a successor. Defer parsing its HTML,
@@ -159,7 +167,7 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
             let following = following_hint(&script, &path);
             remember(path, body, INTENT.get(), Some(link), following);
         } else {
-            let _ = prefetch(path);
+            let _ = prefetch(path, Prefetch::Speculative);
         }
     }
 }
@@ -210,7 +218,7 @@ thread_local! {
                         }
                     });
                     if let Some(path) = link_path(link) {
-                        let _ = prefetch(path);
+                        let _ = prefetch(path, Prefetch::Speculative);
                     }
                 });
                 let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(dwell.unchecked_ref(), 300);
@@ -331,8 +339,8 @@ mod tests {
         let path = "/cs/posts/example/";
         let next = Rc::new("next".to_owned());
         remember(path.into(), next.clone(), INTENT.get(), None, None);
-        assert!(prefetch(path.into()).is_none());
-        assert!(prefetch(path.into()).is_none());
+        assert!(prefetch(path.into(), Prefetch::Speculative).is_none());
+        assert!(prefetch(path.into(), Prefetch::Intent).is_none());
         assert!(Rc::ptr_eq(&take(path).0.unwrap(), &next));
         assert!(!is_warm(path));
         remember(path.into(), next.clone(), INTENT.get(), None, None);

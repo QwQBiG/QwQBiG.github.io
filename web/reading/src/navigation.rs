@@ -1,6 +1,7 @@
 //! Only replace the reading surface. The floating nav and animated body stay live.
 mod history;
 mod prefetch;
+mod recovery;
 mod transition;
 
 use crate::fetch;
@@ -53,15 +54,13 @@ fn reader_path(path: &str) -> bool {
                 .any(|prefix| path.starts_with(prefix) && path.len() > prefix.len()))
 }
 
-fn destination(event: &Event) -> Option<String> {
-    link_path(
-        event
-            .target()?
-            .dyn_into::<Element>()
-            .ok()?
-            .closest("a[href]")
-            .ok()??,
-    )
+fn anchor(event: &Event) -> Option<Element> {
+    event
+        .target()?
+        .dyn_into::<Element>()
+        .ok()?
+        .closest("a[href]")
+        .ok()?
 }
 
 fn link_path(el: Element) -> Option<String> {
@@ -87,6 +86,7 @@ fn advance() -> u32 {
 }
 
 fn interrupt() {
+    recovery::dismiss();
     NAVIGATING.set(false);
     advance();
     fetch::cancel_other_pages("", None);
@@ -114,10 +114,14 @@ fn click(event: Event) {
     {
         return;
     }
-    let Some(path) = destination(&event) else {
+    let Some(link) = anchor(&event) else {
+        return;
+    };
+    let Some(path) = link_path(link.clone()) else {
         return;
     };
     event.prevent_default();
+    recovery::dismiss();
     let id = advance();
     NAVIGATING.set(true);
     let (cached, following) = prefetch::take(&path);
@@ -126,17 +130,21 @@ fn click(event: Event) {
     spawn_local(async move {
         let text = match request {
             Some(read) => read.body().await,
-            None => cached,
+            None => cached.ok_or(fetch::Failure::FullPage),
         };
         if INTENT.get() != id {
             return;
         }
-        if let Some(body) = text
-            && history::open(&path, &body, id).is_some()
-        {
-            return;
+        match text {
+            Ok(body) if history::open(&path, &body, id).is_some() => return,
+            Err(fetch::Failure::Unavailable) => {
+                NAVIGATING.set(false);
+                recovery::offer(&link, &path);
+                return;
+            }
+            _ => {}
         }
-        // Network failure, incompatible build, or History API unavailable.
+        // Missing payload, incompatible build, or History API unavailable.
         NAVIGATING.set(false);
         let _ = window().location().assign(&path);
     });
@@ -144,6 +152,7 @@ fn click(event: Event) {
 
 pub fn install() {
     INTENT.set(history::install());
+    recovery::install();
     prefetch::install();
     listen(&document(), "click", click);
     listen(&window(), "popstate", |_| history::traverse());

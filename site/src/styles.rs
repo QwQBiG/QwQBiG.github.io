@@ -2,6 +2,7 @@
 //! Avoid rule merging and selector removal. WASM adds classes after first paint.
 use anyhow::{Result, anyhow, ensure};
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
+use lightningcss::targets::{Features, Targets};
 
 // The destination needs to opt in before its external stylesheet arrives.
 pub const NAVIGATION: &str = include_str!("../../static/styles/foundation/navigation.css");
@@ -20,6 +21,12 @@ pub fn compact(name: &str, source: &str) -> Result<String> {
     let css = sheet
         .to_css(PrinterOptions {
             minify: true,
+            // Chrome 109 needs flat selectors for the navigation card. Keep
+            // all other features, including modern transitions, as authored.
+            targets: Targets {
+                include: Features::Nesting,
+                ..Default::default()
+            },
             ..Default::default()
         })
         .map_err(|error| anyhow!("Printing {name}: {error}"))?
@@ -51,6 +58,25 @@ mod tests {
     }
 
     #[test]
+    fn flatten_nesting_preserving_specificity_and_media_scope() -> Result<()> {
+        let css = compact(
+            "dock.css",
+            "#dock, .card { & .link { display: grid }
+                @media (hover: hover) { & .link { display: flex } }
+            }",
+        )?;
+        assert!(
+            css.contains(":is(#dock,.card) .link{display:grid}"),
+            "{css}"
+        );
+        assert!(
+            css.contains("(hover:hover){:is(#dock,.card) .link{display:flex}}"),
+            "{css}"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn gradient_covers_the_canvas_without_animating_paint() -> Result<()> {
         let canvas = compact("navigation.css", NAVIGATION)?;
         assert!(canvas.contains("background-color:#f7d7e6"));
@@ -71,13 +97,21 @@ mod tests {
     }
 
     #[test]
-    fn portrait_pulse_animates_only_scale_and_opacity() -> Result<()> {
+    fn portrait_and_player_pulses_avoid_layout_and_shadow_repaints() -> Result<()> {
         let home = compact("home.css", crate::home::HOME_CSS)?;
-        for (name, property) in [("breathe", "transform"), ("breathe-shadow", "opacity")] {
+        for (name, property) in [
+            ("breathe", "transform:"),
+            ("breathe-shadow", "opacity:"),
+            ("bar1", "transform:"),
+            ("bar2", "transform:"),
+            ("bar3", "transform:"),
+        ] {
             let start = home.find(&format!("@keyframes {name}{{")).unwrap();
             let frames = home[start..].split("}}").next().unwrap();
             assert!(
-                frames.contains(property) && !frames.contains("box-shadow"),
+                frames.contains(property)
+                    && !frames.contains("height:")
+                    && !frames.contains("box-shadow"),
                 "{frames}"
             );
         }
