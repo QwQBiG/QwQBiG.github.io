@@ -115,9 +115,26 @@ fn mark_home_return(event: &web_sys::Event) -> Option<()> {
     Some(())
 }
 
-/// Optional work must never compete with a navigation on constrained links.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Prefetch {
+    Speculative,
+    Intent,
+}
+
+impl Prefetch {
+    fn allowed(self, save_data: bool, network: Option<&str>) -> bool {
+        !save_data
+            && match network {
+                Some("slow-2g" | "2g") => false,
+                Some("3g") => self == Self::Intent,
+                _ => true,
+            }
+    }
+}
+
+/// Preserve an intentional head start on 3G without warming unrelated media.
 /// Browsers without Network Information still get the bounded fast path.
-pub fn can_prefetch() -> bool {
+pub fn can_prefetch(kind: Prefetch) -> bool {
     if document().hidden() {
         return false;
     }
@@ -129,8 +146,8 @@ pub fn can_prefetch() -> bool {
     }
     let read = |key: &str| js_sys::Reflect::get(&connection, &key.into()).ok();
     let network = read("effectiveType").and_then(|v| v.as_string());
-    read("saveData").and_then(|v| v.as_bool()) != Some(true)
-        && !matches!(network.as_deref(), Some("slow-2g" | "2g"))
+    let save_data = read("saveData").and_then(|v| v.as_bool()) == Some(true);
+    kind.allowed(save_data, network.as_deref())
 }
 
 /// Public URLs stay stable. Only technical articles have a smaller document
@@ -145,7 +162,20 @@ pub fn reader_resource(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::reader_resource;
+    use super::{Prefetch::*, reader_resource};
+
+    #[test]
+    fn slow_links_reserve_bandwidth_for_selected_destinations() {
+        for kind in [Intent, Speculative] {
+            assert!(!kind.allowed(true, Some("4g")));
+            assert!(!kind.allowed(false, Some("slow-2g")));
+            assert!(!kind.allowed(false, Some("2g")));
+            assert!(kind.allowed(false, Some("4g")));
+            assert!(kind.allowed(false, None));
+        }
+        assert!(Intent.allowed(false, Some("3g")));
+        assert!(!Speculative.allowed(false, Some("3g")));
+    }
 
     #[test]
     fn only_article_directories_have_payloads() {

@@ -207,6 +207,7 @@ mod tests {
     fn equal_slugs_share_neither_private_series_nor_bodies() -> Result<()> {
         let article = |name: &str, collection: bool, pin: bool| Record {
             path: format!("/cs/posts/{name}/"),
+            source: None,
             title: name.into(),
             description: String::new(),
             date: "2026-01-01T19:00:00Z".parse().unwrap(),

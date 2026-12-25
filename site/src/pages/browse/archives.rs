@@ -124,6 +124,7 @@ fn day(posts: &[&Post], series: &SeriesUrls<'_>) -> Element {
                 }
                 for post in posts {
                     a { class: "archive-item", href: "{post.record.path}",
+                        "data-source": post.record.source.as_deref(),
                         span { "{post.record.title}" }
                         if let Some(name) = post.record.series.first().filter(|name| shared.is_none() && !name.is_empty()) {
                             small { "{name}" }

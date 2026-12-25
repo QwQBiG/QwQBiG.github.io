@@ -80,6 +80,7 @@ fn card(poem: &Poem) -> Element {
     let themes = poem.mood[..poem.mood.len().min(2)].join(" · ");
     rsx! {
         a { href: "{poem.path}", class: if poem.pin { "poem pinned" } else { "poem" },
+            "data-source": poem.source.as_deref(),
             if poem.pin {
                 svg { class: "landscape", "viewBox": "0 0 260 120", "preserveAspectRatio": "xMaxYMax meet",
                     "fill": "none", "aria-hidden": "true",

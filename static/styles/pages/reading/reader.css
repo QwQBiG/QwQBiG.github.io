@@ -544,3 +544,35 @@
 }
 /* A direct link can reach the end of the document before the editor exists. */
 #waline:target:has(> [data-composer][hidden]) { min-height: min(65vh, 32rem); }
+
+/* Outside the scrolling article and the footer's filtered containing block. */
+#reader-recovery:not([hidden]) {
+  position: fixed;
+  z-index: 110;
+  inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: .75rem 1rem .5rem;
+  border: 1px solid white;
+  border-radius: 1.25rem;
+  background: #fff7fc;
+  box-shadow: 0 8px 32px #67355030;
+  color: #52364e;
+  font: 600 .9375rem/1.5 var(--site-sans);
+}
+#reader-recovery p { width: 100%; padding-right: 2rem; }
+#reader-recovery :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: #a32d62;
+  font-size: .875rem;
+  padding-right: 1rem;
+}
+#reader-recovery a:last-of-type { padding-right: 0; }
+#reader-recovery button { position: absolute; top: .125rem; right: 0; padding-inline: .875rem; font-size: 1.25rem; }
+#reader-recovery a:is(:hover, :focus-visible) { text-decoration: underline; }

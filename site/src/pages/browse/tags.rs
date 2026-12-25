@@ -153,6 +153,7 @@ mod tests {
     fn case_variants_share_a_route_and_repeated_titles_get_verses() -> Result<()> {
         let poem = |path: &str, excerpt: &str, tags: &[&str]| Poem {
             path: path.into(),
+            source: None,
             title: "无题".into(),
             date: "2026-02-02T05:00:00Z".parse().unwrap(),
             description: String::new(),

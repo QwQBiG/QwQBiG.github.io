@@ -10,6 +10,8 @@
 
 **[逛逛首页](https://iqwqi.win/)** · [归档](https://iqwqi.win/archives/) · [搜索](https://iqwqi.win/search/) · [RSS](https://iqwqi.win/rss.xml) · [关于我](https://iqwqi.win/about/)
 
+主站暂时打不开时，也可以直接在 GitHub 读[计算机笔记](src/content/cs/posts/)和[《随吐集》](src/content/poetry/posts/)。
+
 <a href="https://iqwqi.win/">
   <picture>
     <source media="(max-width: 600px) and (prefers-reduced-motion: no-preference)" srcset=".github/media/homepage-mobile-motion.webp">

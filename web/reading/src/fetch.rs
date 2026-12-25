@@ -5,7 +5,7 @@ use asyncband::{
     singleflight::Group,
 };
 use std::{
-    cell::{OnceCell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     rc::Rc,
 };
 use ui::window;
@@ -14,19 +14,37 @@ use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortController, RequestCredentials, RequestInit, Response};
 
 pub type Body = Rc<String>;
+type Outcome = Result<Body, Failure>;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Failure {
+    Unavailable,
+    FullPage,
+}
+
+impl From<JsValue> for Failure {
+    fn from(_: JsValue) -> Self {
+        Self::Unavailable
+    }
+}
+
+const HINT_MS: i32 = 5_000;
+const VISIT_MS: i32 = 10_000;
 
 #[derive(Default)]
 pub struct Read {
     path: String,
     controller: OnceCell<AbortController>,
+    requested: Cell<bool>,
+    timer: Cell<Option<(i32, js_sys::Function)>>,
     // A click may reserve this read just before it finishes, but first poll
     // its future after singleflight has already removed the entry.
-    completed: OnceCell<Body>,
+    completed: OnceCell<Outcome>,
 }
 
 #[derive(Default)]
 struct Reads {
-    group: Group<String, Option<Body>>,
+    group: Group<String, Outcome>,
     // At most two speculative reads and one explicit navigation.
     active: RefCell<Vec<Rc<Read>>>,
 }
@@ -54,7 +72,22 @@ impl Reads {
     }
 
     fn foreground(&self, path: &str) -> Rc<Read> {
-        self.find(path).unwrap_or_else(|| self.start(path))
+        let read = self.find(path).unwrap_or_else(|| self.start(path));
+        // Give a promoted hint the same budget as a fresh click. Repeated
+        // clicks still join this request and cannot keep it alive forever.
+        if !read.requested.replace(true)
+            && let Some((old, callback)) = read.timer.take()
+        {
+            let id = match schedule(&callback, VISIT_MS) {
+                Ok(id) => {
+                    window().clear_timeout_with_handle(old);
+                    id
+                }
+                Err(_) => old,
+            };
+            read.timer.set(Some((id, callback)));
+        }
+        read
     }
 
     fn speculative<'a>(
@@ -87,24 +120,26 @@ impl Reads {
         }
     }
 
-    async fn run(
-        &self,
-        read: &Rc<Read>,
-        download: impl Future<Output = Option<Body>>,
-    ) -> Option<Body> {
+    async fn run(&self, read: &Rc<Read>, download: impl Future<Output = Outcome>) -> Outcome {
         if !self.active.borrow().iter().any(|r| Rc::ptr_eq(r, read)) {
-            return read.completed.get().cloned();
+            return read
+                .completed
+                .get()
+                .cloned()
+                .unwrap_or(Err(Failure::Unavailable));
         }
         self.group
             .work(read.path.clone(), async move || {
                 let body = download.await;
                 let mut active = self.active.borrow_mut();
                 // Only the exact reservation can retire this generation.
-                let index = active.iter().position(|r| Rc::ptr_eq(r, read))?;
+                let index = active
+                    .iter()
+                    .position(|r| Rc::ptr_eq(r, read))
+                    .ok_or(Failure::Unavailable)?;
                 active.swap_remove(index);
-                let body = body?;
                 let _ = read.completed.set(body.clone());
-                Some(body)
+                body
             })
             .await
     }
@@ -125,13 +160,17 @@ pub fn speculative(path: &str) -> Option<(Rc<Read>, SemaphorePermit<'static>)> {
     READS.with(|reads| reads.speculative(path, &BUDGET))
 }
 
+fn schedule(callback: &js_sys::Function, ms: i32) -> Result<i32, JsValue> {
+    window().set_timeout_with_callback_and_timeout_and_arguments_0(callback, ms)
+}
+
 impl Read {
-    pub async fn body(self: Rc<Self>) -> Option<Body> {
+    pub async fn body(self: Rc<Self>) -> Outcome {
         let reads = READS.with(Rc::clone);
-        reads.run(&self, async { self.download().await.ok() }).await
+        reads.run(&self, self.download()).await
     }
 
-    async fn download(self: &Rc<Self>) -> Result<Body, JsValue> {
+    async fn download(self: &Rc<Self>) -> Outcome {
         let controller = AbortController::new()?;
         let options = RequestInit::new();
         options.set_credentials(RequestCredentials::Omit);
@@ -143,10 +182,14 @@ impl Read {
             READS.with(|reads| reads.cancel(|active| Rc::ptr_eq(active, &read)));
         });
         let browser = window();
-        let id = browser.set_timeout_with_callback_and_timeout_and_arguments_0(
-            timeout.as_ref().unchecked_ref(),
-            5_000,
-        )?;
+        let callback = timeout.as_ref().unchecked_ref::<js_sys::Function>().clone();
+        let budget = if self.requested.get() {
+            VISIT_MS
+        } else {
+            HINT_MS
+        };
+        self.timer
+            .set(Some((schedule(&callback, budget)?, callback)));
         let result = async {
             // Keep the public URL as the singleflight key and history entry.
             // Only the transfer uses a smaller, script-free article document.
@@ -155,8 +198,11 @@ impl Read {
                 JsFuture::from(browser.fetch_with_str_and_init(&resource, &options))
                     .await?
                     .dyn_into()?;
+            if response.status() >= 500 {
+                return Err(Failure::Unavailable);
+            }
             if !response.ok() || response.redirected() {
-                return Err(JsValue::from(response.status()));
+                return Err(Failure::FullPage);
             }
             let body = if resource != self.path {
                 response.json()?
@@ -164,13 +210,22 @@ impl Read {
                 response.text()?
             };
             JsFuture::from(body)
-                .await?
+                .await
+                .map_err(|error| {
+                    if error.is_instance_of::<js_sys::SyntaxError>() {
+                        Failure::FullPage
+                    } else {
+                        Failure::Unavailable
+                    }
+                })?
                 .as_string()
                 .map(Rc::new)
-                .ok_or(JsValue::NULL)
+                .ok_or(Failure::FullPage)
         }
         .await;
-        browser.clear_timeout_with_handle(id);
+        if let Some((id, _)) = self.timer.take() {
+            browser.clear_timeout_with_handle(id);
+        }
         result
     }
 }
@@ -189,11 +244,11 @@ mod tests {
     }
 
     // Suspend once so the test controls which request settles first.
-    async fn delayed(body: &Body) -> Option<Body> {
+    async fn delayed(body: &Body) -> Outcome {
         let mut started = false;
         poll_fn(|cx| {
             if started {
-                Poll::Ready(Some(body.clone()))
+                Poll::Ready(Ok(body.clone()))
             } else {
                 started = true;
                 cx.waker().wake_by_ref();
@@ -214,15 +269,38 @@ mod tests {
         assert!(Rc::ptr_eq(&a, &reads.foreground("a")));
         let c = reads.foreground("c");
         assert_eq!(budget.available_permits(), 0);
-        let body = Some(Rc::new("c".into()));
+        let body = Ok(Rc::new("c".into()));
         assert_eq!(
             step(pin!(reads.run(&c, ready(body.clone())))),
             Poll::Ready(body)
         );
-        assert_eq!(step(pin!(reads.run(&a, ready(None)))), Poll::Ready(None));
+        assert_eq!(
+            step(pin!(reads.run(&a, ready(Err(Failure::Unavailable))))),
+            Poll::Ready(Err(Failure::Unavailable))
+        );
         drop(permit);
         let (retry, _) = reads.speculative("a", &budget).unwrap();
         assert!(!Rc::ptr_eq(&a, &retry));
+    }
+
+    #[test]
+    fn promoted_read_shares_its_failure_but_a_retry_starts_clean() {
+        let reads = Reads::default();
+        let budget = Semaphore::new(1);
+        let (hint, _permit) = reads.speculative("a", &budget).unwrap();
+        assert!(!hint.requested.get());
+        let click = reads.foreground("a");
+        assert!(hint.requested.get());
+        let failure = Err(Failure::FullPage);
+        assert_eq!(
+            step(pin!(reads.run(&hint, ready(failure.clone())))),
+            Poll::Ready(failure.clone())
+        );
+        assert_eq!(
+            step(pin!(reads.run(&click, pending()))),
+            Poll::Ready(failure)
+        );
+        assert!(!Rc::ptr_eq(&hint, &reads.foreground("a")));
     }
 
     #[test]
@@ -234,12 +312,12 @@ mod tests {
         let mut prefetch = pin!(reads.run(&a, delayed(&body)));
         assert!(step(prefetch.as_mut()).is_pending());
         let b = reads.foreground("a");
-        let mut click = pin!(reads.run(&b, ready(None)));
+        let mut click = pin!(reads.run(&b, ready(Err(Failure::Unavailable))));
         assert!(step(click.as_mut()).is_pending());
         let c = reads.foreground("a");
-        let late = pin!(reads.run(&c, ready(None)));
+        let late = pin!(reads.run(&c, ready(Err(Failure::Unavailable))));
         for result in [step(prefetch), step(click), step(late)] {
-            assert!(matches!(result, Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)));
+            assert!(matches!(result, Poll::Ready(Ok(text)) if Rc::ptr_eq(&text, &body)));
         }
         assert!(reads.find("a").is_none());
     }
@@ -250,9 +328,15 @@ mod tests {
         let (hover, _other) = speculative("hover").unwrap();
         cancel_other_pages("b", Some("c"));
         assert!(Rc::ptr_eq(&following, &foreground("c")));
-        assert_eq!(step(pin!(hover.body())), Poll::Ready(None));
+        assert_eq!(
+            step(pin!(hover.body())),
+            Poll::Ready(Err(Failure::Unavailable))
+        );
         cancel_other_pages("", None);
-        assert_eq!(step(pin!(following.body())), Poll::Ready(None));
+        assert_eq!(
+            step(pin!(following.body())),
+            Poll::Ready(Err(Failure::Unavailable))
+        );
     }
 
     #[test]
@@ -268,14 +352,17 @@ mod tests {
         reads.cancel(|read| read.path != "next");
         let click = reads.foreground("next");
         assert!(Rc::ptr_eq(&click, &next));
-        assert_eq!(step(pin!(reads.run(&hover, pending()))), Poll::Ready(None));
+        assert_eq!(
+            step(pin!(reads.run(&hover, pending()))),
+            Poll::Ready(Err(Failure::Unavailable))
+        );
         drop(other);
         assert!(reads.speculative("next", &budget).is_none());
-        assert!(matches!(step(lookahead), Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)));
+        assert!(matches!(step(lookahead), Poll::Ready(Ok(text)) if Rc::ptr_eq(&text, &body)));
         drop(permit);
         assert!(matches!(
             step(pin!(reads.run(&click, pending()))),
-            Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &body)
+            Poll::Ready(Ok(text)) if Rc::ptr_eq(&text, &body)
         ));
         assert!(reads.speculative("successor", &budget).is_some());
     }
@@ -296,10 +383,13 @@ mod tests {
         let mut last = pin!(reads.run(&current, delayed(&fresh)));
         assert!(step(last.as_mut()).is_pending());
         // B was cancelled before its first poll, and the first A resolves late.
-        assert_eq!(step(pin!(reads.run(&b, pending()))), Poll::Ready(None));
-        assert_eq!(step(first), Poll::Ready(None));
+        assert_eq!(
+            step(pin!(reads.run(&b, pending()))),
+            Poll::Ready(Err(Failure::Unavailable))
+        );
+        assert_eq!(step(first), Poll::Ready(Err(Failure::Unavailable)));
         assert!(Rc::ptr_eq(&reads.foreground("a"), &current));
-        assert!(matches!(step(last), Poll::Ready(Some(text)) if Rc::ptr_eq(&text, &fresh)));
+        assert!(matches!(step(last), Poll::Ready(Ok(text)) if Rc::ptr_eq(&text, &fresh)));
         assert!(reads.active.borrow().is_empty());
     }
 }

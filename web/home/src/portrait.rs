@@ -133,7 +133,7 @@ impl Portrait {
     }
 
     fn warm_next(self: &Rc<Self>) {
-        if ui::can_prefetch()
+        if ui::can_prefetch(ui::Prefetch::Speculative)
             && document().ready_state() == "complete"
             && !ui::by_id("navCard").has_attribute("aria-busy")
         {

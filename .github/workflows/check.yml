@@ -181,6 +181,15 @@ jobs:
 
           root = Path("dist")
           home = (root / "index.html").read_text()
+          for section in ("cs", "poetry"):
+              listing = (root / section / "index.html").read_text()
+              assert 'id="reader-recovery"' in listing, section
+              sources = re.findall(r' data-source="([^"]+)"', listing)
+              assert sources, section
+              for source in sources:
+                  path = Path(unquote(source))
+                  assert path.parts[:2] == (section, "posts") and ".." not in path.parts, source
+                  assert (Path("src/content") / path).is_file(), source
           # Inline modules must also be complete and free of local build paths.
           for route in ("", "calendar", "timer", "gallery", "cs/posts/rustseries/rustbasics"):
               html = (root / route / "index.html").read_text()

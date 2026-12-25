@@ -232,6 +232,7 @@ fn header(post: &Article) -> Element {
                 div { class: "flex flex-wrap gap-2 mb-4",
                     for series in &post.series {
                         a { href: "{series.href}", class: "inline-flex items-center gap-1 px-3 py-1 text-sm font-medium text-primary bg-primary/10 rounded-full hover:bg-primary/20 transition-colors",
+                            "data-source": series.source.as_deref(),
                             {icon(TAG_PATH)}
                             "{series.title}"
                             if let Some(i) = post.current.filter(|_| post.series.len() == 1 && total > 1) {
@@ -273,6 +274,7 @@ fn collection(entries: &[Link]) -> Element {
             div { class: "space-y-4",
                 for (i, entry) in entries.iter().enumerate() {
                     a { href: "{entry.href}", class: "group flex items-center gap-2 sm:gap-4 p-4 bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all",
+                        "data-source": entry.source.as_deref(),
                         span { class: "flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-sm", "{i+1}" }
                         div { class: "flex-1 min-w-0",
                             h3 { class: "font-medium text-text-primary group-hover:text-primary transition-colors max-sm:text-balance max-sm:[overflow-wrap:anywhere] sm:line-clamp-1",
@@ -309,6 +311,7 @@ fn adjacent(index: usize, entries: &[Link]) -> Element {
                 for (rel, entry) in [("prev",previous), ("next",next)] {
                     if let Some(link) = entry {
                         a { href: "{link.href}", rel: "{rel}", class: "group bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all",
+                            "data-source": link.source.as_deref(),
                             span { class: "post-direction",
                                 if rel == "prev" {
                                     span { "aria-hidden": "true", "←" }
@@ -335,6 +338,7 @@ fn series_navigation(post: &Article) -> Element {
                 for (i, entry) in post.entries.iter().enumerate() {
                     li {
                         a { href: "{entry.href}", "aria-current": if post.current == Some(i) {"page"},
+                            "data-source": entry.source.as_deref(),
                             span { class: "series-number", "aria-hidden": "true", "{i+1}" }
                             span { "{entry.title}" }
                         }
@@ -363,6 +367,13 @@ pub(crate) fn footer() -> Element {
         .format("%Y")
         .to_string();
     rsx! {
+        aside { id: "reader-recovery", hidden: true, "aria-label": "Page unavailable",
+            p { role: "alert", "Couldn’t load this page." }
+            a { id: "reader-retry", "Try again" }
+            a { id: "reader-direct", target: "_self", "Open page" }
+            a { id: "reader-source", target: "_blank", rel: "noopener noreferrer", "Read on GitHub" }
+            button { id: "reader-dismiss", "type": "button", "aria-label": "Dismiss", "×" }
+        }
         footer { class: "site-footer mt-auto bg-bg-secondary border-t border-border-color transition-colors duration-300",
             div { class: "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8",
                 div { class: "flex flex-col md:flex-row items-center justify-between gap-4",
@@ -452,6 +463,7 @@ mod tests {
             .map(|slug| Link {
                 title: slug.into(),
                 href: format!("/cs/posts/example/{slug}/"),
+                source: Some(format!("cs/posts/Example/{slug}.md")),
                 description: String::new(),
             })
             .into();
@@ -480,6 +492,11 @@ mod tests {
             assert!(doc.contains("data-revision="));
             assert!(doc.contains("Body text."));
             assert!(doc.contains("rel=\"next\""));
+            // Previous and next each occur in both the sidebar and the footer links.
+            for slug in ["one", "three"] {
+                let source = format!(r#"data-source="cs/posts/Example/{slug}.md""#);
+                assert_eq!(doc.matches(&source).count(), 2);
+            }
         }
         assert!(!swap.contains("<script") && !swap.contains("<style"));
         assert!(html.contains(runtime.module) && html.contains(runtime.css));
