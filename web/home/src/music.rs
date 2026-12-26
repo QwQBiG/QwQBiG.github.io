@@ -22,7 +22,9 @@ const WARMUP_DELAY_MS: i32 = 250;
 struct Player {
     audio: Audio,
     seek: HtmlInputElement,
-    listed_duration: f64,
+    // The static range uses whole seconds. A floating-point parser here
+    // would ship its conversion tables with every homepage visit.
+    listed_duration: u32,
     visible: Cell<bool>,
     readout: Cell<Option<(u32, f64)>>,
     preview: Cell<bool>,
@@ -142,7 +144,7 @@ impl Player {
         if duration.is_finite() && duration > 0.0 {
             duration
         } else {
-            self.listed_duration
+            f64::from(self.listed_duration)
         }
     }
 
