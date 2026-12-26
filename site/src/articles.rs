@@ -205,12 +205,19 @@ pub fn publish(
                 };
                 render(&post.path, reader::page(&post, pkg, runtime, payload))?;
                 // This response has no runtime or successor of its own.
-                let fragment = dioxus_ssr::render_element(reader::fragment(&post, pkg));
-                fs::write(article_payload(&post.path)?, serde_json::to_vec(&fragment)?)?;
+                write_fragment(&post, pkg)?;
             }
         }
     }
     render("/cs/", listing::page(catalog, pkg))
+}
+
+fn write_fragment(post: &Article, pkg: &crate::assets::ReaderAssets) -> Result<()> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("reader fragment");
+    let fragment = dioxus_ssr::render_element(reader::fragment(post, pkg));
+    fs::write(article_payload(&post.path)?, serde_json::to_vec(&fragment)?)?;
+    Ok(())
 }
 
 // Bound both the parsed size and estimated transfer cost. Larger articles
@@ -227,6 +234,8 @@ fn read_successor(path: &str) -> Result<Option<String>> {
 }
 
 fn inline_json(json: &str) -> Result<Option<String>> {
+    #[cfg(feature = "diagnostics")]
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("successor encoding");
     // A JSON string can contain a literal HTML script terminator.
     let safe = json.replace('<', r"\u003c");
     if safe.len() as u64 > MAX_JSON {

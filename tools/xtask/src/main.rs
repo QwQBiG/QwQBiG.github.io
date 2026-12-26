@@ -186,16 +186,24 @@ fn main() -> Result {
         .args(["--profile", "web"])
         .env("CARGO_ENCODED_RUSTFLAGS", flags()?))?;
     bindings(&target, &work.join("pkg"))?;
+    if mode == "check" {
+        run(Command::new("cargo")
+            .args([
+                "test",
+                "--locked",
+                "--workspace",
+                "--features",
+                "site/diagnostics",
+            ])
+            .env("SITE_PKG", work.join("pkg")))?;
+    }
+    // Tests exercise diagnostics. Build the requested renderer last so a
+    // test binary with those features cannot replace the normal preview.
     let mut native = Command::new("cargo");
     native.args(["build", "--locked", "-p", "site"]);
     if mode == "bench" {
         native.args(["--features", "diagnostics"]);
     }
     run(&mut native)?;
-    if mode == "check" {
-        run(Command::new("cargo")
-            .args(["test", "--locked", "--workspace"])
-            .env("SITE_PKG", work.join("pkg")))?;
-    }
     publish::render(work, &target.join("debug/site"), &content, mode == "bench")
 }

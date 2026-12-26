@@ -24,6 +24,9 @@ use std::{env, path::Path};
 fn main() -> Result<()> {
     #[cfg(feature = "diagnostics")]
     {
+        if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--report-sizes")) {
+            return diagnostics::report_sizes(Path::new("dist"));
+        }
         diagnostics::measure(build)
     }
     #[cfg(not(feature = "diagnostics"))]
