@@ -48,11 +48,13 @@ impl Bounds {
     }
 
     fn fit(&self, point: Point) -> Point {
+        // The radii are nonnegative. Avoid linking clamp's float panic formatter into WASM.
         Point {
-            x: point.x.clamp(-self.x_radius, self.x_radius),
+            x: point.x.max(-self.x_radius).min(self.x_radius),
             y: point
                 .y
-                .clamp(self.y_center - self.y_radius, self.y_center + self.y_radius),
+                .max(self.y_center - self.y_radius)
+                .min(self.y_center + self.y_radius),
         }
     }
 }
@@ -199,6 +201,23 @@ mod tests {
         let mut drag = pickup();
         assert!(drag.track(Input::Release(1, Point { x: 9.0, y: 0.0 })));
         assert_eq!(drag.drop_at, Some(Point { x: 21.0, y: -9.0 }));
+    }
+
+    #[test]
+    fn a_photo_larger_than_the_wall_stays_centered_on_each_constrained_axis() {
+        let frame = Size {
+            width: 120.0,
+            height: 180.0,
+        };
+        let pointer = Point { x: 90.0, y: -120.0 };
+        for (height, y) in [(160.0, -18.0), (300.0, -66.0)] {
+            let wall = Size {
+                width: 96.0,
+                height,
+            };
+            let bounds = Bounds::new(&wall, &frame, 1.0, 0.0);
+            assert_eq!(bounds.fit(pointer), Point { x: 0.0, y });
+        }
     }
 
     #[test]
