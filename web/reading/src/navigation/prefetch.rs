@@ -1,7 +1,10 @@
 //! Keep just two completed bodies. Pending URLs and the speculative
 //! request budget are shared by pointer, focus and visibility hints.
 use super::{INTENT, anchor, history, link_path, navigating};
-use crate::fetch::{self, Body};
+use crate::{
+    fetch,
+    payload::{self, Body},
+};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -134,11 +137,7 @@ fn bundled_body(script: &Element, path: &str) -> Option<Body> {
     if script.get_attribute("data-path")? != path {
         return None;
     }
-    js_sys::JSON::parse(&script.text_content()?)
-        .ok()?
-        .as_string()
-        .filter(|html| !html.is_empty())
-        .map(Body::new)
+    payload::bundled(script)
 }
 
 fn following_hint(script: &Element, next: &str) -> Option<Rc<Hint>> {

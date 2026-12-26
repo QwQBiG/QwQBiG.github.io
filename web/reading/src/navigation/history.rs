@@ -1,5 +1,6 @@
 //! Keep a few real DOM trees, including search marks, selections and folded code.
 use super::{SECTIONS, canonical};
+use crate::payload;
 use js_sys::{Object, Reflect};
 use std::{
     cell::{Cell, RefCell},
@@ -7,10 +8,7 @@ use std::{
 };
 use ui::{document, window};
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{
-    Document, DomParser, Element, FocusOptions, HtmlElement, ScrollBehavior, ScrollToOptions,
-    SupportedType,
-};
+use web_sys::{Document, Element, FocusOptions, HtmlElement, ScrollBehavior, ScrollToOptions};
 
 struct Page {
     visit: u32,
@@ -43,11 +41,8 @@ impl Page {
             robots: doc.head()?.query_selector("meta[name=robots]").ok()?,
         })
     }
-    fn parse(path: &str, text: &str, visit: u32) -> Option<Self> {
-        let next = DomParser::new()
-            .ok()?
-            .parse_from_string(text, SupportedType::TextHtml)
-            .ok()?;
+    fn parse(path: &str, text: &payload::Text, visit: u32) -> Option<Self> {
+        let next = payload::document(text)?;
         if attr(&next, "#reader-module", "data-revision")?
             != attr(&document(), "#reader-module", "data-revision")?
             || attr(&next, "link[rel=canonical]", "href")? != canonical(path)
@@ -215,7 +210,7 @@ fn push_visit(path: &str, id: u32) -> Result<(), JsValue> {
     history.push_state_with_url(&id.into(), "", Some(path))
 }
 
-pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
+pub(super) fn open(path: &str, text: &payload::Text, id: u32) -> Option<()> {
     let page = Page::parse(path, text, id)?;
     // Overlap the next HTML read with the transition and incoming layout.
     // Only a validated, explicitly requested article may extend the sequence.

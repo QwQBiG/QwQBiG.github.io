@@ -5,6 +5,7 @@ mod fetch;
 mod missing;
 mod modules;
 mod navigation;
+mod payload;
 
 use wasm_bindgen::prelude::*;
 
