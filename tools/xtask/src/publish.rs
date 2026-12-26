@@ -49,6 +49,7 @@ pub fn render(work: &Path, binary: &Path, content: &Path, bench: bool) -> Result
     }
     let staged = work.join("dist");
     let variants = if bench { 3 } else { 1 };
+    let mut elapsed = Vec::with_capacity(variants);
     for index in 1..=variants {
         let copy = Instant::now();
         fs::create_dir(&staged)?;
@@ -80,8 +81,16 @@ pub fn render(work: &Path, binary: &Path, content: &Path, bench: bool) -> Result
                 "SITE_PREVIOUS_PKG",
                 std::env::current_dir()?.join("dist/pkg"),
             ))?;
-        eprintln!("Rendered {index}/{variants} in {:.2?}", start.elapsed());
+        let duration = start.elapsed();
+        elapsed.push(duration);
+        eprintln!("Rendered {index}/{variants} in {duration:.2?}");
         if bench {
+            if index == variants {
+                elapsed.sort_unstable();
+                eprintln!("Median render time: {:.2?}", elapsed[variants / 2]);
+                // Whole-document recompression is a separate, untimed pass.
+                run(Command::new(binary).current_dir(work).arg("--report-sizes"))?;
+            }
             fs::remove_dir_all(&staged)?;
         }
     }

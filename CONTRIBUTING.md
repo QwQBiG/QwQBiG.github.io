@@ -35,7 +35,7 @@ For an alternate collection, set `CONTENT_DIR` to a directory containing both `c
 
 Check free space and the output location before compiling. Use the scripts so each run owns a private `target/run.*` directory. The launcher removes it on success, failure and handled signals. Verify that the reported directory is gone afterwards. After a power loss or forced stop, confirm ownership and check for active processes before removing a specific leftover directory. Preserve other jobs, previews, toolchains and shared caches.
 
-Checks and Pages use the same [pinned Binaryen release](.github/actions/setup-site/action.yml). For matching local measurements, install that version of `wasm-opt` on PATH or set `WASM_OPT` to its executable. The build logs raw bytes before and after optimization. Only smaller modules are kept. The optional `bench` report also measures inline modules and individual stylesheets before HTTP compression.
+Checks and Pages use the same [pinned Binaryen release](.github/actions/setup-site/action.yml). For matching local measurements, install that version of `wasm-opt` on PATH or set `WASM_OPT` to its executable. The build logs raw bytes before and after optimization. Only smaller modules are kept. The optional `bench` report separates the median of three renders from compilation and static file copies. Span totals include overlapping work. After timing, it estimates the transfer cost of including a successor by compressing the same complete article HTML with and without that script. These gzip estimates are separate from browser measurements.
 
 ## Comparing phone connections
 
