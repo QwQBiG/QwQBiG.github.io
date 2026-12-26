@@ -203,19 +203,25 @@ pub fn publish(
                 } else {
                     None
                 };
+                // Both documents share the verified link. Only direct visits
+                // carry the runtime and a bundled successor body.
+                let following = payload.as_ref().and_then(|next| next.following);
                 render(&post.path, reader::page(&post, pkg, runtime, payload))?;
-                // This response has no runtime or successor of its own.
-                write_fragment(&post, pkg)?;
+                write_fragment(&post, pkg, following)?;
             }
         }
     }
     render("/cs/", listing::page(catalog, pkg))
 }
 
-fn write_fragment(post: &Article, pkg: &crate::assets::ReaderAssets) -> Result<()> {
+fn write_fragment(
+    post: &Article,
+    pkg: &crate::assets::ReaderAssets,
+    following: Option<&str>,
+) -> Result<()> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("reader fragment");
-    let fragment = dioxus_ssr::render_element(reader::fragment(post, pkg));
+    let fragment = dioxus_ssr::render_element(reader::fragment(post, pkg, following));
     fs::write(article_payload(&post.path)?, serde_json::to_vec(&fragment)?)?;
     Ok(())
 }

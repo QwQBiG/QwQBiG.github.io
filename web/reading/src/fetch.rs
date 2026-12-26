@@ -165,6 +165,11 @@ fn schedule(callback: &js_sys::Function, ms: i32) -> Result<i32, JsValue> {
 }
 
 impl Read {
+    /// The browser started this read before the click promoted it.
+    pub fn in_flight(&self) -> bool {
+        self.controller.get().is_some() && self.completed.get().is_none()
+    }
+
     pub async fn body(self: Rc<Self>) -> Outcome {
         let reads = READS.with(Rc::clone);
         reads.run(&self, self.download()).await

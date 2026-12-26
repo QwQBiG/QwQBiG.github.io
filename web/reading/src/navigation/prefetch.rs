@@ -148,8 +148,21 @@ fn bundled_body(script: &Element, path: &str) -> Option<Body> {
     payload::bundled(script)
 }
 
-fn following_hint(script: &Element, next: &str) -> Option<Rc<Hint>> {
-    let path = script.get_attribute("data-following")?;
+// A rapid Next caught up with its prefetch. Overlap the following
+// small article with the remaining wait, never with a cold start.
+pub(super) fn promote(link: &Element, path: &str) -> Rc<fetch::Read> {
+    let read = fetch::foreground(path);
+    if read.in_flight() {
+        following_hint(link, path);
+    }
+    read
+}
+
+fn following_hint(link: &Element, next: &str) -> Option<Rc<Hint>> {
+    let path = link.get_attribute("data-following")?;
+    if !link.matches("[data-post-navigation] a[rel=next]").ok()? {
+        return None;
+    }
     let origin = window().location().origin().ok()?;
     let url = web_sys::Url::new_with_base(&path, &origin).ok()?;
     if !path.starts_with("/cs/posts/")
@@ -173,7 +186,7 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
         if let Some(script) = bundle
             && let Some(body) = bundled_body(&script, &path)
         {
-            let following = following_hint(&script, &path);
+            let following = following_hint(&link, &path);
             remember(path, body, INTENT.get(), Some(link), following);
         } else {
             let _ = prefetch(path, Prefetch::Speculative);

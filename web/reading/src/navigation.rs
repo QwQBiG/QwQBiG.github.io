@@ -169,7 +169,7 @@ fn click(event: Event) {
     fetch::cancel_other_pages(&path, following.as_deref());
     let request = cached.is_none().then(|| {
         waiting(&link);
-        fetch::foreground(&path)
+        prefetch::promote(&link, &path)
     });
     // Give the small search document a head start on slow links. A fast
     // response mounts immediately and never waits for this optional hint.
