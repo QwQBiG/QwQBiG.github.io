@@ -35,6 +35,7 @@
   pointer-events: none;
 }
 
+.search-input:focus-visible { border-color: #903857; }
 .search-input::placeholder { color: #806c88; }
 .search-results {
   position: relative;
@@ -82,14 +83,21 @@
   backdrop-filter: blur(12px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .64);
   border-radius: 1rem;
-  transition: all 0.2s ease;
+  transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s;
 }
 
-.search-result-item:hover {
+.search-result-item:is(:hover, :focus-visible) {
   border-color: rgba(232, 74, 122, .28);
   background: rgba(255, 255, 255, .62);
   box-shadow: 0 14px 26px -22px rgba(179, 70, 125, .48), inset 0 1px 0 rgba(255, 255, 255, .86);
-  transform: translateY(-2px);
+}
+
+.search-result-item:focus-visible, .search-suggestions button:focus-visible {
+  outline: 2px solid #903857;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .search-result-item:hover { transform: translateY(-2px); }
 }
 
 .search-result-title {
@@ -118,7 +126,7 @@
 .search-results .underline { text-decoration-line: underline; }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-result-item { transition: none; }
+  .search-result-item, .search-input { transition: none; }
 }
 
 /* The first result replaces both messages. Leave links usable if the reader

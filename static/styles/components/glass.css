@@ -18,3 +18,27 @@
 .glass-card[data-glass]>[data-glass] {
   transform-style: preserve-3d;
 }
+
+/* The folding home card and the fixed toolbar must land on the same
+   coordinates. Size links against the viewport, not the animated card. */
+#navCard, #floatingNavCard {
+  --dock-padding: .75rem;
+  --dock-gap: .25rem;
+  --dock-link-width: 2rem;
+  --dock-link-height: 2rem;
+}
+@media (pointer: coarse) {
+  #navCard, #floatingNavCard {
+    --dock-gap: 0px;
+    --dock-link-width: clamp(2rem, 10vw, 2.75rem);
+    --dock-link-height: 2.75rem;
+  }
+}
+@media (width < 21.625rem) {
+  #navCard, #floatingNavCard {
+    --dock-padding: .5rem;
+    --dock-gap: 1px;
+    /* Seven links share the space left after margins, avatar and gaps. */
+    --dock-link-width: min(2rem, (100vw - 6rem) / 7);
+  }
+}

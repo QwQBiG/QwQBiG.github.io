@@ -20,6 +20,7 @@ pub const CSS: &str = concat!(
     include_str!("../../../static/styles/components/footer.css"),
     include_str!("../../../static/styles/pages/reading/code.css"),
     include_str!("../../../static/styles/foundation/preflight.css"),
+    include_str!("../../../static/styles/foundation/document-preflight.css"),
     include_str!("../../../static/styles/pages/reading/typography.css"),
     include_str!("../../../static/styles/foundation/document-utilities.css"),
     include_str!("../../../static/styles/components/glass.css"),

@@ -9,6 +9,7 @@ macro_rules! profile_css {
             include_str!("../../../static/styles/foundation/document.css"),
             include_str!("../../../static/styles/foundation/motion.css"),
             include_str!("../../../static/styles/foundation/preflight.css"),
+            include_str!("../../../static/styles/foundation/document-preflight.css"),
             include_str!("../../../static/styles/foundation/document-utilities.css"),
             include_str!("../../../static/styles/components/glass.css"),
             include_str!("../../../static/styles/components/floating-nav.css"),
