@@ -41,8 +41,9 @@ impl Page {
             robots: doc.head()?.query_selector("meta[name=robots]").ok()?,
         })
     }
-    fn parse(path: &str, text: &payload::Text, visit: u32) -> Option<Self> {
-        let next = payload::document(text)?;
+    fn parse(path: &str, body: &payload::Payload, visit: u32) -> Option<Self> {
+        let next = payload::document(body)?;
+        // An idle parse can be older than the click. Validate both paths here.
         if attr(&next, "#reader-module", "data-revision")?
             != attr(&document(), "#reader-module", "data-revision")?
             || attr(&next, "link[rel=canonical]", "href")? != canonical(path)
@@ -210,8 +211,8 @@ fn push_visit(path: &str, id: u32) -> Result<(), JsValue> {
     history.push_state_with_url(&id.into(), "", Some(path))
 }
 
-pub(super) fn open(path: &str, text: &payload::Text, id: u32) -> Option<()> {
-    let page = Page::parse(path, text, id)?;
+pub(super) fn open(path: &str, body: &payload::Payload, id: u32) -> Option<()> {
+    let page = Page::parse(path, body, id)?;
     // Overlap the next HTML read with the transition and incoming layout.
     // Only a validated, explicitly requested article may extend the sequence.
     super::prefetch::next_article(&page.main, None);

@@ -176,8 +176,51 @@ fn following_hint(link: &Element, next: &str) -> Option<Rc<Hint>> {
     prefetch(path, Prefetch::Speculative)
 }
 
-// Only the initial document may carry a successor. Defer parsing its HTML,
-// canonical and revision checks to the same path as a network navigation.
+// The first idle slice often contains only the tail of the startup frame.
+// Allow two more slices, never a timeout that could force a busy main thread.
+#[cfg(not(test))]
+fn prepare_when_idle(intent: u32, retries: u8) {
+    let idle = Closure::once(move |deadline: web_sys::IdleDeadline| {
+        if INTENT.get() != intent || navigating() || document().hidden() {
+            return;
+        }
+        if deadline.time_remaining() < 12. {
+            if retries > 0 {
+                prepare_when_idle(intent, retries - 1);
+            }
+            return;
+        }
+        WARM.with_borrow_mut(|pages| {
+            if let Some(page) = pages.front_mut()
+                && page.bundled_link.is_some()
+            {
+                payload::prepare_bundle(&mut page.body);
+            }
+        });
+    });
+    // Unsupported browsers keep the ordinary click-time parser.
+    if window()
+        .request_idle_callback(idle.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        let _ = idle.into_js_value();
+    }
+}
+
+// Capture only the intent, so eviction can release the body at once.
+#[cfg(not(test))]
+fn prepare_after_paint(intent: u32) {
+    let frame = Closure::once(move || prepare_when_idle(intent, 2));
+    if window()
+        .request_animation_frame(frame.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        let _ = frame.into_js_value();
+    }
+}
+
+// Only the initial document may carry a successor. Check the canonical URL
+// and revision on click, just as for an ordinary network navigation.
 pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
     if let Ok(Some(link)) = main.query_selector("[data-post-navigation] a[rel=next]")
         && let Some(path) = link_path(link.clone())
@@ -188,6 +231,8 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
         {
             let following = following_hint(&link, &path);
             remember(path, body, INTENT.get(), Some(link), following);
+            #[cfg(not(test))]
+            prepare_after_paint(INTENT.get());
         } else {
             let _ = prefetch(path, Prefetch::Speculative);
         }

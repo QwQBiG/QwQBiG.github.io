@@ -119,8 +119,12 @@ thread_local! {
     static DESKTOP: MediaQueryList = ui::query("(min-width: 1024px)");
     static TOC: RefCell<Option<Toc>> = const { RefCell::new(None) };
     static PENDING: Cell<bool> = const { Cell::new(false) };
+    static SERIES_PENDING: Cell<bool> = const { Cell::new(false) };
     static FRAME: Closure<dyn FnMut()> = Closure::new(|| {
         PENDING.set(false);
+        if SERIES_PENDING.replace(false) {
+            reveal_series();
+        }
         TOC.with_borrow_mut(|toc| {
             if let Some(toc) = toc {
                 toc.highlight();
@@ -169,7 +173,9 @@ pub(super) fn mount() {
             }
         }
     });
-    reveal_series();
+    // Wait for the incoming article's focus and scroll restoration before
+    // measuring the list. Narrow screens can also have a scrollable series.
+    SERIES_PENDING.set(true);
     schedule();
 }
 

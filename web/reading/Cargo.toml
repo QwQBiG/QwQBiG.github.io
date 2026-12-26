@@ -25,5 +25,5 @@ web-sys = { workspace = true, features = [
   "AbortSignal", "RequestInit", "RequestCredentials", "IntersectionObserverInit", "IntersectionObserver", "IntersectionObserverEntry",
   "DomTokenList", "CssStyleDeclaration", "FocusOptions", "Selection",
   "ScrollToOptions", "ScrollLogicalPosition", "ScrollIntoViewOptions", "ScrollBehavior",
-  "ResizeObserver", "TreeWalker", "Text", "Clipboard", "VisualViewport", "DomRect", "HtmlCollection",
+  "ResizeObserver", "TreeWalker", "Text", "Clipboard", "VisualViewport", "DomRect", "HtmlCollection", "IdleDeadline",
 ] }
