@@ -1,5 +1,4 @@
-//! Reader documents are opaque until DOMParser sees them. Keep the browser's
-//! string handle through singleflight and prefetch, including inline JSON.
+//! Keep reader bodies in the browser, including the one bundled successor.
 use js_sys::{JsString, Reflect};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -7,10 +6,13 @@ use web_sys::{Document, Element, SupportedType};
 
 // Native scheduling tests construct synthetic bodies without a JS runtime.
 #[cfg(test)]
-pub type Text = String;
+pub type Payload = String;
 #[cfg(not(test))]
-pub type Text = JsString;
-pub type Body = Rc<Text>;
+pub enum Payload {
+    Html(JsString),
+    Parsed(Document),
+}
+pub type Body = Rc<Payload>;
 
 // The standard bindings for both parsers take &str, which would transcode
 // an entire article to UTF-8 in WASM and then back to a browser string.
@@ -34,6 +36,8 @@ pub fn body(value: JsValue) -> Option<Body> {
     }
     #[cfg(test)]
     let text = String::from(text);
+    #[cfg(not(test))]
+    let text = Payload::Html(text);
     Some(Rc::new(text))
 }
 
@@ -42,11 +46,36 @@ pub fn bundled(script: &Element) -> Option<Body> {
     body(parse_json(json.dyn_ref()?).ok()?)
 }
 
-pub fn document(text: &Text) -> Option<Document> {
+pub fn document(payload: &Payload) -> Option<Document> {
     #[cfg(test)]
-    let text = &JsString::from(text.as_str());
+    let text = &JsString::from(payload.as_str());
+    #[cfg(not(test))]
+    let text = match payload {
+        Payload::Parsed(doc) => return Some(doc.clone()),
+        Payload::Html(text) => text,
+    };
     Parser::new()
         .ok()?
         .parse(text, SupportedType::TextHtml)
         .ok()
+}
+
+// DOMParser can start subresource requests even in a detached document.
+// Only try the site's own bounded, script-free fragment, and skip anything
+// that could load media. The comments form has empty <img> placeholders.
+#[cfg(not(test))]
+pub fn prepare_bundle(body: &mut Body) {
+    let Some(payload) = Rc::get_mut(body) else {
+        return;
+    };
+    let Payload::Html(html) = payload else { return };
+    let resource = js_sys::RegExp::new(
+        r#"\b(?:src|srcset|poster|background)\s*=|<(?:iframe|object|embed|script|style|image|use)\b|<link\b(?! rel="canonical")|url\s*\("#,
+        "i",
+    );
+    if html.search(&resource) < 0
+        && let Some(doc) = document(payload)
+    {
+        *payload = Payload::Parsed(doc);
+    }
 }

@@ -160,15 +160,19 @@ fn materialize(code: &Element) {
     unqueue(code);
 }
 
-fn observe() {
+fn observe(active: bool) {
     VIEW.with(|view| {
         if let Some(observer) = view {
             observer.disconnect();
-            for code in pending() {
+        }
+        // Back may restore an open search. A new article has no queued hits.
+        if !active {
+            return;
+        }
+        for code in pending() {
+            if let Some(observer) = view {
                 observer.observe(&code);
-            }
-        } else {
-            for code in pending() {
+            } else {
                 materialize(&code);
             }
         }
@@ -307,7 +311,7 @@ fn search(overlay: &Element, text: &str) {
     }
     let _ = overlay.set_attribute("data-count", &total.to_string());
     show(overlay, 0, total);
-    observe();
+    observe(total > 0);
 }
 
 fn reset_scope() {
@@ -369,8 +373,8 @@ pub(super) fn close(restore: bool) {
 }
 
 pub(super) fn mount() {
-    observe();
     let overlay = one(OPEN);
+    observe(overlay.is_some());
     if let Some(body) = document().body() {
         let _ = body.toggle_attribute_with_force("data-code-search-open", overlay.is_some());
     }

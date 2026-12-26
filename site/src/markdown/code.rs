@@ -50,12 +50,11 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
     let lines = source.split_inclusive('\n');
     let rows = lines.clone().count();
     let count = rows + usize::from(source.is_empty() || source.ends_with('\n'));
-    let mut out =
-        format!(r#"<pre class="language-{lang}" data-language="{lang}" data-processed="true">"#);
+    let mut out = format!(r#"<pre class="language-{lang}">"#);
     toolbar(&mut out, lang, count > 15);
-    // Defer offscreen examples that take roughly a third of a phone screen.
-    // Keep small snippets in normal flow and reserve exact space for the rest.
-    if rows >= 12 {
+    // Tutorials often have many medium-sized examples. Keep tiny snippets
+    // in normal flow and reserve the unwrapped height of the rest.
+    if rows >= 6 {
         write!(
             out,
             r#"<div class="code-content long-code" style="--code-rows:{rows}">"#
@@ -64,7 +63,11 @@ pub fn render(source: &str, lang: &str) -> Result<String> {
     } else {
         out.push_str(r#"<div class="code-content">"#);
     }
-    write!(out, r#"<code class="language-{lang}" data-code-lines="{count}" data-code-syntax data-lines-ready>"#).unwrap();
+    write!(
+        out,
+        r#"<code class="language-{lang}" data-code-lines="{count}">"#
+    )
+    .unwrap();
     let syntax = SYNTAXES
         .find_syntax_by_token(lang)
         .unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
@@ -236,6 +239,7 @@ fn theme(class: &'static str, value: &str) -> &'static str {
 #[derive(Default)]
 struct Block<'a> {
     tokens: Vec<Token<'a>>,
+    pairs: usize,
     // Independent stacks preserve mixed or unfinished examples.
     open: [Vec<usize>; 3],
 }
@@ -271,7 +275,9 @@ impl<'a> Block<'a> {
                 let Token::Bracket { level, pair, .. } = &mut self.tokens[opening] else {
                     unreachable!()
                 };
-                *pair = Some(opening);
+                // Keep the two emitted attributes independent of token offsets.
+                *pair = Some(self.pairs);
+                self.pairs += 1;
                 (*level, *pair)
             } else {
                 (0, None)
@@ -365,12 +371,12 @@ println!("Vec and vec!");
 
     #[test]
     fn intrinsic_size_counts_only_rendered_rows() -> Result<()> {
-        let short = render(&"x\n".repeat(11), "text")?;
+        let short = render(&"x\n".repeat(5), "text")?;
         assert!(!short.contains("long-code"));
         for last in ["x\n", "x", "\n"] {
-            let html = render(&("x\n".repeat(11) + last), "text")?;
-            assert!(html.contains(r#"long-code" style="--code-rows:12""#));
-            assert_eq!(html.matches(r#"class="line""#).count(), 12);
+            let html = render(&("x\n".repeat(5) + last), "text")?;
+            assert!(html.contains(r#"long-code" style="--code-rows:6""#));
+            assert_eq!(html.matches(r#"class="line""#).count(), 6);
         }
         Ok(())
     }
@@ -380,6 +386,7 @@ println!("Vec and vec!");
         let html = render("(\n[]\n)}", "text")?;
         assert!(html.contains(r#"aria-label="Text line numbers" aria-pressed="true""#));
         assert_eq!(html.matches(r#"data-bracket-pair="0""#).count(), 2);
+        assert_eq!(html.matches(r#"data-bracket-pair="1""#).count(), 2);
         assert_eq!(html.matches("data-bracket-pair=").count(), 4);
         assert_eq!(html.matches("rainbow-bracket-unmatched").count(), 1);
         assert!(!html.contains("bracket-match-highlight"));
