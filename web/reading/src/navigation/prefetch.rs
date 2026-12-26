@@ -13,7 +13,7 @@ use std::{
 use ui::{Prefetch, document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry};
+use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry, PointerEvent};
 
 struct WarmPage {
     path: String,
@@ -95,6 +95,14 @@ fn warm(event: Event) {
     // The outgoing DOM stays interactive until commit. Reserve bandwidth
     // for the selected destination and its validated successor.
     if navigating() || history::RESTORING.get() {
+        return;
+    }
+    // Touch sends both over and down before a scroll can cancel the gesture.
+    // A real tap still reaches focus or click, including on hybrid devices.
+    if event
+        .dyn_ref::<PointerEvent>()
+        .is_some_and(|pointer| pointer.pointer_type() == "touch")
+    {
         return;
     }
     if let Some(link) = anchor(&event)
