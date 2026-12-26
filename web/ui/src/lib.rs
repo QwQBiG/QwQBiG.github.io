@@ -1,11 +1,12 @@
 //! Shared browser UI, civil date helpers and the timer snapshot format.
 mod dom;
+mod tilt;
+pub use tilt::tilt_cards;
 pub mod footer;
 pub mod timer;
 pub use dom::{by_id, document, focus, listen, scroll_behavior, window};
-use std::{cell::Cell, rc::Rc};
-use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{HtmlElement, MediaQueryList, PointerEvent};
+use wasm_bindgen::JsCast;
+use web_sys::{HtmlElement, MediaQueryList};
 
 pub fn query(rule: &str) -> MediaQueryList {
     window().match_media(rule).unwrap().unwrap()
@@ -25,66 +26,6 @@ pub fn angle(v: f64) -> String {
     let sign = if n < 0 { "-" } else { "" };
     format!("{sign}{}.{:02}deg", n.abs() / 100, n.abs() % 100)
 }
-fn tilt(card: HtmlElement, reduced: MediaQueryList) {
-    let Some(glare) = card.query_selector(".glare").unwrap() else {
-        return;
-    };
-    let glare: HtmlElement = glare.unchecked_into();
-    let sample = Rc::new(Cell::new(None));
-    for event in ["pointerenter", "pointermove"] {
-        let next = sample.clone();
-        let el = card.clone();
-        let reflection = glare.clone();
-        let reduced = reduced.clone();
-        listen(&card, event, move |ev| {
-            let p: PointerEvent = ev.unchecked_into();
-            if p.pointer_type() == "touch" || reduced.matches() {
-                return;
-            }
-            if next.replace(Some((p.client_x(), p.client_y()))).is_some() {
-                return;
-            }
-            let (next, el, reflection) = (next.clone(), el.clone(), reflection.clone());
-            let frame = Closure::once_into_js(move || {
-                let Some((x, y)) = next.take() else {
-                    return;
-                };
-                let (u, v) = relative(&el, x, y);
-                let rot = format!(
-                    "perspective(1200px) rotateX({}) rotateY({}) scale(1.02)",
-                    angle(-10. * v),
-                    angle(10. * u)
-                );
-                let _ = el.style().set_property("transform", &rot);
-                let (gx, gy) = (((u + 1.) * 50.) as i32, ((v + 1.) * 50.) as i32);
-                let _=reflection.style().set_property("background",&format!("radial-gradient(circle at {gx}% {gy}%,#ffffff99,#ffffff4d 25%,#ffffff1f 50%,transparent 70%)"));
-                let _ = reflection.style().set_property("opacity", "1");
-            });
-            let _ = window().request_animation_frame(frame.unchecked_ref());
-        });
-    }
-    for event in ["pointerleave", "pointercancel", "change"] {
-        let (next, el, reflection) = (sample.clone(), card.clone(), glare.clone());
-        let target: &web_sys::EventTarget = if event == "change" { &reduced } else { &card };
-        listen(target, event, move |_| {
-            next.take();
-            let _ = el.style().set_property("transform", "perspective(1200px)");
-            let _ = reflection.style().remove_property("opacity");
-        });
-    }
-}
-
-pub fn tilt_cards() {
-    let reduced = query("(prefers-reduced-motion: reduce)");
-    if let Ok(cards) = document().query_selector_all("[data-tilt=true]") {
-        for i in 0..cards.length() {
-            if let Some(card) = cards.item(i) {
-                tilt(card.unchecked_into(), reduced.clone());
-            }
-        }
-    }
-}
-
 /// Shared by pages with a floating Home link, including the in-place reader.
 pub fn mount_inner_page() {
     tilt_cards();

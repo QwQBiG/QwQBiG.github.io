@@ -1,5 +1,6 @@
 //! Anonymous reads share the response body through the last byte.
 //! Reserve the URL before spawn_local so events in one turn see the same read.
+use crate::payload::{self, Body};
 use asyncband::{
     semaphore::{Semaphore, SemaphorePermit},
     singleflight::Group,
@@ -13,7 +14,6 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortController, RequestCredentials, RequestInit, Response};
 
-pub type Body = Rc<String>;
 type Outcome = Result<Body, Failure>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -165,6 +165,11 @@ fn schedule(callback: &js_sys::Function, ms: i32) -> Result<i32, JsValue> {
 }
 
 impl Read {
+    /// The browser started this read before the click promoted it.
+    pub fn in_flight(&self) -> bool {
+        self.controller.get().is_some() && self.completed.get().is_none()
+    }
+
     pub async fn body(self: Rc<Self>) -> Outcome {
         let reads = READS.with(Rc::clone);
         reads.run(&self, self.download()).await
@@ -209,18 +214,14 @@ impl Read {
             } else {
                 response.text()?
             };
-            JsFuture::from(body)
-                .await
-                .map_err(|error| {
-                    if error.is_instance_of::<js_sys::SyntaxError>() {
-                        Failure::FullPage
-                    } else {
-                        Failure::Unavailable
-                    }
-                })?
-                .as_string()
-                .map(Rc::new)
-                .ok_or(Failure::FullPage)
+            let value = JsFuture::from(body).await.map_err(|error| {
+                if error.is_instance_of::<js_sys::SyntaxError>() {
+                    Failure::FullPage
+                } else {
+                    Failure::Unavailable
+                }
+            })?;
+            payload::body(value).ok_or(Failure::FullPage)
         }
         .await;
         if let Some((id, _)) = self.timer.take() {

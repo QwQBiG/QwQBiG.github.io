@@ -1,6 +1,6 @@
 //! Load optional reader modules once per document, including soft navigations.
 use std::cell::Cell;
-use ui::{document, listen};
+use ui::{Prefetch, can_prefetch, document, listen};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{Event, InputEvent};
 
@@ -73,20 +73,45 @@ pub fn install() {
     listen(&document(), "search:ready", |_| watch_draft(false));
 }
 
+fn package_base(url: &str) -> bool {
+    url.strip_prefix("/pkg/")
+        .is_some_and(|key| key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn package(name: &str) -> Result<String, JsValue> {
+    document()
+        .get_element_by_id("reader-module")
+        .and_then(|entry| entry.get_attribute(&format!("data-{name}")))
+        .filter(|url| package_base(url))
+        .ok_or_else(|| JsValue::from_str("Missing reader module URL"))
+}
+
+// Soft visits replace only main, so the destination's head never runs.
+// Start transfers on click but execute nothing until the new visit commits.
+pub fn prepare_search() {
+    if document().get_element_by_id("search-module").is_some() || !can_prefetch(Prefetch::Intent) {
+        return;
+    }
+    let Ok(base) = package("search") else { return };
+    let _ = preload("/posts.json", "fetch", "application/json");
+    let _ = preload(&format!("{base}/search.js"), "script", "text/javascript");
+    // Leave the largest transfer behind the document on 3G.
+    if can_prefetch(Prefetch::Speculative) {
+        let _ = preload(
+            &format!("{base}/search_bg.wasm"),
+            "fetch",
+            "application/wasm",
+        );
+    }
+}
+
 pub fn request(name: &str) -> Result<(), JsValue> {
     let module = format!("{name}-module");
     let doc = document();
     if doc.get_element_by_id(&module).is_some() {
         return Ok(());
     }
-    let base = doc
-        .get_element_by_id("reader-module")
-        .and_then(|entry| entry.get_attribute(&format!("data-{name}")))
-        .filter(|url| {
-            url.strip_prefix("/pkg/")
-                .is_some_and(|key| key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit()))
-        })
-        .ok_or_else(|| JsValue::from_str("Missing reader module URL"))?;
+    let base = package(name)?;
     let head = doc.head().ok_or(JsValue::NULL)?;
     if name == "comments" {
         let style = doc.create_element("link")?;
@@ -95,9 +120,13 @@ pub fn request(name: &str) -> Result<(), JsValue> {
         style.set_attribute("href", &format!("{base}/comments.css"))?;
         head.append_child(&style)?;
     } else {
-        preload("/posts.json", "application/json")?;
+        let _ = preload("/posts.json", "fetch", "application/json");
     }
-    preload(&format!("{base}/{name}_bg.wasm"), "application/wasm")?;
+    let _ = preload(
+        &format!("{base}/{name}_bg.wasm"),
+        "fetch",
+        "application/wasm",
+    );
     let script = doc.create_element("script")?;
     script.set_id(&module);
     script.set_attribute("type", "module")?;
@@ -106,13 +135,19 @@ pub fn request(name: &str) -> Result<(), JsValue> {
     Ok(())
 }
 
-fn preload(url: &str, mime: &str) -> Result<(), JsValue> {
+fn preload(url: &str, target: &str, mime: &str) -> Result<(), JsValue> {
     let doc = document();
     let head = doc.head().ok_or(JsValue::NULL)?;
+    // A cancelled visit can leave individual hints behind. Match the exact
+    // resource so another module's WASM preload cannot suppress this one.
+    let selector = format!(r#"link[rel=preload][as={target}][crossorigin][href="{url}"]"#);
+    if head.query_selector(&selector)?.is_some() {
+        return Ok(());
+    }
     let link = doc.create_element("link")?;
     for (key, value) in [
         ("rel", "preload"),
-        ("as", "fetch"),
+        ("as", target),
         ("type", mime),
         ("crossorigin", "anonymous"),
         ("href", url),
@@ -121,4 +156,19 @@ fn preload(url: &str, mime: &str) -> Result<(), JsValue> {
     }
     head.append_child(&link)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::package_base;
+
+    #[test]
+    fn only_versioned_local_packages_can_supply_module_hints() {
+        let base = "/pkg/0123456789abcdef0123456789abcdef";
+        assert!(package_base(base));
+        assert!(!package_base(&format!("https://example.org{base}")));
+        assert!(!package_base(&format!("{base}/..")));
+        assert!(!package_base(&base[..base.len() - 1]));
+        assert!(!package_base(&base.replace('a', "'")));
+    }
 }

@@ -152,11 +152,11 @@ pub fn page(
         }
         body { class: SHELL,
             {crate::timer::floating_nav("cs")}
-            {article_main(post)}
+            {article_main(post, next.as_ref().and_then(|item| item.following))}
             {footer()}
             if let Some(next) = next {
                 script { id: "reader-next", "type": "application/json",
-                    "data-following": next.following, "data-path": next.path,
+                    "data-path": next.path,
                     dangerous_inner_html: next.json
                 }
             }
@@ -168,17 +168,21 @@ pub fn page(
     }
 }
 
-pub fn fragment(post: &Article, pkg: &crate::assets::ReaderAssets) -> Element {
+pub fn fragment(
+    post: &Article,
+    pkg: &crate::assets::ReaderAssets,
+    following: Option<&str>,
+) -> Element {
     rsx! {
         head {
             {metadata(&post.title, &post.description, &post.path, post.hidden)}
             meta { id: "reader-module", "data-revision": "{pkg.revision}" }
         }
-        body { {article_main(post)} }
+        body { {article_main(post, following)} }
     }
 }
 
-fn article_main(post: &Article) -> Element {
+fn article_main(post: &Article, following: Option<&str>) -> Element {
     let chapters = contents::group(&post.content.headings);
     let has_code = post.content.html.contains("<pre");
     rsx! {
@@ -198,7 +202,7 @@ fn article_main(post: &Article) -> Element {
                             if post.collection && !post.entries.is_empty() {
                                 {collection(&post.entries)}
                             } else if let Some(index) = post.current {
-                                {adjacent(index, &post.entries)}
+                                {adjacent(index, &post.entries, following)}
                             }
                         }
                         {discussion(&post.path)}
@@ -305,7 +309,7 @@ fn collection(entries: &[Link]) -> Element {
     }
 }
 
-fn adjacent(index: usize, entries: &[Link]) -> Element {
+fn adjacent(index: usize, entries: &[Link], following: Option<&str>) -> Element {
     let previous = index.checked_sub(1).and_then(|i| entries.get(i));
     let next = entries.get(index + 1);
     if previous.is_none() && next.is_none() {
@@ -317,6 +321,7 @@ fn adjacent(index: usize, entries: &[Link]) -> Element {
                 for (rel, entry) in [("prev",previous), ("next",next)] {
                     if let Some(link) = entry {
                         a { href: "{link.href}", rel: "{rel}", class: "group bg-bg-secondary rounded-xl border border-border-color hover:border-primary/30 transition-all",
+                            "data-following": following.filter(|_| rel == "next"),
                             "data-source": link.source.as_deref(),
                             span { class: "post-direction",
                                 if rel == "prev" {
@@ -465,6 +470,25 @@ mod tests {
     }
 
     #[test]
+    fn only_the_next_link_can_carry_a_checked_following_path() {
+        let entries = ["first", "second", "third"].map(|slug| Link {
+            title: slug.into(),
+            href: format!("/cs/posts/{slug}/"),
+            source: None,
+            description: String::new(),
+        });
+        let following = Some("/cs/posts/fourth/");
+        let html = dioxus_ssr::render_element(adjacent(1, &entries, following));
+        assert_eq!(html.matches("data-following=").count(), 1);
+        assert!(html.split('>').any(|tag| tag.contains(r#"rel="next""#)
+            && tag.contains(r#"data-following="/cs/posts/fourth/""#)));
+        for (index, hint) in [(1, None), (2, following)] {
+            let html = dioxus_ssr::render_element(adjacent(index, &entries, hint));
+            assert!(!html.contains("data-following"));
+        }
+    }
+
+    #[test]
     fn a_direct_visit_has_the_article_navigation_and_comment_path_before_wasm() {
         let entries: Vec<_> = ["one", "two", "three"]
             .map(|slug| Link {
@@ -494,7 +518,7 @@ mod tests {
             module: "runtime-test",
         };
         let html = dioxus_ssr::render_element(page(&post, &pkg, &runtime, None));
-        let swap = dioxus_ssr::render_element(fragment(&post, &pkg));
+        let swap = dioxus_ssr::render_element(fragment(&post, &pkg, None));
         for doc in [&html, &swap] {
             assert!(doc.contains("data-revision="));
             assert!(doc.contains("Body text."));

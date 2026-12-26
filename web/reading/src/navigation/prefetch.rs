@@ -1,7 +1,10 @@
 //! Keep just two completed bodies. Pending URLs and the speculative
 //! request budget are shared by pointer, focus and visibility hints.
 use super::{INTENT, anchor, history, link_path, navigating};
-use crate::fetch::{self, Body};
+use crate::{
+    fetch,
+    payload::{self, Body},
+};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -10,7 +13,7 @@ use std::{
 use ui::{Prefetch, document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry};
+use web_sys::{Element, Event, IntersectionObserver, IntersectionObserverEntry, PointerEvent};
 
 struct WarmPage {
     path: String,
@@ -94,6 +97,14 @@ fn warm(event: Event) {
     if navigating() || history::RESTORING.get() {
         return;
     }
+    // Touch sends both over and down before a scroll can cancel the gesture.
+    // A real tap still reaches focus or click, including on hybrid devices.
+    if event
+        .dyn_ref::<PointerEvent>()
+        .is_some_and(|pointer| pointer.pointer_type() == "touch")
+    {
+        return;
+    }
     if let Some(link) = anchor(&event)
         && link.id() != "reader-retry"
         && let Some(path) = link_path(link)
@@ -134,15 +145,24 @@ fn bundled_body(script: &Element, path: &str) -> Option<Body> {
     if script.get_attribute("data-path")? != path {
         return None;
     }
-    js_sys::JSON::parse(&script.text_content()?)
-        .ok()?
-        .as_string()
-        .filter(|html| !html.is_empty())
-        .map(Body::new)
+    payload::bundled(script)
 }
 
-fn following_hint(script: &Element, next: &str) -> Option<Rc<Hint>> {
-    let path = script.get_attribute("data-following")?;
+// A rapid Next caught up with its prefetch. Overlap the following
+// small article with the remaining wait, never with a cold start.
+pub(super) fn promote(link: &Element, path: &str) -> Rc<fetch::Read> {
+    let read = fetch::foreground(path);
+    if read.in_flight() {
+        following_hint(link, path);
+    }
+    read
+}
+
+fn following_hint(link: &Element, next: &str) -> Option<Rc<Hint>> {
+    let path = link.get_attribute("data-following")?;
+    if !link.matches("[data-post-navigation] a[rel=next]").ok()? {
+        return None;
+    }
     let origin = window().location().origin().ok()?;
     let url = web_sys::Url::new_with_base(&path, &origin).ok()?;
     if !path.starts_with("/cs/posts/")
@@ -166,7 +186,7 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
         if let Some(script) = bundle
             && let Some(body) = bundled_body(&script, &path)
         {
-            let following = following_hint(&script, &path);
+            let following = following_hint(&link, &path);
             remember(path, body, INTENT.get(), Some(link), following);
         } else {
             let _ = prefetch(path, Prefetch::Speculative);

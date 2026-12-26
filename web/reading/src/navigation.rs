@@ -9,7 +9,7 @@ pub(crate) use history::{remember_query, saved_query};
 pub use prefetch::mount;
 use std::cell::{Cell, RefCell};
 use ui::{document, listen, window};
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element, Event, HtmlAnchorElement, MouseEvent};
 
@@ -169,8 +169,22 @@ fn click(event: Event) {
     fetch::cancel_other_pages(&path, following.as_deref());
     let request = cached.is_none().then(|| {
         waiting(&link);
-        fetch::foreground(&path)
+        prefetch::promote(&link, &path)
     });
+    // Give the small search document a head start on slow links. A fast
+    // response mounts immediately and never waits for this optional hint.
+    if request.is_some() && path == "/search/" {
+        const DOCUMENT_LEAD_MS: i32 = 85;
+        let prepare = Closure::once_into_js(move || {
+            if INTENT.get() == id && navigating() {
+                crate::modules::prepare_search();
+            }
+        });
+        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(
+            prepare.unchecked_ref(),
+            DOCUMENT_LEAD_MS,
+        );
+    }
     spawn_local(async move {
         let text = match request {
             Some(read) => read.body().await,

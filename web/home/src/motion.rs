@@ -1,7 +1,10 @@
 //! Pointer effects are local to the current card. A stopped pointer doesn't
 //! keep a requestAnimationFrame loop running.
 use crate::dom::{by_id, document, listen, window};
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::{Rc, Weak},
+};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{DeviceOrientationEvent, HtmlElement, MediaQueryList, PointerEvent};
 
@@ -14,6 +17,7 @@ struct Ring {
     active: Cell<bool>,
     visible: Cell<bool>,
     scheduled: Cell<bool>,
+    frame: Closure<dyn FnMut()>,
     pointer: Cell<Option<(i32, i32)>>,
     target: Cell<(f64, f64)>,
     current: Cell<(f64, f64)>,
@@ -26,20 +30,18 @@ impl Ring {
         }
     }
 
-    fn schedule(self: &Rc<Self>) {
+    fn schedule(&self) {
         if !self.visible.get() || self.scheduled.replace(true) {
             return;
         }
-        let ring = self.clone();
-        let f = Closure::once_into_js(move || {
-            ring.scheduled.set(false);
-            if ring.visible.get() {
-                ring.draw();
-            }
-        });
-        let _ = window().request_animation_frame(f.unchecked_ref());
+        if window()
+            .request_animation_frame(self.frame.as_ref().unchecked_ref())
+            .is_err()
+        {
+            self.scheduled.set(false);
+        }
     }
-    fn draw(self: &Rc<Self>) {
+    fn draw(&self) {
         if let Some((x, y)) = self.pointer.take() {
             let (dx, dy) = relative(&self.el, x, y);
             self.target.set((-dy * 15., dx * 15.));
@@ -47,8 +49,9 @@ impl Ring {
         let goal = self.target.get();
         let current = self.current.get();
         let factor = if self.touch { 0.15 } else { 0.10 };
+        let reduced = self.reduced.matches();
         let ease = |from: f64, to: f64| {
-            if (from - to).abs() < 0.01 || self.reduced.matches() {
+            if (from - to).abs() < 0.01 || reduced {
                 to
             } else {
                 from + (to - from) * factor
@@ -66,7 +69,7 @@ impl Ring {
             self.schedule();
         }
     }
-    fn reset(self: &Rc<Self>) {
+    fn reset(&self) {
         self.set_active(false);
         self.pointer.take();
         self.target.set((0., 0.));
@@ -76,16 +79,29 @@ impl Ring {
 
 fn ring(reduced: &MediaQueryList) {
     let el = by_id("interactiveRing");
-    let state = Rc::new(Ring {
-        el: el.clone(),
-        reduced: reduced.clone(),
-        touch: query("(pointer:coarse)").matches(),
-        active: Cell::default(),
-        visible: Cell::new(true),
-        scheduled: Cell::default(),
-        pointer: Cell::default(),
-        target: Cell::default(),
-        current: Cell::default(),
+    // Reuse one callback across the whole easing sequence. The event
+    // listeners own the ring, so its callback needs only a weak reference.
+    let state = Rc::new_cyclic(|weak: &Weak<Ring>| {
+        let weak = weak.clone();
+        Ring {
+            frame: Closure::new(move || {
+                if let Some(ring) = weak.upgrade() {
+                    ring.scheduled.set(false);
+                    if ring.visible.get() {
+                        ring.draw();
+                    }
+                }
+            }),
+            el: el.clone(),
+            reduced: reduced.clone(),
+            touch: query("(pointer:coarse)").matches(),
+            active: Cell::default(),
+            visible: Cell::new(true),
+            scheduled: Cell::default(),
+            pointer: Cell::default(),
+            target: Cell::default(),
+            current: Cell::default(),
+        }
     });
     if let Ok(Some(slot)) = el.closest(".home-portrait-slot") {
         let s = state.clone();

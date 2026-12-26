@@ -218,6 +218,8 @@ jobs:
               assert "data:application/wasm" not in body and "reader-next" not in body, page
               assert body[body.index("<main "):body.rindex("</main>")+7] in html, page
               cached = bundle.search(html)
+              hint = re.search(r'<a [^>]*rel="next"[^>]*data-following="([^"]+)"', body)
+              assert not hint or cached, page
               if cached:
                   path, data = cached.groups()
                   assert f'href="{path}" rel="next"' in body, page
@@ -225,7 +227,6 @@ jobs:
                   assert json.loads(data) == json.loads((successor / "reader.json").read_text()), page
                   # The optional second hop must be the public, small Next of this successor.
                   following = bundle.search((successor / "index.html").read_text())
-                  hint = re.search(r'data-following="([^"]+)"', cached[0])
                   assert (hint and hint[1]) == (following and following[1]), page
                   if hint:
                       assert f'href="{hint[1]}" rel="next"' in json.loads(data), page
