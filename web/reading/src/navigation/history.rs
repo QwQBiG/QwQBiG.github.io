@@ -28,18 +28,14 @@ fn attr(doc: &Document, selector: &str, key: &str) -> Option<String> {
     doc.query_selector(selector).ok()??.get_attribute(key)
 }
 impl Page {
-    fn capture(doc: &Document, path: String) -> Option<Self> {
+    fn capture(doc: &Document, path: String, visit: u32) -> Option<Self> {
         let main = doc.query_selector("main[data-reader]").ok()??;
-        let focus = doc
-            .active_element()
-            .filter(|e| main.contains(Some(e)))
-            .and_then(|e| e.dyn_into().ok());
         Some(Self {
-            visit: CURRENT.get(),
+            visit,
             path,
             main,
-            focus,
-            top: window().scroll_y().unwrap_or_default(),
+            focus: None,
+            top: 0.,
             columns: Vec::new(),
             title: doc.title(),
             description: attr(doc, "meta[name=description]", "content")?,
@@ -58,14 +54,16 @@ impl Page {
         {
             return None;
         }
-        let mut page = Self::capture(&next, path.to_owned())?;
-        page.visit = visit;
-        page.top = 0.;
-        Some(page)
+        Self::capture(&next, path.to_owned(), visit)
     }
     // Detaching the reader resets nested scrollports. Read them once on
     // departure, without binding a scroll listener to every inline formula.
-    fn remember_columns(&mut self) {
+    fn remember_position(&mut self, doc: &Document) {
+        self.focus = doc
+            .active_element()
+            .filter(|e| self.main.contains(Some(e)))
+            .and_then(|e| e.dyn_into().ok());
+        self.top = window().scroll_y().unwrap_or_default();
         let Ok(ports) = self.main.query_selector_all(
             ".code-content, .article-table-scroll, .article-table-region, .ip-header-wide, .article-math, .mermaid-container",
         ) else {
@@ -84,8 +82,8 @@ impl Page {
 
     fn activate(self) -> Option<()> {
         let doc = document();
-        let mut old = Self::capture(&doc, PATH.with_borrow(Clone::clone))?;
-        old.remember_columns();
+        let mut old = Self::capture(&doc, PATH.with_borrow(Clone::clone), CURRENT.get())?;
+        old.remember_position(&doc);
         old.main.replace_with_with_node_1(&self.main).ok()?;
         // Keep the directive with its document, including cached Back visits.
         if let Some(meta) = &old.robots {
@@ -224,10 +222,9 @@ pub(super) fn open(path: &str, text: &str, id: u32) -> Option<()> {
     super::prefetch::next_article(&page.main, None);
     super::transition::present(move || {
         // An intervening click, Back or pagehide invalidates this snapshot.
-        if super::INTENT.get() != id {
+        if !super::finish(id) {
             return;
         }
-        super::NAVIGATING.set(false);
         let target = page.path.clone();
         if push_visit(&target, id).is_err() || page.activate().is_none() {
             let _ = window().location().assign(&target);

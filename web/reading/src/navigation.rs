@@ -7,7 +7,7 @@ mod transition;
 use crate::fetch;
 pub(crate) use history::{remember_query, saved_query};
 pub use prefetch::mount;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use ui::{document, listen, window};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
@@ -15,8 +15,10 @@ use web_sys::{Element, Event, HtmlAnchorElement, MouseEvent};
 
 thread_local! {
     static INTENT: Cell<u32> = const { Cell::new(0) };
-    // A visit restored by Back can have an older ID than INTENT, even at rest.
-    static NAVIGATING: Cell<bool> = const { Cell::new(false) };
+    // Keep the destination reserved through the transition's deferred commit.
+    // A second click must not consume a bundled Next twice or restart its read.
+    static TARGET: RefCell<Option<String>> = const { RefCell::new(None) };
+    static BUSY_LINK: Cell<Option<Element>> = const { Cell::new(None) };
 }
 
 const SECTIONS: [&str; 7] = [
@@ -85,9 +87,47 @@ fn advance() -> u32 {
     id
 }
 
+fn navigating() -> bool {
+    TARGET.with_borrow(Option::is_some)
+}
+
+fn begin(path: &str) -> Option<u32> {
+    if TARGET.with_borrow(|target| target.as_deref() == Some(path)) {
+        return None;
+    }
+    clear_wait();
+    TARGET.set(Some(path.to_owned()));
+    Some(advance())
+}
+
+fn finish(id: u32) -> bool {
+    if INTENT.get() != id || TARGET.take().is_none() {
+        return false;
+    }
+    clear_wait();
+    true
+}
+
+fn waiting(link: &Element) {
+    let _ = link.set_attribute("aria-busy", "true");
+    BUSY_LINK.set(Some(link.clone()));
+    if let Some(root) = document().document_element() {
+        let _ = root.set_attribute("data-reader-loading", "");
+    }
+}
+
+fn clear_wait() {
+    if let Some(link) = BUSY_LINK.take() {
+        let _ = link.remove_attribute("aria-busy");
+        if let Some(root) = document().document_element() {
+            let _ = root.remove_attribute("data-reader-loading");
+        }
+    }
+}
+
 fn interrupt() {
     recovery::dismiss();
-    NAVIGATING.set(false);
+    finish(INTENT.get());
     advance();
     fetch::cancel_other_pages("", None);
 }
@@ -95,7 +135,7 @@ fn interrupt() {
 fn history_changed(same_visit: bool) {
     // A native heading jump can fire popstate. Preserve even a pending
     // speculative read, unless the jump supersedes an explicit navigation.
-    if !same_visit || NAVIGATING.get() {
+    if !same_visit || navigating() {
         interrupt();
         prefetch::clear();
     }
@@ -121,12 +161,16 @@ fn click(event: Event) {
         return;
     };
     event.prevent_default();
+    let Some(id) = begin(&path) else {
+        return;
+    };
     recovery::dismiss();
-    let id = advance();
-    NAVIGATING.set(true);
     let (cached, following) = prefetch::take(&path);
     fetch::cancel_other_pages(&path, following.as_deref());
-    let request = cached.is_none().then(|| fetch::foreground(&path));
+    let request = cached.is_none().then(|| {
+        waiting(&link);
+        fetch::foreground(&path)
+    });
     spawn_local(async move {
         let text = match request {
             Some(read) => read.body().await,
@@ -135,17 +179,19 @@ fn click(event: Event) {
         if INTENT.get() != id {
             return;
         }
+        // Exclude the wait indicator from the outgoing snapshot and Back cache.
+        clear_wait();
         match text {
             Ok(body) if history::open(&path, &body, id).is_some() => return,
             Err(fetch::Failure::Unavailable) => {
-                NAVIGATING.set(false);
+                finish(id);
                 recovery::offer(&link, &path);
                 return;
             }
             _ => {}
         }
         // Missing payload, incompatible build, or History API unavailable.
-        NAVIGATING.set(false);
+        finish(id);
         let _ = window().location().assign(&path);
     });
 }
@@ -161,7 +207,27 @@ pub fn install() {
 
 #[cfg(test)]
 mod tests {
-    use super::{canonical, reader_path};
+    use super::{INTENT, begin, canonical, finish, interrupt, navigating, reader_path};
+
+    #[test]
+    fn repeated_clicks_share_a_visit_until_commit_and_stale_commits_leave_it_alone() {
+        let a = begin("a").unwrap();
+        assert_eq!(begin("a"), None);
+        assert_eq!(INTENT.get(), a);
+        let b = begin("b").unwrap();
+        let latest = begin("a").unwrap();
+        assert!(!finish(a));
+        assert!(!finish(b));
+        assert!(navigating());
+        assert_eq!(begin("a"), None);
+        assert!(finish(latest));
+        assert!(!finish(latest));
+        assert!(!navigating());
+        let retry = begin("a").unwrap();
+        interrupt();
+        assert!(!finish(retry));
+        assert!(!navigating());
+    }
 
     #[test]
     fn tag_canonicals_only_decode_plus_signs() {

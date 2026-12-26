@@ -70,8 +70,13 @@ fn base_links(has_code: bool) -> Element {
         link { rel: "icon", href: "/generated/site/avatar-160.webp", "type": "image/webp" }
         style { dangerous_inner_html: crate::styles::NAVIGATION }
         if has_code {
+            // Let narrow screens receive the inline reader styles and text
+            // before competing for both optional font weights. The same
+            // @font-face rules still load the weights actually used.
             for weight in ["400", "700"] {
-                link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2" }
+                link { rel: "preload", "as": "font", "type": "font/woff2", "crossorigin": "anonymous",
+                    media: "(min-width: 924px)", href: "/fonts/jetbrains-mono-latin-{weight}-normal.woff2"
+                }
             }
         }
     }
@@ -425,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn pages_with_code_preload_both_optional_monospace_weights() {
+    fn only_wide_screens_preload_both_optional_monospace_weights() {
         let html = dioxus_ssr::render_element(head(
             "Rust",
             "",
@@ -433,6 +438,7 @@ mod tests {
             &crate::assets::ReaderAssets::fixture(),
             true,
         ));
+        assert_eq!(html.matches(r#"media="(min-width: 924px)""#).count(), 2);
         for weight in ["400", "700"] {
             assert!(html.contains(&format!(
                 "/fonts/jetbrains-mono-latin-{weight}-normal.woff2"

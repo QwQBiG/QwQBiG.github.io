@@ -46,6 +46,32 @@
 }
 @keyframes reveal-page { from { opacity: 0; } to { opacity: 1; } }
 [data-reader]:focus { outline: none; }
+
+/* Give immediate feedback on the selected link. Only slower reads reveal
+   the line, without moving the text or blocking another selection. */
+[data-post-navigation] a:active,
+a[aria-busy="true"] { opacity: .76; }
+a[aria-busy="true"] { cursor: progress; }
+html[data-reader-loading]::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 120;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #a78bfa, #e84a7a, #87c7f5);
+  opacity: 0;
+  animation: reader-wait 0s 180ms forwards;
+}
+@keyframes reader-wait { from { opacity: .6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reader-loading]::after {
+    animation-duration: .9s;
+    animation-direction: alternate;
+    animation-iteration-count: infinite;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .nav-link-item.is-active:hover > svg { color: var(--color-primary-dark); }
 }
