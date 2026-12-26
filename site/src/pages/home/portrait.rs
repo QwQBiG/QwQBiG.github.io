@@ -1,5 +1,14 @@
 use dioxus::prelude::*;
 
+// Keep the preload scanner and both picture formats on the same candidate.
+// The 20rem desktop sphere is scaled to 80% between 924px and 1360px.
+pub(super) const SIZES: &str =
+    "(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem";
+pub(super) const AVIF: &str = concat!(
+    "/generated/site/portrait-smile-192.avif 192w, /generated/site/portrait-smile-352.avif 352w, ",
+    "/generated/site/portrait-smile-528.avif 528w, /generated/site/portrait-smile.avif 640w"
+);
+
 pub(super) fn portrait() -> Element {
     rsx! {
         div {
@@ -29,15 +38,15 @@ pub(super) fn portrait() -> Element {
                             "data-portrait": "",
                             source {
                                 "type": "image/avif",
-                                "srcset": "/generated/site/portrait-smile-192.avif 192w, /generated/site/portrait-smile-352.avif 352w, /generated/site/portrait-smile-528.avif 528w, /generated/site/portrait-smile.avif 640w",
-                                "sizes": "(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem",
+                                "srcset": AVIF,
+                                "sizes": SIZES,
                                 "data-portrait": "",
                             }
                             img {
                                 class: "portrait-image is-visible",
                                 src: "/generated/site/portrait-smile.webp",
-                                "srcset": "/generated/site/portrait-smile-192.webp 192w, /generated/site/portrait-smile-352.webp 352w, /generated/site/portrait-smile-528.webp 528w, /generated/site/portrait-smile.webp 640w",
-                                "sizes": "(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem",
+                                "srcset": AVIF.replace(".avif", ".webp"),
+                                "sizes": SIZES,
                                 "width": "760",
                                 "height": "760",
                                 alt: "QwQBiG's character",

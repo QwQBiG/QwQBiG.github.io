@@ -49,7 +49,7 @@ Direct technical article links carry the reader stylesheet and module. In-page v
 
 Hidden documents, Save-Data and 2G skip optional requests. On reported 3G connections, only warm a destination on user intent. A click reuses an active prefetch and gives it a fresh 10-second budget once. To verify recovery, interrupt a reader request or return a 503. Check that the current URL and scroll position survive, retry works and the GitHub link opens the original Markdown where available. Missing payloads and revision mismatches still fall back to full HTML.
 
-**[Home cards](https://iqwqi.win/diagnostics/#cards)** opens a fresh homepage for each selected control. Choose one card to isolate it or repeat the same selection across networks. Timing includes the exit animation and ends one frame after the destination is ready. Destination TTFB and FCP start at navigation. Shared files may be cached. The gallery loads photos, while music preloading is paused for this check.
+**[Home cards](https://iqwqi.win/diagnostics/#cards)** opens a fresh homepage for each selected control. Posts and Series use the statistics card. Choose Welcome · Posts or Welcome · Series to measure the buttons on the welcome card separately. Repeat the same selection across networks. Timing includes the exit animation and ends one frame after the destination is ready. Destination TTFB and FCP start at navigation. Shared files may be cached. The gallery loads photos, while music preloading is paused for this check.
 
 ## Version updates
 

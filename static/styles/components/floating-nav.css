@@ -8,7 +8,7 @@
   position: relative;
   overflow: hidden;
   max-width: calc(100vw - 2rem);
-  padding: .75rem;
+  padding: .75rem var(--dock-padding);
   border: 1px solid #fff9;
   border-radius: 2rem;
   background: rgb(255 255 255 / 30%);
@@ -73,13 +73,17 @@
   background: #4ade80;
   box-shadow: 0 1px 2px #0000000d;
 }
-.nav-links { display: flex; gap: .25rem; }
+.nav-links {
+  display: flex;
+  gap: var(--dock-gap);
+  margin-block: calc((2rem - var(--dock-link-height)) / 2);
+}
 .nav-link-item {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: var(--dock-link-width);
+  height: var(--dock-link-height);
   border-radius: .5rem;
   color: #4a5568;
   text-decoration: none;
@@ -92,14 +96,10 @@
 }
 .floating-nav a:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
 @media (pointer: coarse) {
-  .nav-links { margin-block: -.375rem; }
-  .nav-link-item { height: 2.75rem; }
+  .nav-container > a { padding: .375rem; margin: -.375rem; border-radius: .875rem; }
 }
-@media (width < 21.625rem) {
-  .floating-nav { padding-inline: .5rem; }
-  .nav-links { gap: 1px; overflow-x: auto; scrollbar-width: none; }
-  .nav-link-item { flex-shrink: 0; }
-  .floating-nav .nav-link-item:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse), (width < 21.625rem) {
+  .floating-nav a:focus-visible { outline-offset: -2px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .nav-link-item:hover > svg { color: #704cad; }

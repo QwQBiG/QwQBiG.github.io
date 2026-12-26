@@ -300,8 +300,8 @@ pub fn page(
                 link { rel:"icon", href:"/generated/site/avatar-160.webp", "type":"image/webp" }
                 style { dangerous_inner_html: crate::styles::NAVIGATION }
                 link { rel:"preload","as":"image","type":"image/avif",
-                    "imagesrcset":"/generated/site/portrait-smile-192.avif 192w, /generated/site/portrait-smile-352.avif 352w, /generated/site/portrait-smile-528.avif 528w, /generated/site/portrait-smile.avif 640w",
-                    "imagesizes":"(min-width: 1360px) 20rem, (min-width: 768px) 16rem, (min-width: 640px) 13rem, 11rem",
+                    "imagesrcset": portrait::AVIF,
+                    "imagesizes": portrait::SIZES,
                     "fetchpriority":"high"
                 }
                 link { rel:"preload","as":"image", href:"/generated/site/avatar-160.webp",media:"(min-width: 924px)" }
@@ -417,6 +417,9 @@ mod tests {
         assert!(!html.contains("href=\"/friends/\""));
         assert!(html.matches("href=\"/poetry/\"").count() >= 2);
         assert!(html.contains("portrait-smile.webp"));
+        assert_eq!(html.matches(portrait::SIZES).count(), 3);
+        assert_eq!(html.matches(portrait::AVIF).count(), 2);
+        assert!(html.contains(&portrait::AVIF.replace(".avif", ".webp")));
         assert!(html.contains("<audio"));
         assert!(html.contains("0:00 / 3:43"));
         assert!(html.contains("max=\"223\""));

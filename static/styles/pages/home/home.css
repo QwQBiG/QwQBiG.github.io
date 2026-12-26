@@ -230,7 +230,7 @@ home-clock[data-clock]:not([data-ticking]) .clock-seconds[data-clock] {
 .play-btn[data-music] {
   background: linear-gradient(135deg,#ddd6fe,#fbcfe8);
   box-shadow: 0 4px 12px #ddd6fe59,inset 0 1px 2px #fff9;
-  transition: all .2s ease;
+  transition: transform .2s, box-shadow .2s;
 }
 .play-btn[data-music]:hover {
   transform: scale(1.08);
@@ -463,7 +463,7 @@ body {
   border-radius: 9999px;
   font-size: clamp(.625rem,1.2vw,.75rem);
   color: #4a5568;
-  transition: all .2s;
+  transition: transform .2s, background-color .2s;
   white-space: nowrap;
 }
 .tag[data-home]:hover {
@@ -474,7 +474,7 @@ body {
   padding: .5rem .625rem;
   border-radius: .625rem;
   background: #ffffff4d;
-  transition: all .2s;
+  transition: background-color .2s;
 }
 .post-item[data-home]:hover {
   background: #ffffff80;
@@ -487,7 +487,6 @@ body {
   border-radius: .75rem;
   color: #4a5568;
   text-decoration: none;
-  transition: all .2s;
   font-size: clamp(.75rem,1.5vw,.875rem);
 }
 .stat-number[data-home] {
@@ -508,6 +507,36 @@ body {
 [data-home]::-webkit-scrollbar-thumb {
   background: #ffffff80;
   border-radius: 3px;
+}
+/* The home reset clears utility spacing. Keep this adjustment local so
+   the other cards retain their established positions. */
+.welcome-card-offset .glass-card { padding: 1.5rem; }
+.welcome-card-offset .inline-block { padding: .25rem .625rem; margin-bottom: .5rem; }
+.welcome-card-offset h2 { margin-bottom: .25rem; }
+.welcome-card-offset p { margin-bottom: .875rem; }
+.welcome-card-offset a {
+  min-height: 2.25rem;
+  gap: .375rem;
+  padding: .375rem .875rem;
+  transition-property: transform, background-color, box-shadow;
+}
+.welcome-card-offset a:focus-visible { outline: 2px solid #75439e; outline-offset: 3px; }
+.welcome-card-offset a svg {
+  transition: color .14s, transform .28s cubic-bezier(.18,1.8,.36,1);
+}
+@media (pointer: coarse) {
+  .welcome-card-offset a { min-height: 2.75rem; }
+}
+@media (width < 924px) {
+  #home-cards[data-home] { padding-block: 1rem; }
+  .welcome-card-offset .glass-card, .home-stats-slot .glass-card { margin-inline: auto; }
+}
+@media (924px <= width < 1024px) {
+  .welcome-card-offset .glass-card { padding-inline: 1rem; }
+  .welcome-card-offset a { padding-inline: .625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-card-offset a:hover, .welcome-card-offset a.group:hover svg { transform: none; }
 }
 @media(min-width:924px) {
   .welcome-card-offset[data-home] {
@@ -598,7 +627,7 @@ body {
     transform: none;
     transition: none;
     & .glass-card {
-      padding: .75rem;
+      padding: .75rem var(--dock-padding);
       max-width: none;
       transform: none !important;
       transition: none;
@@ -615,24 +644,25 @@ body {
     }
     & .nav-avatar img { border-radius: .5rem; }
     & .nav-avatar .absolute { width: .625rem; height: .625rem; }
-    & .nav-links { flex: none; flex-direction: row; gap: .25rem; }
+    & .nav-links {
+      flex: none;
+      flex-direction: row;
+      gap: var(--dock-gap);
+      margin-block: calc((2rem - var(--dock-link-height)) / 2);
+    }
     & .nav-link {
       position: relative;
-      width: 2rem;
-      height: 2rem;
+      width: var(--dock-link-width);
+      height: var(--dock-link-height);
       padding: 0;
       justify-content: center;
       transition: none;
     }
     & .nav-link span {
       position: absolute;
-      left: 2rem;
+      left: calc(50% + 1rem);
       opacity: 0;
       white-space: nowrap;
-    }
-    @media (width < 21.625rem) {
-      & .glass-card { padding-inline: .5rem; }
-      & .nav-links { gap: 1px; }
     }
     @media (min-width: 924px) { & { --avatar-scale: 2; } }
   }

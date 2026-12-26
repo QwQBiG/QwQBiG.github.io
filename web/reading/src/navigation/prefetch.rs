@@ -1,6 +1,6 @@
 //! Keep just two completed bodies. Pending URLs and the speculative
 //! request budget are shared by pointer, focus and visibility hints.
-use super::{INTENT, anchor, history, link_path};
+use super::{INTENT, anchor, history, link_path, navigating};
 use crate::fetch::{self, Body};
 use std::{
     cell::{Cell, RefCell},
@@ -89,7 +89,9 @@ fn remember(
 }
 
 fn warm(event: Event) {
-    if history::RESTORING.get() {
+    // The outgoing DOM stays interactive until commit. Reserve bandwidth
+    // for the selected destination and its validated successor.
+    if navigating() || history::RESTORING.get() {
         return;
     }
     if let Some(link) = anchor(&event)
@@ -197,12 +199,12 @@ thread_local! {
             for item in entries.iter() {
                 let entry: IntersectionObserverEntry = item.unchecked_into();
                 let link = entry.target();
-                if !entry.is_intersecting() || !link.is_connected() {
+                if navigating() || !entry.is_intersecting() || !link.is_connected() {
                     continue;
                 }
                 let intent = INTENT.get();
                 let dwell = Closure::once_into_js(move || {
-                    if INTENT.get() != intent || !link.is_connected() || document().hidden() {
+                    if INTENT.get() != intent || navigating() || !link.is_connected() || document().hidden() {
                         return;
                     }
                     let Some(root) = document().document_element() else {
@@ -251,20 +253,22 @@ mod tests {
 
     #[test]
     fn only_idle_fragment_jumps_keep_the_current_reads() {
-        use crate::navigation::{NAVIGATING, history_changed};
+        use crate::navigation::{begin, history_changed};
 
-        for (same_visit, navigating) in [(true, false), (false, false), (true, true)] {
+        for (same_visit, busy) in [(true, false), (false, false), (true, true)] {
+            if busy {
+                begin("b").unwrap();
+            }
             let intent = INTENT.get();
-            NAVIGATING.set(navigating);
             remember("b".into(), Rc::new("body".into()), intent, None, None);
             let (pending, _permit) = fetch::speculative("c").unwrap();
             history_changed(same_visit);
 
-            let keep = same_visit && !navigating;
+            let keep = same_visit && !busy;
             assert_eq!(is_warm("b"), keep);
             assert_eq!(INTENT.get() == intent, keep);
             assert_eq!(Rc::ptr_eq(&pending, &fetch::foreground("c")), keep);
-            assert!(!NAVIGATING.get());
+            assert!(!navigating());
             fetch::cancel_other_pages("", None);
             clear();
         }

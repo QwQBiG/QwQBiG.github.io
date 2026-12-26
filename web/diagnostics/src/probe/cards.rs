@@ -62,6 +62,17 @@ pub const CARDS: &[Card] = &[
     card("Poetry", "a[data-stat=poetry]", READER),
     card("Top tag", "a.tag[href^='/tags/']", READER),
     card("Latest post", "a[data-latest-posts]", READER),
+    // Keep the original stat-card probes comparable and the default run short.
+    card(
+        "Welcome · Posts",
+        ".welcome-card-offset a[href='/cs/']",
+        READER,
+    ),
+    card(
+        "Welcome · Series",
+        ".welcome-card-offset a[href='/series/']",
+        READER,
+    ),
 ];
 
 fn matches(doc: &Document, selector: &str) -> bool {

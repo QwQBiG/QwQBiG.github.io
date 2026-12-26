@@ -24,10 +24,27 @@ pub(super) fn section(path: &str) -> Option<&'static str> {
 }
 
 const ID: &str = "destination-prefetch";
-// On slow links the smaller HTML can finish first. Navigating then interrupts
-// the module download and the next document requests it again. Give the
-// package a head start within the dock motion without delaying navigation.
+// Single-package pages can finish their modules within the dock animation.
 const PACKAGE_LEAD_MS: i32 = 130;
+
+#[derive(Debug, PartialEq, Eq)]
+enum Plan {
+    Inline,
+    DocumentAndStyle,
+    DocumentFirst,
+    PackageFirst,
+}
+
+fn plan(section: &str, speculative: bool) -> Plan {
+    match section {
+        "timer" | "calendar" | "article" => Plan::Inline,
+        _ if !speculative => Plan::DocumentAndStyle,
+        // Multiple packages or photos can outlive the motion. Start the
+        // destination document before those requests fill the queue.
+        "search" | "gallery" => Plan::DocumentFirst,
+        _ => Plan::PackageFirst,
+    }
+}
 
 pub(super) fn clear() {
     if let Some(hints) = document().get_element_by_id(ID) {
@@ -47,7 +64,7 @@ fn hint(group: &Element, url: &str, cors: bool) {
     let _ = group.append_child(&link);
 }
 
-fn module(group: &Element, name: &str) {
+fn package(group: &Element, name: &str, modules: bool) {
     let Some(pkg) = by_id("home-module").get_attribute(&format!("data-{name}")) else {
         return;
     };
@@ -55,20 +72,23 @@ fn module(group: &Element, name: &str) {
         let sheet = if name == "profile" { "about" } else { name };
         hint(group, &format!("{pkg}/{sheet}.css"), false);
     }
-    hint(group, &format!("{pkg}/{name}_bg.wasm"), true);
-    hint(group, &format!("{pkg}/{name}.js"), true);
+    if modules {
+        hint(group, &format!("{pkg}/{name}_bg.wasm"), true);
+        hint(group, &format!("{pkg}/{name}.js"), true);
+    }
 }
 
 pub(super) fn prepare(url: &str, section: &str) {
     let doc = document();
+    if !ui::can_prefetch(ui::Prefetch::Intent) {
+        clear();
+        return;
+    }
     if let Some(previous) = doc.get_element_by_id(ID) {
         if previous.get_attribute("data-url").as_deref() == Some(url) {
             return;
         }
         previous.remove();
-    }
-    if !ui::can_prefetch(ui::Prefetch::Intent) {
-        return;
     }
     let Ok(group) = doc.create_element("div") else {
         return;
@@ -76,19 +96,25 @@ pub(super) fn prepare(url: &str, section: &str) {
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
     let _ = group.set_attribute("data-url", url);
-    let inline = matches!(section, "timer" | "calendar" | "article");
-    if section == "search" {
-        // Search mounts inside the reader and uses its own index.
-        module(&group, "reading");
-        hint(&group, "/posts.json", true);
-    }
-    // Articles, the timer and calendar already contain their complete application.
-    if inline {
+    let plan = plan(section, ui::can_prefetch(ui::Prefetch::Speculative));
+    if plan != Plan::PackageFirst {
         hint(&group, url, false);
-    } else {
-        module(&group, section);
     }
-    if section == "gallery"
+    if plan != Plan::Inline {
+        let modules = plan != Plan::DocumentAndStyle;
+        if section == "search" {
+            // Search mounts inside the reader and uses its own index.
+            package(&group, "reading", modules);
+            if modules {
+                hint(&group, "/posts.json", true);
+                package(&group, "search", true);
+            }
+        } else {
+            package(&group, section, modules);
+        }
+    }
+    if plan == Plan::DocumentFirst
+        && section == "gallery"
         && let Some(template) = doc
             .get_element_by_id("gallery-thumbnail")
             .and_then(|node| node.dyn_into::<HtmlTemplateElement>().ok())
@@ -97,11 +123,11 @@ pub(super) fn prepare(url: &str, section: &str) {
         let _ = group.append_child(&photo);
     }
     let _ = doc.body().unwrap().append_child(&group);
-    if !inline {
+    if plan == Plan::PackageFirst {
         let page = Closure::once_into_js(move || {
             // A different card may have replaced this group in the meantime.
             if group.is_connected()
-                && !doc.hidden()
+                && ui::can_prefetch(ui::Prefetch::Intent)
                 && let Some(url) = group.get_attribute("data-url")
             {
                 hint(&group, &url, false);
@@ -116,7 +142,23 @@ pub(super) fn prepare(url: &str, section: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::section;
+    use super::{Plan, plan, section};
+
+    #[test]
+    fn prioritize_documents_with_multiple_downloads_and_limit_weak_links() {
+        for name in ["article", "calendar", "timer"] {
+            assert_eq!(plan(name, true), Plan::Inline);
+            assert_eq!(plan(name, false), Plan::Inline);
+        }
+        for name in ["search", "gallery"] {
+            assert_eq!(plan(name, true), Plan::DocumentFirst);
+            assert_eq!(plan(name, false), Plan::DocumentAndStyle);
+        }
+        for name in ["profile", "reading"] {
+            assert_eq!(plan(name, true), Plan::PackageFirst);
+            assert_eq!(plan(name, false), Plan::DocumentAndStyle);
+        }
+    }
 
     #[test]
     fn only_home_destinations_select_an_entry() {

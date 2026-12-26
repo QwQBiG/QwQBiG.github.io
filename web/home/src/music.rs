@@ -17,6 +17,8 @@ use web_sys::{
     PageTransitionEvent, ResizeObserver, Url,
 };
 
+const WARMUP_DELAY_MS: i32 = 250;
+
 struct Player {
     audio: Audio,
     seek: HtmlInputElement,
@@ -212,6 +214,7 @@ impl Player {
     fn cancel_warmup(&self) {
         if let Some(controller) = self.warming.take() {
             controller.abort();
+            let _ = self.audio.set_attribute("data-music-cache", "idle");
         }
     }
 
@@ -244,9 +247,22 @@ impl Player {
         };
         let signal = controller.signal();
         self.warming.replace(Some(controller));
-        let _ = self.audio.set_attribute("data-music-cache", "warming");
         let player = self.clone();
         spawn_local(async move {
+            // The same signal covers both the hover delay and the download.
+            // Old timers must never replace a newer warmup or a real play().
+            crate::wait(WARMUP_DELAY_MS).await;
+            if signal.aborted() {
+                return;
+            }
+            if !ui::can_prefetch(ui::Prefetch::Speculative)
+                || !player.audio.paused()
+                || player.audio.current_time() > 0.0
+            {
+                player.cancel_warmup();
+                return;
+            }
+            let _ = player.audio.set_attribute("data-music-cache", "warming");
             let result = prepare(&source, &signal).await;
             if signal.aborted() {
                 return;
@@ -256,19 +272,17 @@ impl Player {
             if !audio.paused() || audio.current_time() > 0.0 {
                 return;
             }
-            audio.set_preload("auto");
-            match result {
-                Ok((blob, from)) => {
-                    let _ = audio.set_attribute("data-music-cache", from);
-                    if let Ok(url) = Url::create_object_url_with_blob(&blob) {
-                        audio.set_src(&url);
-                    }
-                }
-                Err(_) => {
-                    let _ = audio.set_attribute("data-music-cache", "unavailable");
-                }
+            if let Ok((blob, from)) = result
+                && let Ok(url) = Url::create_object_url_with_blob(&blob)
+            {
+                let _ = audio.set_attribute("data-music-cache", from);
+                audio.set_src(&url);
+                audio.set_preload("auto");
+                audio.load();
+            } else {
+                // A failed preview must not retry with a second native request.
+                let _ = audio.set_attribute("data-music-cache", "unavailable");
             }
-            audio.load();
         });
     }
 }
@@ -299,7 +313,7 @@ fn observe_title() {
     }
 }
 
-pub fn mount() {
+pub fn mount() -> impl Fn() {
     let seek: HtmlInputElement = by_id("track-position").unchecked_into();
     let player = Rc::new(Player {
         audio: by_id("audio-player").unchecked_into(),
@@ -383,18 +397,13 @@ pub fn mount() {
     // Do not compete with the first card click for several MiB of bandwidth.
     // A touch tap goes straight to native play() inside the user gesture.
     let play = by_id("play-btn");
-    player.on(&play, &["pointerenter"], |p, event| {
-        if event
-            .dyn_ref::<web_sys::PointerEvent>()
-            .is_some_and(|ev| ev.pointer_type() == "mouse")
-        {
+    player.on(&play, &["pointerenter", "focus"], |p, event| {
+        if crate::preview_intent(&event) {
             p.warm();
         }
     });
-    player.on(&play, &["focus"], |p, _| {
-        if by_id("play-btn").matches(":focus-visible").unwrap_or(false) {
-            p.warm();
-        }
+    player.on(&play, &["pointerleave", "pointercancel", "blur"], |p, _| {
+        p.cancel_warmup()
     });
     player.on(&document(), &["visibilitychange"], |p, _| {
         p.progress();
@@ -406,6 +415,7 @@ pub fn mount() {
     player.progress();
     player.volume();
     if let Ok(Some(bar)) = play.closest(".music-bar") {
+        let player = player.clone();
         crate::observe(&bar.clone(), "64px 0px", move |visible, _| {
             let was_visible = player.visible.replace(visible);
             let _ = bar.toggle_attribute_with_force("data-offscreen", !visible);
@@ -415,6 +425,7 @@ pub fn mount() {
         });
     }
     observe_title();
+    move || player.cancel_warmup()
 }
 
 #[cfg(test)]

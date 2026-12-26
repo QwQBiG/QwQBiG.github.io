@@ -4,10 +4,33 @@ mod music;
 mod navigation;
 mod portrait;
 
-use js_sys::Array;
+use js_sys::{Array, Promise};
 use ui as dom;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
 use web_sys::{Element, IntersectionObserver, IntersectionObserverEntry, IntersectionObserverInit};
+
+async fn wait(ms: i32) {
+    let timer = Promise::new(&mut |resolve, _| {
+        let _ = dom::window().set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+    });
+    let _ = JsFuture::from(timer).await;
+}
+
+// Both buttons get pointerenter during a touch scroll. A tap will run the
+// actual click handler, while a mouse hover or keyboard focus can start early.
+fn preview_intent(event: &web_sys::Event) -> bool {
+    if let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() {
+        return pointer.pointer_type() == "mouse";
+    }
+    event.type_() == "focus"
+        && event.current_target().is_some_and(|target| {
+            target
+                .unchecked_ref::<Element>()
+                .matches(":focus-visible")
+                .unwrap_or(false)
+        })
+}
 
 // Each widget observes one target. A failed observation leaves it active.
 fn observe(
@@ -38,13 +61,13 @@ fn observe(
 #[wasm_bindgen(start)]
 pub fn mount() {
     portrait::mount();
-    music::mount();
+    let cancel_music_warmup = music::mount();
     date::mount();
     motion::mount();
     // Leave the native player and plain links available until the handlers exist.
     let _ = dom::by_id("audio-player").remove_attribute("controls");
     let _ = dom::by_id("passive-mode").set_attribute("media", "not all");
-    navigation::install();
+    navigation::install(cancel_music_warmup);
     dom::document()
         .document_element()
         .unwrap()
