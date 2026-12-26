@@ -1,5 +1,6 @@
 //! The launcher supplies a fresh target and owns cleanup, including on signals.
 //! Keep this binary std-only so bootstrapping it needs no persistent Cargo target.
+mod imports;
 mod publish;
 
 use std::{env, error::Error, ffi::OsString, fs, path::Path, process::Command, time::Instant};
@@ -107,6 +108,19 @@ fn optimizer() -> Result<Option<OsString>> {
 
 fn optimize(tool: &std::ffi::OsStr, pkg: &Path, name: &str) -> Result {
     let wasm = pkg.join(format!("{name}_bg.wasm"));
+    // Both files are private to this build. Nothing reaches the renderer
+    // unless the pair is written and Binaryen validates the module.
+    if name == "reading" {
+        let js = pkg.join(format!("{name}.js"));
+        let bytes = fs::read(&wasm)?;
+        let glue = fs::read_to_string(&js)?;
+        if let Some((binary, script)) = imports::shorten(name, &bytes, &glue) {
+            let saved = bytes.len() + glue.len() - binary.len() - script.len();
+            fs::write(&wasm, binary)?;
+            fs::write(js, script)?;
+            eprintln!("  {name} import names: saved {saved} bytes");
+        }
+    }
     let candidate = wasm.with_extension("opt.wasm");
     let before = wasm.metadata()?.len();
     run(Command::new(tool)
