@@ -1,6 +1,7 @@
 //! Two visible DOM slots. Never reuse the outgoing one while its opacity is changing.
 use crate::dom::{document, listen, window};
-use js_sys::{Promise, Reflect};
+use crate::wait;
+use js_sys::Reflect;
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -235,13 +236,6 @@ impl Portrait {
     }
 }
 
-async fn wait(ms: i32) {
-    let timer = Promise::new(&mut |resolve, _| {
-        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
-    });
-    let _ = JsFuture::from(timer).await;
-}
-
 async fn decoded(image: &HtmlImageElement) -> bool {
     if Reflect::has(image, &JsValue::from_str("decode")).unwrap_or(false) {
         return JsFuture::from(image.decode()).await.is_ok();
@@ -259,10 +253,12 @@ pub fn mount() {
     };
     let active = portrait.clone();
     listen(&portrait.button, "click", move |_| active.advance(1));
-    for event in ["pointerenter", "pointerdown", "focus"] {
+    for event in ["pointerenter", "focus"] {
         let active = portrait.clone();
-        listen(&portrait.button, event, move |_| {
-            active.preload(active.cursor.get().advance(1).requested, true);
+        listen(&portrait.button, event, move |ev| {
+            if crate::preview_intent(&ev) && ui::can_prefetch(ui::Prefetch::Speculative) {
+                active.preload(active.cursor.get().advance(1).requested, true);
+            }
         });
     }
     let _ = portrait.root.set_attribute("data-ready", "true");

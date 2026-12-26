@@ -79,7 +79,7 @@ fn returning() -> bool {
         })
 }
 
-pub fn install() {
+pub fn install(on_depart: impl Fn() + 'static) {
     let reduced = query("(prefers-reduced-motion: reduce)");
     let _ = document().body().unwrap().set_attribute("data-entered", "");
     if returning() && !reduced.matches() {
@@ -116,7 +116,6 @@ pub fn install() {
             || click.ctrl_key()
             || click.shift_key()
             || click.meta_key()
-            || reduced.matches()
         {
             return;
         }
@@ -137,9 +136,14 @@ pub fn install() {
         if !(local && section.is_some() || link.href().starts_with("https://iqwqi.win/")) {
             return;
         }
+        on_depart();
+        if reduced.matches() {
+            return;
+        }
         click.prevent_default();
         // Another selection during the network wait can use the settled bar.
         if by_id("navCard").has_attribute("aria-busy") && destination.borrow().is_none() {
+            prefetch::clear();
             let _ = window().location().set_href(&link.href());
             return;
         }
@@ -150,6 +154,8 @@ pub fn install() {
         }
         if local && let Some(section) = section {
             prefetch::prepare(&format!("{path}{}", link.search()), section);
+        } else {
+            prefetch::clear();
         }
         if destination.borrow_mut().replace(link.href()).is_some() {
             return;
