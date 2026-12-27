@@ -1,7 +1,7 @@
 //! Search without flattening the syntax, line-number or bracket DOM. Search
 //! state belongs to the article so Back can restore an open bar in place.
 use super::{elements, focus, fold, motion, one, target};
-use std::ops::Range;
+use std::{cell::RefCell, ops::Range};
 use ui::{document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{
@@ -11,7 +11,10 @@ use web_sys::{
 };
 
 const SHOW_TEXT: u32 = 4;
-const OPEN: &str = ".code-search-overlay:not([hidden])";
+
+fn open_overlay() -> Option<Element> {
+    OPEN_OVERLAY.with_borrow(Clone::clone)
+}
 
 fn input() -> Option<HtmlInputElement> {
     one(".code-search-input")?.dyn_into().ok()
@@ -107,12 +110,18 @@ fn mark(code: &Element, matches: &[Range<usize>], first: usize) {
 // are far offscreen. Defer touching their syntax trees until they approach the
 // viewport or a reader jumps straight to one of their results.
 thread_local! {
+    // Updated on open, close and every article swap, including Back. The
+    // viewport and intersection callbacks must not scan an entire tutorial.
+    static OPEN_OVERLAY: RefCell<Option<Element>> = const { RefCell::new(None) };
     static VIEW: Option<IntersectionObserver> = {
         let callback = Closure::<dyn FnMut(js_sys::Array)>::new(|entries: js_sys::Array| {
             for item in entries.iter() {
                 let entry: IntersectionObserverEntry = item.unchecked_into();
-                if entry.is_intersecting() && entry.target().is_connected() {
-                    materialize(&entry.target());
+                if entry.is_intersecting() {
+                    let code = entry.target();
+                    if code.is_connected() {
+                        materialize(&code);
+                    }
                 }
             }
         }).into_js_value();
@@ -150,7 +159,7 @@ fn materialize(code: &Element) {
             observer.unobserve(code);
         }
     });
-    if let Some(query) = one(OPEN)
+    if let Some(query) = open_overlay()
         .and_then(|el| el.get_attribute("data-query"))
         .and_then(|text| Query::new(&text))
     {
@@ -275,7 +284,9 @@ fn show(overlay: &Element, index: usize, total: usize) {
 }
 
 pub(super) fn step(reverse: bool) {
-    let Some(overlay) = one(OPEN) else { return };
+    let Some(overlay) = open_overlay() else {
+        return;
+    };
     let total = number(&overlay, "data-count");
     if total > 0 {
         let delta = if reverse { total - 1 } else { 1 };
@@ -349,21 +360,23 @@ pub(super) fn open(button: Option<Element>) {
     let _ = input.set_attribute("aria-label", label);
     let _ = overlay.remove_attribute("hidden");
     let _ = overlay.remove_attribute("data-query");
-    mount();
+    sync(Some(overlay.clone()));
     // Synchronous focus keeps the touch gesture available for the keyboard.
     focus(&input);
     search(&overlay, &input.value());
 }
 
 pub(super) fn close(restore: bool) {
-    let Some(overlay) = one(OPEN) else { return };
+    let Some(overlay) = open_overlay() else {
+        return;
+    };
     let _ = overlay.set_attribute("hidden", "");
     if let Some(input) = input() {
         input.set_value("");
     }
     clear();
     reset_scope();
-    mount();
+    sync(None);
     if let Some(opener) = one("[data-search-opener]") {
         let _ = opener.remove_attribute("data-search-opener");
         if restore {
@@ -373,7 +386,11 @@ pub(super) fn close(restore: bool) {
 }
 
 pub(super) fn mount() {
-    let overlay = one(OPEN);
+    sync(one(".code-search-overlay:not([hidden])"));
+}
+
+fn sync(overlay: Option<Element>) {
+    OPEN_OVERLAY.set(overlay.clone());
     observe(overlay.is_some());
     if let Some(body) = document().body() {
         let _ = body.toggle_attribute_with_force("data-code-search-open", overlay.is_some());
@@ -391,7 +408,9 @@ pub(super) fn install() {
             else {
                 return;
             };
-            let Some(overlay) = one(OPEN) else { return };
+            let Some(overlay) = open_overlay() else {
+                return;
+            };
             if event == "compositionstart" {
                 let _ = overlay.set_attribute("data-composing", "");
                 return;
@@ -442,10 +461,15 @@ pub(super) fn install() {
     if let Some(viewport) = window().visual_viewport() {
         for event in ["scroll", "resize"] {
             listen(&viewport, event, move |_| {
-                if let Some(overlay) = one(OPEN) {
+                if let Some(overlay) = open_overlay() {
                     position(
                         &overlay,
-                        event == "resize" && one(".code-search-input:focus").is_some(),
+                        event == "resize"
+                            && overlay
+                                .query_selector(".code-search-input:focus")
+                                .ok()
+                                .flatten()
+                                .is_some(),
                     );
                 }
             });
