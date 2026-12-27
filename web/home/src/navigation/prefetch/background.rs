@@ -3,41 +3,88 @@
 use super::{Hint, Hints, plan, target};
 use std::{
     cell::{Cell, RefCell},
-    collections::VecDeque,
     rc::Rc,
+    vec::IntoIter,
 };
 use ui::{Prefetch, by_id, document, listen, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Element, Event};
+use web_sys::{Element, Event, HtmlAnchorElement, PointerEvent};
 
 const LIMIT: usize = 2;
 
-fn destinations() -> VecDeque<Hint> {
+fn destinations() -> IntoIter<Hint> {
     let mut hints = Hints::default();
-    // The calendar header already points to the document for every date.
-    if let Ok(links) =
-        by_id("home-cards").query_selector_all("a[href]:not([download], [target], .calendar-day)")
-    {
+    // Keep Posts and the shared reader first, then the latest work, even
+    // though its card follows all the individual tags in the home grid.
+    let cards = by_id("home-cards");
+    for selector in [
+        "a[href='/cs/']",
+        "a[data-latest-posts]",
+        "a[href]:not(.calendar-day, [href='/cs/'], [data-latest-posts])",
+    ] {
+        let Ok(links) = cards.query_selector_all(selector) else {
+            continue;
+        };
         for i in 0..links.length() {
             if let Some(link) = links.item(i)
-                && let Some((url, section)) = target(link.unchecked_ref())
+                && let Some(link) = link.dyn_ref::<HtmlAnchorElement>()
+                && link.target().is_empty()
+                && !link.has_attribute("download")
+                && let Some((url, section)) = target(link)
             {
                 hints.destination(url, section, plan(section, true));
             }
         }
     }
-    hints.0.into()
+    hints.0.into_iter()
+}
+
+// Change the order only. Already issued hints have left this queue, and
+// even a long hover must not start work outside its two slots.
+fn promote(pending: &mut [Hint], chosen: Hints) {
+    for wanted in chosen.0.iter().rev() {
+        if let Some(i) = pending.iter().position(|hint| hint.url == wanted.url) {
+            pending[..=i].rotate_right(1);
+        }
+    }
 }
 
 #[derive(Default)]
 struct Queue {
-    pending: RefCell<Option<VecDeque<Hint>>>,
+    pending: RefCell<Option<IntoIter<Hint>>>,
     in_flight: Cell<usize>,
     enabled: Cell<bool>,
 }
 
 impl Queue {
+    fn prioritize(&self, event: Event) {
+        if !self.enabled.get()
+            || event
+                .dyn_ref::<PointerEvent>()
+                .is_some_and(|p| p.pointer_type() == "touch")
+        {
+            return;
+        }
+        // A focus or hover during the player's head start can order the
+        // queue, but only the scheduled pump may start its first requests.
+        let mut pending = self.pending.borrow_mut();
+        let hints = pending.get_or_insert_with(destinations).as_mut_slice();
+        if hints.is_empty() {
+            return;
+        }
+        if let Some(el) = event
+            .target()
+            .and_then(|node| node.dyn_into::<Element>().ok())
+            && let Ok(Some(link)) = el.closest("a[href]:not([target], [download])")
+            && let Some((url, section)) = link.dyn_ref().and_then(target)
+        {
+            let mut chosen = Hints::default();
+            chosen.destination(url, section, plan(section, true));
+            promote(hints, chosen);
+        }
+    }
+
     fn pump(&self, group: &Element) {
         if !self.enabled.get() || !ui::can_prefetch(Prefetch::Speculative) {
             return;
@@ -45,7 +92,7 @@ impl Queue {
         let mut pending = self.pending.borrow_mut();
         let hints = pending.get_or_insert_with(destinations);
         while self.in_flight.get() < LIMIT {
-            let Some(hint) = hints.pop_front() else { break };
+            let Some(hint) = hints.next() else { break };
             let Some(link) = hint.link() else { continue };
             let _ = link.set_attribute("fetchpriority", "low");
             if group.append_child(&link).is_ok() {
@@ -84,6 +131,12 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
     let group = document().create_element("div").unwrap();
     let _ = group.set_attribute("hidden", "");
     queue.observe(&group);
+    for event in ["pointerover", "focusin"] {
+        let queue = queue.clone();
+        listen(&by_id("home-cards"), event, move |event| {
+            queue.prioritize(event)
+        });
+    }
     let _ = document().body().unwrap().append_child(&group);
     let update = Rc::new(move |visible: bool| {
         let enabled = visible && crate::can_warm_home();
@@ -109,4 +162,30 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
     listen(&document(), "visibilitychange", move |_| refresh(true));
     update(true);
     move || update(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_choice_moves_only_pending_resources_and_keeps_document_first() {
+        let mut hints = Hints::default();
+        for url in ["/series/", "/tags/", "/search/", "/search.js"] {
+            hints.add(url.into(), url.ends_with(".js"));
+        }
+        let mut pending = hints.0;
+        for _ in 0..2 {
+            let mut selected = Hints::default();
+            for url in ["/search/", "/already-in-flight.css", "/search.js"] {
+                selected.add(url.into(), false);
+            }
+            promote(&mut pending, selected);
+        }
+        assert_eq!(
+            pending.iter().map(|h| h.url.as_str()).collect::<Vec<_>>(),
+            ["/search/", "/search.js", "/series/", "/tags/"]
+        );
+        assert!(pending[1].cors);
+    }
 }

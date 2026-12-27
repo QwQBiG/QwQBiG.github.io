@@ -240,6 +240,16 @@ fn read_successor(path: &str) -> Result<Option<String>> {
     inline_json(&fs::read_to_string(file)?)
 }
 
+// The latest home card may be a poem. Use the first public Posts card and
+// the same transfer and parse limits as Next, but only ship its URL.
+pub fn first_post_hint(catalog: &[Post]) -> Result<Option<&str>> {
+    let Some(first) = listing::listed(catalog).next() else {
+        return Ok(None);
+    };
+    let path = first.record.path.as_str();
+    Ok(read_successor(path)?.map(|_| path))
+}
+
 fn inline_json(json: &str) -> Result<Option<String>> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("successor encoding");

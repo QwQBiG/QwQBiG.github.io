@@ -76,6 +76,9 @@ fn standalone_build_keeps_hidden_routes_out_of_discovery_and_renders_new_diagram
         String::from_utf8_lossy(&build.stderr)
     );
     let check = fs::read_to_string(output.join("diagnostics/index.html"))?;
+    let home = fs::read_to_string(output.join("index.html"))?;
+    assert!(home.contains(r#"data-first-post="/cs/posts/first/""#));
+    assert!(!home.contains("reader.json"));
     for key in ["noindex", "/diagnostics.js", "/diagnostics_bg.wasm"] {
         assert!(check.contains(key), "{key}");
     }

@@ -151,7 +151,17 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
     let _ = group.set_attribute("data-url", &url);
     let plan = plan(section, ui::can_prefetch(Prefetch::Speculative));
     let mut hints = Hints::default();
+    let posts = url == "/cs/" && plan == Plan::DocumentFirst;
     hints.destination(url, section, plan);
+    // Only a deliberate visit to Posts should warm the compact reader body.
+    // Direct article links still need their standalone HTML document.
+    if posts
+        && let Some(path) = by_id("home-module").get_attribute("data-first-post")
+        && path.starts_with("/cs/posts/")
+        && path.ends_with('/')
+    {
+        hints.add(ui::reader_resource(&path), true);
+    }
     for hint in hints.0 {
         if let Some(link) = hint.link() {
             let _ = group.append_child(&link);

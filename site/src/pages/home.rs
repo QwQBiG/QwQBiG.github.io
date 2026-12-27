@@ -275,11 +275,12 @@ pub const HOME_CSS: &str = concat!(
     include_str!("../../../static/styles/foundation/serif.css"),
 );
 
-/// Inert package roots. A visit only requests assets for the chosen link.
+/// Inert hints for the background queue and selected destinations.
 pub struct Destinations<'a> {
     pub gallery: &'a str,
     pub reader: &'a crate::assets::ReaderAssets,
     pub profile: &'a str,
+    pub first_post: Option<&'a str>,
 }
 
 pub fn page(
@@ -321,6 +322,7 @@ pub fn page(
                 script { id: "home-module", "type": "module",
                     "data-gallery": pkg.gallery, "data-profile": pkg.profile,
                     "data-reading": "{pkg.reader.reading}", "data-search": "{pkg.reader.search}",
+                    "data-first-post": pkg.first_post,
                     dangerous_inner_html: startup
                 }
             }
@@ -339,6 +341,7 @@ mod tests {
             gallery: "/wall",
             reader,
             profile: "/bio",
+            first_post: None,
         }
     }
 
@@ -391,6 +394,7 @@ mod tests {
         assert!(html.contains("href=\"/calendar/\""));
         assert!(!html.contains("calendar_bg.wasm"));
         assert!(html.contains("id=\"home-module\""));
+        assert!(!html.contains("data-first-post"));
         assert!(!html.contains("timer_bg.wasm"));
         assert!(!html.contains("home.js") && !html.contains("home_bg.wasm"));
         assert!(!html.contains("rel=\"prefetch\""));

@@ -195,10 +195,10 @@ fn prepare_when_idle(intent: u32, retries: u8) {
             }
             return;
         }
-        // Only the live Next link can opt in. Both markers come from the
-        // generator's size checks. Never parse an arbitrary hovered link.
+        // Only the live Next link or the first Posts card can opt in. The
+        // payload check also excludes oversized and media-bearing articles.
         let Ok(Some(next)) = document().query_selector(
-            "[data-post-navigation] a[rel=next]:is([data-bundled],[data-following])",
+            "[data-post-navigation] a[rel=next]:is([data-bundled],[data-following]), .post-index a.post-preview:first-child",
         ) else {
             return;
         };
@@ -271,8 +271,19 @@ pub(super) fn install() {
     }
 }
 
-// A grid can expose many cards at once. Only the first two suggestions
-// prefetch on visibility; every other card waits for explicit intent.
+// A direct visit can miss the hint from Home. Start the first Posts card as
+// soon as it is visible. Keep the dwell check for other suggestions.
+fn suggest(link: Element) {
+    SUGGESTIONS.with(|slot| {
+        if let Some(observer) = slot {
+            observer.unobserve(&link);
+        }
+    });
+    if let Some(path) = link_path(link) {
+        let _ = prefetch(path, Prefetch::Speculative);
+    }
+}
+
 thread_local! {
     static SUGGESTIONS: Option<IntersectionObserver> = {
         let callback = Closure::<dyn FnMut(js_sys::Array)>::new(|entries: js_sys::Array| {
@@ -280,6 +291,10 @@ thread_local! {
                 let entry: IntersectionObserverEntry = item.unchecked_into();
                 let link = entry.target();
                 if navigating() || !entry.is_intersecting() || !link.is_connected() {
+                    continue;
+                }
+                if link.matches(".post-index a.post-preview:first-child").unwrap_or(false) {
+                    suggest(link);
                     continue;
                 }
                 let intent = INTENT.get();
@@ -294,14 +309,7 @@ thread_local! {
                     if rect.bottom() <= 0. || rect.top() >= f64::from(root.client_height()) {
                         return;
                     }
-                    SUGGESTIONS.with(|slot| {
-                        if let Some(observer) = slot {
-                            observer.unobserve(&link);
-                        }
-                    });
-                    if let Some(path) = link_path(link) {
-                        let _ = prefetch(path, Prefetch::Speculative);
-                    }
+                    suggest(link);
                 });
                 let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(dwell.unchecked_ref(), 300);
             }

@@ -113,6 +113,7 @@ fn build() -> Result<()> {
         gallery: &gallery_pkg,
         reader: &reading_pkg,
         profile: &profile_pkg,
+        first_post: articles::first_post_hint(&posts)?,
     };
     standalone(
         "/",
