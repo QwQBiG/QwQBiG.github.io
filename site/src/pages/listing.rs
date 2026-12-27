@@ -3,6 +3,10 @@ use chrono::{DateTime, FixedOffset};
 use dioxus::prelude::*;
 
 const ART: &str = include_str!("../../posts.svg");
+pub(crate) fn listed(catalog: &[Post]) -> impl Iterator<Item = &Post> {
+    catalog.iter().filter(|post| !post.record.collection)
+}
+
 pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
     let member = |p: &Post| {
         p.record.series.iter().any(|name| {
@@ -11,7 +15,7 @@ pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
                 .any(|entry| entry.record.collection && entry.record.title == *name)
         })
     };
-    let posts: Vec<_> = catalog.iter().filter(|p| !p.record.collection).collect();
+    let posts: Vec<_> = listed(catalog).collect();
     let series = posts.iter().filter(|p| member(p)).count();
     let filters = [
         ("all", "All posts", posts.len()),
