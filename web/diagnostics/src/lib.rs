@@ -137,7 +137,7 @@ fn start() {
     by_id("stage").set_hidden(false);
     focus(&by_id("stop"));
     spawn_local(async move {
-        let mut probe = match Probe::new(!cards.is_empty()) {
+        let mut probe = match Probe::new() {
             Ok(probe) => probe,
             Err(message) => return stop(message),
         };

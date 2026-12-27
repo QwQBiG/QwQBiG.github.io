@@ -2,7 +2,10 @@
 use crate::dom::{document, listen, window};
 use crate::wait;
 use js_sys::Reflect;
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Element, HtmlImageElement};
@@ -67,7 +70,7 @@ struct Portrait {
     status: Element,
     images: [HtmlImageElement; 2],
     sources: Sources,
-    warm: [Cell<Option<HtmlImageElement>>; EXPRESSIONS.len()],
+    warm: [RefCell<Option<HtmlImageElement>>; EXPRESSIONS.len()],
     cursor: Cell<Cursor>,
     displayed: Cell<usize>,
     active: Cell<usize>,
@@ -102,11 +105,10 @@ impl Portrait {
             return;
         }
         let slot = &self.warm[index];
-        if let Some(image) = slot.take() {
+        if let Some(image) = slot.borrow().as_ref() {
             if urgent {
                 let _ = image.set_attribute("fetchpriority", "high");
             }
-            slot.set(Some(image));
             return;
         }
 
@@ -124,21 +126,36 @@ impl Portrait {
         let _ = image.set_attribute("decoding", "async");
         let _ = image.set_attribute("fetchpriority", if urgent { "high" } else { "low" });
         self.sources.apply(&image, index);
-        slot.set(Some(image.clone()));
+        slot.replace(Some(image.clone()));
         let this = self.clone();
         spawn_local(async move {
             if !decoded(&image).await {
                 this.warm[index].take();
+            } else {
+                this.warm_next();
             }
         });
     }
 
     fn warm_next(self: &Rc<Self>) {
-        if ui::can_prefetch(ui::Prefetch::Speculative)
-            && document().ready_state() == "complete"
-            && !ui::by_id("navCard").has_attribute("aria-busy")
-        {
-            self.preload(self.cursor.get().advance(1).requested, false);
+        if !crate::can_warm_home() {
+            return;
+        }
+        // Decode one responsive candidate at a time, in tap order.
+        for step in 1..EXPRESSIONS.len() {
+            let index = self.cursor.get().advance(step).requested;
+            if index == self.displayed.get() {
+                continue;
+            }
+            let ready = self.warm[index]
+                .borrow()
+                .as_ref()
+                .map(HtmlImageElement::complete);
+            match ready {
+                Some(true) => continue,
+                Some(false) => return,
+                None => return self.preload(index, false),
+            }
         }
     }
 
