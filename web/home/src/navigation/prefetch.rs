@@ -1,5 +1,8 @@
-//! Overlap the chosen page with the dock motion. These hints do not execute
-//! the destination, and a browser that ignores them still navigates normally.
+//! Prepare linked pages after load and let the chosen route jump the queue.
+//! Hints never execute a destination or gate navigation.
+mod background;
+pub(super) use background::install;
+
 use ui::{Prefetch, by_id, document, window};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{Element, HtmlAnchorElement, HtmlTemplateElement};
@@ -25,7 +28,7 @@ fn section(path: &str) -> Option<&'static str> {
 
 const ID: &str = "destination-prefetch";
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Plan {
     Inline,
     DocumentAndStyle,
@@ -55,29 +58,70 @@ pub(super) fn cancel_press() {
     }
 }
 
-fn hint(group: &Element, url: &str, cors: bool) {
-    let Ok(link) = document().create_element("link") else {
-        return;
-    };
-    let _ = link.set_attribute("rel", "prefetch");
-    if cors {
-        let _ = link.set_attribute("crossorigin", "anonymous");
-    }
-    let _ = link.set_attribute("href", url);
-    let _ = group.append_child(&link);
+struct Hint {
+    url: String,
+    cors: bool,
 }
 
-fn package(group: &Element, name: &str, modules: bool) {
-    let Some(pkg) = by_id("home-module").get_attribute(&format!("data-{name}")) else {
-        return;
-    };
-    if name != "search" {
-        let sheet = if name == "profile" { "about" } else { name };
-        hint(group, &format!("{pkg}/{sheet}.css"), false);
+impl Hint {
+    fn link(&self) -> Option<Element> {
+        // A press may precede the queue, or arrive while a hint is in flight.
+        let id = format!("home-prefetch:{}", self.url);
+        if document().get_element_by_id(&id).is_some() {
+            return None;
+        }
+        let link = document().create_element("link").ok()?;
+        link.set_id(&id);
+        link.set_attribute("rel", "prefetch").ok()?;
+        if self.cors {
+            link.set_attribute("crossorigin", "anonymous").ok()?;
+        }
+        link.set_attribute("href", &self.url).ok()?;
+        Some(link)
     }
-    if modules {
-        hint(group, &format!("{pkg}/{name}_bg.wasm"), true);
-        hint(group, &format!("{pkg}/{name}.js"), true);
+}
+
+// Both deliberate selections and the background queue use exactly the same
+// document URL, package version and CORS mode. A dozen cards share one reader.
+#[derive(Default)]
+struct Hints(Vec<Hint>);
+
+impl Hints {
+    fn add(&mut self, url: String, cors: bool) {
+        if !self.0.iter().any(|hint| hint.url == url) {
+            self.0.push(Hint { url, cors });
+        }
+    }
+
+    fn package(&mut self, name: &str, modules: bool) {
+        let Some(pkg) = by_id("home-module").get_attribute(&format!("data-{name}")) else {
+            return;
+        };
+        if name != "search" {
+            let sheet = if name == "profile" { "about" } else { name };
+            self.add(format!("{pkg}/{sheet}.css"), false);
+        }
+        if modules {
+            self.add(format!("{pkg}/{name}_bg.wasm"), true);
+            self.add(format!("{pkg}/{name}.js"), true);
+        }
+    }
+
+    fn destination(&mut self, url: String, section: &str, plan: Plan) {
+        self.add(url, false);
+        if plan == Plan::Inline {
+            return;
+        }
+        let modules = plan == Plan::DocumentFirst;
+        if section == "search" {
+            self.package("reading", modules);
+            if modules {
+                self.add("/posts.json".into(), true);
+                self.package("search", true);
+            }
+        } else {
+            self.package(section, modules);
+        }
     }
 }
 
@@ -105,23 +149,12 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
     let _ = group.set_attribute("data-url", &url);
-    // Start HTML before the module queue, including on single-package pages.
-    hint(&group, &url, false);
-    let plan = plan(
-        section,
-        kind == Prefetch::Speculative || ui::can_prefetch(Prefetch::Speculative),
-    );
-    if plan != Plan::Inline {
-        let modules = plan != Plan::DocumentAndStyle;
-        if section == "search" {
-            // Search mounts inside the reader and uses its own index.
-            package(&group, "reading", modules);
-            if modules {
-                hint(&group, "/posts.json", true);
-                package(&group, "search", true);
-            }
-        } else {
-            package(&group, section, modules);
+    let plan = plan(section, ui::can_prefetch(Prefetch::Speculative));
+    let mut hints = Hints::default();
+    hints.destination(url, section, plan);
+    for hint in hints.0 {
+        if let Some(link) = hint.link() {
+            let _ = group.append_child(&link);
         }
     }
     if plan == Plan::DocumentFirst
@@ -149,7 +182,21 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Plan, plan, section};
+    use super::{Hints, Plan, plan, section};
+
+    #[test]
+    fn duplicate_destinations_keep_the_first_position_and_shared_assets_are_unique() {
+        let mut hints = Hints::default();
+        for item in ["/timer/", "/calendar/", "/calendar/", "/timer/"] {
+            hints.destination(item.into(), section(item).unwrap(), Plan::Inline);
+        }
+        hints.add("/pkg/r.js".into(), true);
+        hints.add("/pkg/r.js".into(), true);
+        assert_eq!(hints.0.len(), 3);
+        assert_eq!(hints.0[0].url, "/timer/");
+        assert_eq!(hints.0[1].url, "/calendar/");
+        assert!(hints.0[2].cors);
+    }
 
     #[test]
     fn prioritize_documents_for_all_destinations_and_limit_weak_links() {

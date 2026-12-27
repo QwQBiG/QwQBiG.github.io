@@ -105,7 +105,7 @@ impl Report {
     }
 
     fn card_text(&self, out: &mut String) {
-        out.push_str("Home cards · simulated click to ready frame, including exit motion. Audio preload off.\n");
+        out.push_str("Home cards · simulated click to ready frame, including exit motion. Automatic home preloading off.\n");
         out.push_str("TTFB and FCP start at destination navigation. Shared files may be cached.\n");
         for sample in &self.cards {
             let _ = write!(out, "{} · ", sample.name);

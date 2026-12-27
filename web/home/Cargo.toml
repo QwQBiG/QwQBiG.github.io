@@ -20,10 +20,9 @@ web-sys = { workspace = true, features = [
   "Document", "Element", "Event", "EventTarget", "Node", "Window", "HtmlElement",
   "CssStyleDeclaration", "Storage", "IntersectionObserver", "IntersectionObserverEntry",
   "IntersectionObserverInit", "HtmlMediaElement", "MediaError", "HtmlInputElement",
-  "NodeList", "DomTokenList", "ResizeObserver", "Navigator", "CacheStorage", "Cache",
-  "Request", "RequestInit", "RequestCache", "Response", "Headers", "Blob", "Url",
-  "AbortController", "AbortSignal", "PageTransitionEvent", "HtmlImageElement", "MediaQueryList",
+  "NodeList", "DomTokenList", "ResizeObserver", "Navigator",
+  "PageTransitionEvent", "HtmlImageElement", "MediaQueryList",
   "HtmlAnchorElement", "HtmlTemplateElement", "DocumentFragment", "History", "Location",
-  "MouseEvent", "PointerEvent", "HtmlSourceElement", "HtmlCollection",
+  "MouseEvent", "PointerEvent", "HtmlCollection",
   "DomRect", "DeviceOrientationEvent", "Performance", "console",
 ] }

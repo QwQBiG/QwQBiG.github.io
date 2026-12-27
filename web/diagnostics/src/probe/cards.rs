@@ -184,7 +184,7 @@ impl Probe {
             if i > 0 {
                 // A fresh frame drops the previous navigation and any unfinished
                 // loads, including when the previous destination timed out.
-                *self = Self::new(true)?;
+                *self = Self::new()?;
             }
             // The homepage is required for every sample. If it cannot load,
             // don't repeat the same timeout for every remaining selection.

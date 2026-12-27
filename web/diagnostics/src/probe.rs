@@ -41,7 +41,7 @@ fn clock(doc: &Document) -> Result<Performance> {
 }
 
 impl Probe {
-    pub fn new(cards: bool) -> Result<Self> {
+    pub fn new() -> Result<Self> {
         let clock = window().performance().ok_or("Browser timing unavailable")?;
         let frame: HtmlIFrameElement = document()
             .create_element("iframe")
@@ -50,9 +50,6 @@ impl Probe {
         frame.set_title("Live speed check");
         frame.set_tab_index(-1);
         let _ = frame.set_attribute("inert", "");
-        if cards {
-            let _ = frame.set_attribute("data-defer-audio", "");
-        }
         by_id("screen").set_text_content(None);
         frame.set_src("/");
         by_id("screen")

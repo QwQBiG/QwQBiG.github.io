@@ -1,23 +1,34 @@
 //! Single-track player. The native media element owns playback, including
 //! playback started with native controls while the document was loading.
-mod cache;
 mod playback;
 
 use crate::dom::{by_id, document, listen, window};
-use cache::{prepare, sources};
 use playback::{Playback, State};
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::{cell::Cell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{
-    AbortController, Event, EventTarget, HtmlInputElement, HtmlMediaElement as Audio,
-    PageTransitionEvent, ResizeObserver, Url,
-};
+use web_sys::{Event, EventTarget, HtmlInputElement, HtmlMediaElement as Audio, ResizeObserver};
 
-const WARMUP_DELAY_MS: i32 = 250;
+// Background hints only own an untouched player. Once the listener plays or
+// seeks, even a pause at zero belongs to the listener across page restores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preload {
+    Idle,
+    Requested,
+    User,
+}
+
+impl Preload {
+    fn update(self, enabled: bool, paused: bool, position: f64) -> Self {
+        if self == Self::User || !paused || position != 0.0 {
+            Self::User
+        } else if enabled {
+            Self::Requested
+        } else {
+            Self::Idle
+        }
+    }
+}
 
 struct Player {
     audio: Audio,
@@ -29,7 +40,7 @@ struct Player {
     readout: Cell<Option<(u32, f64)>>,
     preview: Cell<bool>,
     playback: Cell<Playback>,
-    warming: RefCell<Option<AbortController>>,
+    preload: Cell<Preload>,
 }
 
 fn toggle(id: &str, class: &str, active: bool) {
@@ -93,19 +104,32 @@ impl Player {
         self.audio.error().is_some() || self.audio.network_state() == Audio::NETWORK_NO_SOURCE
     }
 
-    fn release_blob(&self) {
-        if let Some(url) = self
-            .audio
-            .get_attribute("src")
-            .filter(|s| s.starts_with("blob:"))
-        {
-            let _ = Url::revoke_object_url(&url);
-            let _ = self.audio.remove_attribute("src");
+    fn background_preload(&self, enabled: bool) {
+        let audio = &self.audio;
+        let next = self
+            .preload
+            .get()
+            .update(enabled, audio.paused(), audio.current_time());
+        if self.preload.replace(next) == next {
+            return;
+        }
+        // Changing the hint lets the browser suspend or continue the same
+        // media request. Calling load() here would discard buffered samples.
+        match next {
+            Preload::Idle => {
+                audio.set_preload("none");
+                let _ = audio.set_attribute("data-music-cache", "idle");
+            }
+            Preload::Requested => {
+                audio.set_preload("auto");
+                let _ = audio.set_attribute("data-music-cache", "native");
+            }
+            Preload::User => {}
         }
     }
 
     fn toggle_play(self: &Rc<Self>) {
-        self.cancel_warmup();
+        self.preload.set(Preload::User);
         if !self.audio.paused() || self.playback.get().state == State::Starting {
             self.stop(State::Paused);
             return;
@@ -114,12 +138,9 @@ impl Player {
         self.display(request);
         self.audio.set_preload("auto");
         if self.exhausted() {
-            self.release_blob();
             self.audio.load();
         }
-        if !self.audio.has_attribute("src") {
-            let _ = self.audio.set_attribute("data-music-cache", "native");
-        }
+        let _ = self.audio.set_attribute("data-music-cache", "native");
         // Keep play() inside the gesture. Only its result may be deferred.
         let Ok(play) = self.audio.play() else {
             self.stop(State::Failed);
@@ -212,81 +233,6 @@ impl Player {
         toggle("volume-on-icon", "hidden", muted);
         toggle("volume-off-icon", "hidden", !muted);
     }
-
-    fn cancel_warmup(&self) {
-        if let Some(controller) = self.warming.take() {
-            controller.abort();
-            let _ = self.audio.set_attribute("data-music-cache", "idle");
-        }
-    }
-
-    fn warm(self: &Rc<Self>) {
-        if document().ready_state() != "complete"
-            || self.audio.preload() != "none"
-            || !self.audio.paused()
-            || self.audio.current_time() > 0.0
-            || self.warming.borrow().is_some()
-        {
-            return;
-        }
-        // Short-lived previews can opt out of repeatedly fetching the track.
-        let skip_audio = window()
-            .frame_element()
-            .ok()
-            .flatten()
-            .is_some_and(|frame| frame.has_attribute("data-defer-audio"));
-        if skip_audio || !ui::can_prefetch(ui::Prefetch::Speculative) {
-            let _ = self.audio.set_attribute("data-music-cache", "deferred");
-            return;
-        }
-        let Some(source) =
-            sources(&self.audio).find(|s| !self.audio.can_play_type(&s.type_()).is_empty())
-        else {
-            return;
-        };
-        let Ok(controller) = AbortController::new() else {
-            return;
-        };
-        let signal = controller.signal();
-        self.warming.replace(Some(controller));
-        let player = self.clone();
-        spawn_local(async move {
-            // The same signal covers both the hover delay and the download.
-            // Old timers must never replace a newer warmup or a real play().
-            crate::wait(WARMUP_DELAY_MS).await;
-            if signal.aborted() {
-                return;
-            }
-            if !ui::can_prefetch(ui::Prefetch::Speculative)
-                || !player.audio.paused()
-                || player.audio.current_time() > 0.0
-            {
-                player.cancel_warmup();
-                return;
-            }
-            let _ = player.audio.set_attribute("data-music-cache", "warming");
-            let result = prepare(&source, &signal).await;
-            if signal.aborted() {
-                return;
-            }
-            player.warming.take();
-            let audio = &player.audio;
-            if !audio.paused() || audio.current_time() > 0.0 {
-                return;
-            }
-            if let Ok((blob, from)) = result
-                && let Ok(url) = Url::create_object_url_with_blob(&blob)
-            {
-                let _ = audio.set_attribute("data-music-cache", from);
-                audio.set_src(&url);
-                audio.set_preload("auto");
-                audio.load();
-            } else {
-                // A failed preview must not retry with a second native request.
-                let _ = audio.set_attribute("data-music-cache", "unavailable");
-            }
-        });
-    }
 }
 
 fn observe_title() {
@@ -315,7 +261,7 @@ fn observe_title() {
     }
 }
 
-pub fn mount() -> impl Fn() {
+pub fn mount() -> impl Fn(bool) {
     let seek: HtmlInputElement = by_id("track-position").unchecked_into();
     let player = Rc::new(Player {
         audio: by_id("audio-player").unchecked_into(),
@@ -325,7 +271,7 @@ pub fn mount() -> impl Fn() {
         readout: Cell::default(),
         preview: Cell::new(false),
         playback: Cell::default(),
-        warming: RefCell::new(None),
+        preload: Cell::new(Preload::Idle),
     });
     let audio = &player.audio;
     audio.set_volume(0.7);
@@ -346,8 +292,11 @@ pub fn mount() -> impl Fn() {
         }
     };
     player.on(audio, &["error"], on_error);
-    for source in sources(audio) {
-        player.on(&source, &["error"], on_error);
+    let sources = audio.children();
+    for i in 0..sources.length() {
+        if let Some(source) = sources.item(i) {
+            player.on(&source, &["error"], on_error);
+        }
     }
     player.on(
         audio,
@@ -367,8 +316,7 @@ pub fn mount() -> impl Fn() {
             p.preview.set(e.type_() == "input");
             if e.type_() == "change" {
                 // Before metadata arrives, currentTime sets the start position.
-                // A late cache hit must not replace the selected media.
-                p.cancel_warmup();
+                p.preload.set(Preload::User);
                 p.audio
                     .set_current_time(p.seek.value_as_number().min(p.duration()));
             }
@@ -382,41 +330,17 @@ pub fn mount() -> impl Fn() {
     for id in ["prev-btn", "next-btn"] {
         player.on(&by_id(id), &["click"], |p, _| {
             p.preview.set(false);
+            p.preload.set(Preload::User);
             p.audio.set_current_time(0.0);
             p.progress();
         });
     }
-    player.on(&window(), &["pagehide"], |p, e| {
-        p.cancel_warmup();
-        p.stop(State::Paused);
-        if !e
-            .dyn_ref::<PageTransitionEvent>()
-            .is_some_and(|e| e.persisted())
-        {
-            p.release_blob();
-        }
-    });
-    // Do not compete with the first card click for several MiB of bandwidth.
-    // A touch tap goes straight to native play() inside the user gesture.
-    let play = by_id("play-btn");
-    player.on(&play, &["pointerenter", "focus"], |p, event| {
-        if crate::preview_intent(&event) {
-            p.warm();
-        }
-    });
-    player.on(&play, &["pointerleave", "pointercancel", "blur"], |p, _| {
-        p.cancel_warmup()
-    });
-    player.on(&document(), &["visibilitychange"], |p, _| {
-        p.progress();
-        if document().hidden() {
-            p.cancel_warmup();
-        }
-    });
+    player.on(&window(), &["pagehide"], |p, _| p.stop(State::Paused));
+    player.on(&document(), &["visibilitychange"], |p, _| p.progress());
     player.sync();
     player.progress();
     player.volume();
-    if let Ok(Some(bar)) = play.closest(".music-bar") {
+    if let Ok(Some(bar)) = by_id("play-btn").closest(".music-bar") {
         let player = player.clone();
         crate::observe(&bar.clone(), "64px 0px", move |visible, _| {
             let was_visible = player.visible.replace(visible);
@@ -427,12 +351,35 @@ pub fn mount() -> impl Fn() {
         });
     }
     observe_title();
-    move || player.cancel_warmup()
+    move |enabled| player.background_preload(enabled)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::timestamp;
+    use super::{Preload, timestamp};
+
+    #[test]
+    fn untouched_player_can_suspend_and_resume_the_same_preload() {
+        let warming = Preload::Idle.update(true, true, 0.0);
+        assert_eq!(warming, Preload::Requested);
+        assert_eq!(warming.update(true, true, 0.0), warming);
+        let idle = warming.update(false, true, 0.0);
+        assert_eq!(idle, Preload::Idle);
+        assert_eq!(idle.update(true, true, 0.0), warming);
+    }
+
+    #[test]
+    fn returning_to_the_page_leaves_native_playback_and_seeks_alone() {
+        for player in [
+            Preload::Idle.update(true, false, 0.0),
+            Preload::Requested.update(false, true, 38.0),
+            Preload::User,
+        ] {
+            assert_eq!(player, Preload::User);
+            assert_eq!(player.update(false, true, 0.0), Preload::User);
+            assert_eq!(player.update(true, true, 0.0), Preload::User);
+        }
+    }
 
     #[test]
     fn player_clock_uses_elapsed_whole_seconds() {
