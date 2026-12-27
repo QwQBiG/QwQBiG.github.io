@@ -7,7 +7,11 @@ pub(crate) fn listed(catalog: &[Post]) -> impl Iterator<Item = &Post> {
     catalog.iter().filter(|post| !post.record.collection)
 }
 
-pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
+pub fn page(
+    catalog: &[Post],
+    pkg: &crate::assets::ReaderAssets,
+    first: Option<(&str, String)>,
+) -> Element {
     let member = |p: &Post| {
         p.record.series.iter().any(|name| {
             catalog
@@ -44,6 +48,11 @@ pub fn page(catalog: &[Post], pkg: &crate::assets::ReaderAssets) -> Element {
                     }
                     div{class:"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5",
                         for post in posts { {Preview::post(post).card(Some(member(post)),false)} }
+                    }
+                }
+                if let Some((path, json)) = first {
+                    script { id: "reader-first", "type": "application/json",
+                        "data-path": path, dangerous_inner_html: json
                     }
                 }
             }

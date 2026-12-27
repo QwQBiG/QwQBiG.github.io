@@ -318,7 +318,27 @@ thread_local! {
     };
 }
 
+// Keep this seed in main so both a direct visit and a reader swap receive
+// it. Consume it once, before the visibility observer can start a fetch.
+fn first_post() {
+    let doc = document();
+    let Ok(Some(script)) = doc.query_selector(
+        "main[data-reader] > script#reader-first[type='application/json'][data-path]",
+    ) else {
+        return;
+    };
+    script.remove();
+    if let Ok(Some(link)) = doc.query_selector(".post-index a.post-preview:first-child")
+        && let Some(path) = link_path(link.clone())
+        && path.starts_with("/cs/posts/")
+        && let Some(body) = bundled_body(&script, &path)
+    {
+        remember(path, body, INTENT.get(), Some(link), None);
+    }
+}
+
 pub fn mount() {
+    first_post();
     // Covers the initial bundle and responses completed before the swap.
     #[cfg(not(test))]
     prepare_after_paint();
