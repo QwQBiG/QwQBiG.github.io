@@ -110,7 +110,7 @@ fn optimize(tool: &std::ffi::OsStr, pkg: &Path, name: &str) -> Result {
     let wasm = pkg.join(format!("{name}_bg.wasm"));
     // Both files are private to this build. Nothing reaches the renderer
     // unless the pair is written and Binaryen validates the module.
-    if name == "reading" {
+    {
         let js = pkg.join(format!("{name}.js"));
         let bytes = fs::read(&wasm)?;
         let glue = fs::read_to_string(&js)?;

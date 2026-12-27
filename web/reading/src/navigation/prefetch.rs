@@ -136,6 +136,11 @@ fn prefetch(path: String, kind: Prefetch) -> Option<Rc<Hint>> {
         let _permit = permit;
         if let Ok(body) = read.body().await {
             remember(pending.path.clone(), body, pending.intent.get(), None, None);
+            // A slow response can arrive after the destination has mounted.
+            #[cfg(not(test))]
+            if pending.intent.get() == INTENT.get() && pending.path.starts_with("/cs/posts/") {
+                prepare_after_paint();
+            }
         }
     });
     Some(hint)
@@ -190,11 +195,19 @@ fn prepare_when_idle(intent: u32, retries: u8) {
             }
             return;
         }
+        // Only the live Next link can opt in. Both markers come from the
+        // generator's size checks. Never parse an arbitrary hovered link.
+        let Ok(Some(next)) = document().query_selector(
+            "[data-post-navigation] a[rel=next]:is([data-bundled],[data-following])",
+        ) else {
+            return;
+        };
+        let Some(path) = next.get_attribute("href") else {
+            return;
+        };
         WARM.with_borrow_mut(|pages| {
-            if let Some(page) = pages.front_mut()
-                && page.bundled_link.is_some()
-            {
-                payload::prepare_bundle(&mut page.body);
+            if let Some(page) = pages.iter_mut().find(|page| page.path == path) {
+                payload::prepare_next(&mut page.body);
             }
         });
     });
@@ -209,7 +222,11 @@ fn prepare_when_idle(intent: u32, retries: u8) {
 
 // Capture only the intent, so eviction can release the body at once.
 #[cfg(not(test))]
-fn prepare_after_paint(intent: u32) {
+fn prepare_after_paint() {
+    if navigating() || WARM.with_borrow(|pages| pages.is_empty()) {
+        return;
+    }
+    let intent = INTENT.get();
     let frame = Closure::once(move || prepare_when_idle(intent, 2));
     if window()
         .request_animation_frame(frame.as_ref().unchecked_ref())
@@ -231,8 +248,6 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
         {
             let following = following_hint(&link, &path);
             remember(path, body, INTENT.get(), Some(link), following);
-            #[cfg(not(test))]
-            prepare_after_paint(INTENT.get());
         } else {
             let _ = prefetch(path, Prefetch::Speculative);
         }
@@ -296,6 +311,9 @@ thread_local! {
 }
 
 pub fn mount() {
+    // Covers the initial bundle and responses completed before the swap.
+    #[cfg(not(test))]
+    prepare_after_paint();
     SUGGESTIONS.with(|slot| {
         if let Some(observer) = slot {
             observer.disconnect();

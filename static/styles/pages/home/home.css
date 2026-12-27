@@ -27,6 +27,25 @@ body,
 .glass-card[data-glass]:hover {
   box-shadow: var(--glass-hover-shadow) !important;
 }
+/* In the compact grid these surfaces only cover the smooth background.
+   Keep the moving dock live as it passes over the other cards. */
+@media (max-width: 1359px) {
+  #home-cards > :not(#navCard) .backdrop-blur-xl,
+  #home-cards .backdrop-blur-sm {
+    backdrop-filter: none;
+  }
+}
+/* Touch input never tilts these cards. Keep their perspective and stacking
+   order, but let the browser flatten the sheen, glow and content together. */
+@media (pointer: coarse) and (any-hover: none) {
+  #home-cards .glass-card[data-glass] {
+    will-change: auto;
+  }
+  #home-cards .glass-card[data-glass],
+  #home-cards .glass-card[data-glass] > [data-glass] {
+    transform-style: flat;
+  }
+}
 .portrait[data-portrait] {
   display: block;
   overflow: hidden;

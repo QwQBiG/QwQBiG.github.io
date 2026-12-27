@@ -1,10 +1,10 @@
 //! Overlap the chosen page with the dock motion. These hints do not execute
 //! the destination, and a browser that ignores them still navigates normally.
-use ui::{by_id, document, window};
+use ui::{Prefetch, by_id, document, window};
 use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{Element, HtmlTemplateElement};
+use web_sys::{Element, HtmlAnchorElement, HtmlTemplateElement};
 
-pub(super) fn section(path: &str) -> Option<&'static str> {
+fn section(path: &str) -> Option<&'static str> {
     match path {
         "/timer/" => Some("timer"),
         "/calendar/" => Some("calendar"),
@@ -24,31 +24,34 @@ pub(super) fn section(path: &str) -> Option<&'static str> {
 }
 
 const ID: &str = "destination-prefetch";
-// Single-package pages can finish their modules within the dock animation.
-const PACKAGE_LEAD_MS: i32 = 130;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Plan {
     Inline,
     DocumentAndStyle,
     DocumentFirst,
-    PackageFirst,
 }
 
 fn plan(section: &str, speculative: bool) -> Plan {
     match section {
         "timer" | "calendar" | "article" => Plan::Inline,
         _ if !speculative => Plan::DocumentAndStyle,
-        // Multiple packages or photos can outlive the motion. Start the
-        // destination document before those requests fill the queue.
-        "search" | "gallery" => Plan::DocumentFirst,
-        _ => Plan::PackageFirst,
+        _ => Plan::DocumentFirst,
     }
 }
 
 pub(super) fn clear() {
     if let Some(hints) = document().get_element_by_id(ID) {
         hints.remove();
+    }
+}
+
+pub(super) fn cancel_press() {
+    // After the click the dock owns the hints until navigation or reset.
+    if let Some(group) = document().get_element_by_id(ID)
+        && !by_id("navCard").has_attribute("aria-busy")
+    {
+        group.remove();
     }
 }
 
@@ -78,14 +81,20 @@ fn package(group: &Element, name: &str, modules: bool) {
     }
 }
 
-pub(super) fn prepare(url: &str, section: &str) {
+pub(super) fn target(link: &HtmlAnchorElement) -> Option<(String, &'static str)> {
+    let path = link.pathname();
+    let section = section(&path)?;
+    (link.origin() == window().location().origin().ok()?).then(|| (path + &link.search(), section))
+}
+
+pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
     let doc = document();
-    if !ui::can_prefetch(ui::Prefetch::Intent) {
+    if !ui::can_prefetch(kind) {
         clear();
         return;
     }
     if let Some(previous) = doc.get_element_by_id(ID) {
-        if previous.get_attribute("data-url").as_deref() == Some(url) {
+        if previous.get_attribute("data-url").as_deref() == Some(url.as_str()) {
             return;
         }
         previous.remove();
@@ -95,11 +104,13 @@ pub(super) fn prepare(url: &str, section: &str) {
     };
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
-    let _ = group.set_attribute("data-url", url);
-    let plan = plan(section, ui::can_prefetch(ui::Prefetch::Speculative));
-    if plan != Plan::PackageFirst {
-        hint(&group, url, false);
-    }
+    let _ = group.set_attribute("data-url", &url);
+    // Start HTML before the module queue, including on single-package pages.
+    hint(&group, &url, false);
+    let plan = plan(
+        section,
+        kind == Prefetch::Speculative || ui::can_prefetch(Prefetch::Speculative),
+    );
     if plan != Plan::Inline {
         let modules = plan != Plan::DocumentAndStyle;
         if section == "search" {
@@ -123,20 +134,16 @@ pub(super) fn prepare(url: &str, section: &str) {
         let _ = group.append_child(&photo);
     }
     let _ = doc.body().unwrap().append_child(&group);
-    if plan == Plan::PackageFirst {
-        let page = Closure::once_into_js(move || {
-            // A different card may have replaced this group in the meantime.
-            if group.is_connected()
-                && ui::can_prefetch(ui::Prefetch::Intent)
-                && let Some(url) = group.get_attribute("data-url")
-            {
-                hint(&group, &url, false);
+    if kind == Prefetch::Speculative {
+        // Releasing outside the link need not deliver a click or pointercancel.
+        // Never expire another press or a committed navigation.
+        let expiry = Closure::once_into_js(move || {
+            if group.is_connected() {
+                cancel_press();
             }
         });
-        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(
-            page.unchecked_ref(),
-            PACKAGE_LEAD_MS,
-        );
+        let _ = window()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(expiry.unchecked_ref(), 1_500);
     }
 }
 
@@ -145,17 +152,13 @@ mod tests {
     use super::{Plan, plan, section};
 
     #[test]
-    fn prioritize_documents_with_multiple_downloads_and_limit_weak_links() {
+    fn prioritize_documents_for_all_destinations_and_limit_weak_links() {
         for name in ["article", "calendar", "timer"] {
             assert_eq!(plan(name, true), Plan::Inline);
             assert_eq!(plan(name, false), Plan::Inline);
         }
-        for name in ["search", "gallery"] {
+        for name in ["search", "gallery", "profile", "reading"] {
             assert_eq!(plan(name, true), Plan::DocumentFirst);
-            assert_eq!(plan(name, false), Plan::DocumentAndStyle);
-        }
-        for name in ["profile", "reading"] {
-            assert_eq!(plan(name, true), Plan::PackageFirst);
             assert_eq!(plan(name, false), Plan::DocumentAndStyle);
         }
     }

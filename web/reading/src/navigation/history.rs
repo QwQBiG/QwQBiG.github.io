@@ -101,7 +101,7 @@ impl Page {
             pages.truncate(3);
         });
         CURRENT.set(self.visit);
-        PATH.set(self.path.clone());
+        let previous_path = PATH.replace(self.path.clone());
         doc.set_title(&self.title);
         let url = canonical(&self.path);
         for (selector, key, value) in [
@@ -127,9 +127,12 @@ impl Page {
             }
         }
         for section in SECTIONS {
+            let active = self.path.starts_with(section);
+            if active == previous_path.starts_with(section) {
+                continue;
+            }
             let selector = format!("#floatingNavCard .nav-link-item[href='{section}']");
             if let Ok(Some(link)) = doc.query_selector(&selector) {
-                let active = self.path.starts_with(section);
                 let _ = link.class_list().toggle_with_force("is-active", active);
                 if active {
                     let _ = link.set_attribute("aria-current", "page");
@@ -139,18 +142,21 @@ impl Page {
             }
         }
         crate::mount();
-        for (port, left) in self.columns {
-            // A reattached long example can still have a skipped layout.
-            // Resolve its width before scrollLeft is clamped to zero.
+        // Resolve all skipped widths together before scrollLeft can be
+        // clamped to zero. Don't invalidate layout between scroll writes.
+        let mut deferred = Vec::new();
+        for (port, _) in &self.columns {
             let classes = port.class_list();
-            let deferred = classes.contains("long-code");
-            if deferred {
+            if classes.contains("long-code") {
                 let _ = classes.remove_1("long-code");
+                deferred.push(classes);
             }
+        }
+        for (port, left) in self.columns {
             port.set_scroll_left(left);
-            if deferred {
-                let _ = classes.add_1("long-code");
-            }
+        }
+        for classes in deferred {
+            let _ = classes.add_1("long-code");
         }
         let restored = self.focus.as_ref().or_else(|| self.main.dyn_ref());
         if let Some(focus) = restored {

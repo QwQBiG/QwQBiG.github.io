@@ -9,7 +9,19 @@ struct Toc {
     links: Vec<(Element, Element)>,
     sidebar: Element,
     mobile: Element,
-    active: Option<Element>,
+    end: usize,
+}
+
+// Recheck the two live boundaries of the current section. Cached pixel
+// positions would go stale after folding code, font swaps or image loads.
+fn section_end<T>(links: &[T], end: usize, mut reached: impl FnMut(&T) -> bool) -> usize {
+    if end > 0 && !reached(&links[end - 1]) {
+        return links[..end - 1].partition_point(reached);
+    }
+    if end < links.len() && reached(&links[end]) {
+        return end + 1 + links[end + 1..].partition_point(reached);
+    }
+    end
 }
 
 impl Toc {
@@ -29,24 +41,34 @@ impl Toc {
         if desktop {
             let _ = mobile.remove_attribute("open");
         }
+        let doc = document();
         let links = elements(nav.query_selector_all("a[href^='#']").ok()?)
             .filter_map(|link| {
                 let href = link.get_attribute("href")?;
-                let heading = document().get_element_by_id(href.strip_prefix('#')?)?;
+                let heading = doc.get_element_by_id(href.strip_prefix('#')?)?;
                 Some((heading, link))
             })
-            .collect();
-        let active = nav.query_selector("a.active").ok().flatten();
+            .collect::<Vec<_>>();
+        let end = nav
+            .query_selector("a.active")
+            .ok()
+            .flatten()
+            .and_then(|active| links.iter().position(|(_, link)| link == &active))
+            .map_or(0, |index| index + 1);
         let toc = Self {
             links,
             sidebar,
             mobile,
-            active,
+            end,
         };
-        if let Some(link) = &toc.active {
+        if let Some(link) = toc.active(end) {
             toc.reveal(link);
         }
         Some(toc)
+    }
+
+    fn active(&self, end: usize) -> Option<&Element> {
+        self.links[..end].last().map(|(_, link)| link)
     }
 
     fn reveal(&self, link: &Element) {
@@ -73,19 +95,18 @@ impl Toc {
         if self.sidebar.has_attribute("hidden") && !self.mobile.has_attribute("open") {
             return;
         }
-        // Positions change on folding, image load and font changes. Read only
-        // the headings needed for a binary search, once per animation frame.
-        let end = self.links.partition_point(|(heading, _)| {
+        let end = section_end(&self.links, self.end, |(heading, _)| {
             heading.get_bounding_client_rect().top().round() <= 100.
         });
-        let next = self.links[..end].last().map(|(_, link)| link);
-        if self.active.as_ref() == next {
+        if self.end == end {
             return;
         }
+        let active = self.active(self.end);
+        let next = self.active(end);
         let chapter = |link: &Element| link.closest(".toc-chapter").ok().flatten();
-        let previous = self.active.as_ref().and_then(chapter);
+        let previous = active.and_then(chapter);
         let current = next.and_then(chapter);
-        if let Some(link) = self.active.take() {
+        if let Some(link) = active {
             let _ = link.class_list().remove_1("active");
             let _ = link.remove_attribute("aria-current");
         }
@@ -109,9 +130,9 @@ impl Toc {
         if let Some(link) = next {
             let _ = link.class_list().add_1("active");
             let _ = link.set_attribute("aria-current", "location");
-            self.active = Some(link.clone());
             self.reveal(link);
         }
+        self.end = end;
     }
 }
 
@@ -221,5 +242,31 @@ pub(super) fn click(event: &MouseEvent, target: &Element) {
         }
     } else if target.closest("#back-to-top").ok().flatten().is_some() {
         ui::footer::activate(event);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::section_end;
+
+    #[test]
+    fn live_boundaries_track_reflow_and_jumps_in_both_directions() {
+        let headings = [0, 10, 20, 20, 50, 90, 100];
+        for len in 0..=headings.len() {
+            let links = &headings[..len];
+            for previous in 0..=len {
+                for offset in -1..=101 {
+                    let mut reads = 0;
+                    let end = section_end(links, previous, |&top| {
+                        reads += 1;
+                        top <= offset
+                    });
+                    assert_eq!(end, links.partition_point(|&top| top <= offset));
+                    if end == previous {
+                        assert!(reads <= 2);
+                    }
+                }
+            }
+        }
     }
 }

@@ -64,11 +64,16 @@ pub fn document(payload: &Payload) -> Option<Document> {
 // Only try the site's own bounded, script-free fragment, and skip anything
 // that could load media. The comments form has empty <img> placeholders.
 #[cfg(not(test))]
-pub fn prepare_bundle(body: &mut Body) {
+pub fn prepare_next(body: &mut Body) {
     let Some(payload) = Rc::get_mut(body) else {
         return;
     };
     let Payload::Html(html) = payload else { return };
+    // A network response can be newer than the page carrying the hint.
+    // Bound the scan in UTF-16 units without copying the string into WASM.
+    if html.length() > 224 * 1024 {
+        return;
+    }
     let resource = js_sys::RegExp::new(
         r#"\b(?:src|srcset|poster|background)\s*=|<(?:iframe|object|embed|script|style|image|use)\b|<link\b(?! rel="canonical")|url\s*\("#,
         "i",
