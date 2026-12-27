@@ -74,6 +74,13 @@ impl Page {
                 }
             }
         }
+        // Keep zero as an explicit position. A second Back/Forward before
+        // the first frame must not overwrite a still-pending restoration.
+        if let Ok(Some(list)) = self.main.query_selector("[data-series-navigation] ol")
+            && !list.has_attribute("data-series-top")
+        {
+            let _ = list.set_attribute("data-series-top", &list.scroll_top().to_string());
+        }
     }
 
     fn activate(self) -> Option<()> {

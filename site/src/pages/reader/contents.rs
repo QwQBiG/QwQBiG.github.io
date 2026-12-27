@@ -88,10 +88,17 @@ fn chapter_item(chapter: &Chapter<'_>) -> Element {
     }
 }
 
+pub(super) fn title() -> Element {
+    rsx! {
+        {super::icon("M4 5h1m5 0h10M4 12h1m5 0h10M4 19h1m5 0h10")}
+        "Contents"
+    }
+}
+
 pub(super) fn sidebar(chapters: &[Chapter<'_>]) -> Element {
     rsx! {
         div { class: "toc", id: "article:contents", "data-toc-sidebar": "",
-            div { class: "toc-title", "Contents" }
+            div { class: "toc-title", {title()} }
             nav { "aria-label": "Table of contents", "data-article-toc": "",
                 ul {
                     for chapter in chapters {

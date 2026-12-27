@@ -150,6 +150,15 @@ fn reveal_series() {
     let Some(list) = one("[data-series-navigation] ol") else {
         return;
     };
+    // A cached visit owns its list position, even when the current title
+    // is outside the visible rows. Only new visits need automatic centering.
+    if let Some(saved) = list.get_attribute("data-series-top") {
+        let _ = list.remove_attribute("data-series-top");
+        if let Ok(top) = saved.parse() {
+            list.set_scroll_top(top);
+            return;
+        }
+    }
     if list.scroll_height() > list.client_height()
         && let Ok(Some(current)) = list.query_selector("[aria-current='page']")
     {

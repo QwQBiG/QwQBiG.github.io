@@ -1,7 +1,7 @@
 //! Static reading documents. Links and the full contents list work without WASM.
 use crate::articles::{Article, Link};
 use crate::cards::{
-    BILIBILI_PATH, CALENDAR_PATH, GITHUB_PATH, LEETCODE_DASH_PATH, LEETCODE_PATH, TAG_PATH,
+    BILIBILI_PATH, CALENDAR_PATH, GITHUB_PATH, LEETCODE_DASH_PATH, LEETCODE_PATH, SERIES_PATH,
 };
 use dioxus::prelude::*;
 
@@ -25,6 +25,7 @@ pub const CSS: &str = concat!(
     include_str!("../../../static/styles/foundation/document-utilities.css"),
     include_str!("../../../static/styles/components/glass.css"),
     include_str!("../../../static/styles/components/floating-nav.css"),
+    include_str!("../../../static/styles/pages/reading/heading.css"),
     include_str!("../../../static/styles/pages/reading/reader.css"),
 );
 pub const SHELL: &str = "site-page-shell min-h-[100dvh] min-h-screen flex flex-col transition-colors duration-300 gradient-bg";
@@ -194,7 +195,7 @@ fn article_main(post: &Article, following: Option<&str>) -> Element {
                             {header(post)}
                             if !chapters.is_empty() {
                                 details { class: "toc article-mobile-toc lg:hidden", "data-mobile-toc": "",
-                                    summary { class: "toc-title", "Contents" }
+                                    summary { class: "toc-title", {contents::title()} }
                                     a { href: "#article:contents", "data-toc-fallback": "", "View full table of contents" }
                                 }
                             }
@@ -234,16 +235,30 @@ fn icon(d: &str) -> Element {
     }
 }
 
+// Give paired identifiers a natural break without inserting a character
+// into the title readers copy, the page metadata or its fragment ID.
+fn post_title(title: &str) -> Element {
+    rsx! {
+        for (i, part) in title.split_inclusive('/').enumerate() {
+            if i > 0 {
+                wbr {}
+            }
+            "{part}"
+        }
+    }
+}
+
 fn header(post: &Article) -> Element {
     let total = post.entries.len();
     rsx! {
-        header { class: "mb-8 max-sm:[overflow-wrap:anywhere]",
+        header { class: "article-heading",
             if !post.collection && !post.series.is_empty() {
-                div { class: "flex flex-wrap gap-2 mb-4",
+                span { class: "article-flight", "aria-hidden": "true" }
+                div { class: "article-series flex flex-wrap gap-2",
                     for series in &post.series {
-                        a { href: "{series.href}", class: "inline-flex items-center gap-1 px-3 py-1 text-sm font-medium text-primary bg-primary/10 rounded-full hover:bg-primary/20 transition-colors",
+                        a { href: "{series.href}", class: "inline-flex items-center gap-1 px-3 py-1 text-sm font-medium rounded-full transition-colors",
                             "data-source": series.source.as_deref(),
-                            {icon(TAG_PATH)}
+                            {icon(SERIES_PATH)}
                             "{series.title}"
                             if let Some(i) = post.current.filter(|_| post.series.len() == 1 && total > 1) {
                                 span { class: "series-position",
@@ -255,8 +270,11 @@ fn header(post: &Article) -> Element {
                     }
                 }
             }
-            h1 { class: "font-sans font-bold text-3xl md:text-4xl text-text-primary mb-4 leading-tight", "{post.title}" }
-            div { class: "flex flex-wrap items-center gap-4 text-sm text-text-secondary",
+            h1 { id: post.content.title_id.as_deref(), lang: "zh-CN",
+                class: "font-sans font-bold text-3xl md:text-4xl leading-tight",
+                {post_title(&post.title)}
+            }
+            div { class: "article-meta flex flex-wrap items-center text-sm text-text-secondary",
                 span { class: "flex items-center gap-1.5",
                     {icon(CALENDAR_PATH)}
                     time { datetime: "{post.datetime}", "{post.displayed}" }
@@ -265,9 +283,9 @@ fn header(post: &Article) -> Element {
                     div { class: "flex flex-wrap gap-2",
                         for (label, href) in &post.tags {
                             if let Some(url) = href {
-                                a { href: "{url}", class: "text-primary hover:text-primary-dark transition-colors", "#{label}" }
+                                a { href: "{url}", "#{label}" }
                             } else {
-                                span { class: "text-primary", "#{label}" }
+                                span { "#{label}" }
                             }
                         }
                     }
@@ -288,12 +306,7 @@ fn collection(entries: &[Link]) -> Element {
                         span { class: "flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-sm", "{i+1}" }
                         div { class: "flex-1 min-w-0",
                             h3 { class: "font-medium text-text-primary group-hover:text-primary transition-colors max-sm:text-balance max-sm:[overflow-wrap:anywhere] sm:line-clamp-1",
-                                for (j, part) in entry.title.split_inclusive('/').enumerate() {
-                                    if j > 0 {
-                                        wbr { class: "sm:hidden" }
-                                    }
-                                    "{part}"
-                                }
+                                {post_title(&entry.title)}
                             }
                             if !entry.description.is_empty() {
                                 p { class: "text-sm text-text-secondary line-clamp-1 mt-1", "{entry.description}" }
@@ -332,7 +345,9 @@ fn adjacent(index: usize, entries: &[Link], following: Option<&str>) -> Element 
                                     span { "aria-hidden": "true", "→" }
                                 }
                             }
-                            div { class: "font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2", "{link.title}" }
+                            div { class: "font-medium text-text-primary group-hover:text-primary transition-colors line-clamp-2",
+                                {post_title(&link.title)}
+                            }
                         }
                     }
                 }
@@ -344,14 +359,17 @@ fn adjacent(index: usize, entries: &[Link], following: Option<&str>) -> Element 
 fn series_navigation(post: &Article) -> Element {
     rsx! {
         nav { class: "toc series-navigation", "data-series-navigation": "", "aria-labelledby": "series-navigation-title",
-            div { class: "toc-title", id: "series-navigation-title", "In this series" }
+            div { class: "toc-title", id: "series-navigation-title",
+                {icon(SERIES_PATH)}
+                "In this series"
+            }
             ol {
                 for (i, entry) in post.entries.iter().enumerate() {
                     li {
                         a { href: "{entry.href}", "aria-current": if post.current == Some(i) {"page"},
                             "data-source": entry.source.as_deref(),
                             span { class: "series-number", "aria-hidden": "true", "{i+1}" }
-                            span { "{entry.title}" }
+                            span { {post_title(&entry.title)} }
                         }
                     }
                 }
@@ -510,7 +528,11 @@ mod tests {
             hidden: false,
             entries,
             current: Some(1),
-            content: crate::markdown::render("## Chapter\n\nBody text.").unwrap(),
+            content: crate::markdown::render_with_title(
+                "# one < two\n\n## Chapter\n\nBody text.",
+                Some("one < two"),
+            )
+            .unwrap(),
         };
         let pkg = crate::assets::ReaderAssets::fixture();
         let runtime = Runtime {
@@ -522,6 +544,9 @@ mod tests {
         for doc in [&html, &swap] {
             assert!(doc.contains("data-revision="));
             assert!(doc.contains("Body text."));
+            assert_eq!(doc.matches("<h1 ").count(), 1);
+            assert!(doc.contains(r#"id="one--two""#));
+            assert!(doc.contains("href=\"#one--two\""));
             assert!(doc.contains("rel=\"next\""));
             // Previous and next each occur in both the sidebar and the footer links.
             for slug in ["one", "three"] {
