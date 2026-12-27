@@ -10,6 +10,25 @@ use web_sys::{DeviceOrientationEvent, HtmlElement, MediaQueryList, PointerEvent}
 
 use ui::{angle, query, relative};
 
+// Compare against the last accepted goal so slow tilts accumulate. Preserve
+// the exact neutral position and the two stops when a sensor reaches them.
+fn sensor_angle(previous: f64, sample: f64) -> f64 {
+    if !sample.is_finite() {
+        return previous;
+    }
+    let next = (sample * 0.3).clamp(-15., 15.);
+    if next != 0. && next.abs() < 15. && (next - previous).abs() < 0.05 {
+        previous
+    } else {
+        next
+    }
+}
+
+// The CSS formatter only exposes hundredths of a degree.
+fn angle_changed(from: f64, to: f64) -> bool {
+    (from * 100.).round() != (to * 100.).round()
+}
+
 struct Ring {
     el: HtmlElement,
     touch: bool,
@@ -59,10 +78,10 @@ impl Ring {
         };
         let next = (ease(current.0, goal.0), ease(current.1, goal.1));
         self.current.set(next);
-        if next.0 != current.0 {
+        if angle_changed(current.0, next.0) {
             let _ = self.el.style().set_property("--rotateX", &angle(next.0));
         }
-        if next.1 != current.1 {
+        if angle_changed(current.1, next.1) {
             let _ = self.el.style().set_property("--rotateY", &angle(next.1));
         }
         if next != goal {
@@ -147,10 +166,8 @@ fn ring(reduced: &MediaQueryList) {
         }
         let e: DeviceOrientationEvent = e.unchecked_into();
         if let (Some(beta), Some(gamma)) = (e.beta(), e.gamma()) {
-            let goal = (
-                (beta * 0.3).clamp(-15., 15.),
-                (gamma * 0.3).clamp(-15., 15.),
-            );
+            let (x, y) = state.target.get();
+            let goal = (sensor_angle(x, beta), sensor_angle(y, gamma));
             if state.target.replace(goal) != goal {
                 state.schedule();
             }
@@ -162,4 +179,29 @@ pub fn mount() {
     let reduced = query("(prefers-reduced-motion: reduce)");
     ring(&reduced);
     ui::tilt_cards();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{angle_changed, sensor_angle};
+
+    #[test]
+    fn resting_noise_stays_idle_and_a_slow_tilt_still_moves() {
+        let mut goal = 0.;
+        for sample in [-0.08, 0., 0.04, 0.10, 0.15, f64::NAN] {
+            goal = sensor_angle(goal, sample);
+            assert_eq!(goal, 0.);
+        }
+        assert!(sensor_angle(goal, 0.2) > 0.);
+        assert_eq!(sensor_angle(0.02, 0.), 0.);
+        assert_eq!(sensor_angle(14.98, 70.), 15.);
+        assert_eq!(sensor_angle(-14.98, -70.), -15.);
+    }
+
+    #[test]
+    fn skip_only_identical_css_angles() {
+        for (a, b) in [(0., -0.004), (2.0051, 2.014), (0.025, 0.024), (-1., 1.)] {
+            assert_eq!(angle_changed(a, b), ui::angle(a) != ui::angle(b));
+        }
+    }
 }

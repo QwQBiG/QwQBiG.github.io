@@ -6,9 +6,9 @@ use std::{
     cell::{Cell, RefCell},
     rc::Rc,
 };
-use ui::{by_id, document, listen, query, window};
+use ui::{Prefetch, by_id, document, listen, query, window};
 use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{Element, HtmlAnchorElement, MouseEvent, PageTransitionEvent};
+use web_sys::{Element, HtmlAnchorElement, MouseEvent, PageTransitionEvent, PointerEvent};
 
 // Nested hover transitions can keep a link clickable after its card fades.
 fn set_siblings_inert(inert: bool) {
@@ -79,6 +79,31 @@ fn returning() -> bool {
         })
 }
 
+fn plain_link(event: &MouseEvent) -> Option<HtmlAnchorElement> {
+    if event.default_prevented()
+        || event.button() != 0
+        || event.alt_key()
+        || event.ctrl_key()
+        || event.shift_key()
+        || event.meta_key()
+    {
+        return None;
+    }
+    let link = event
+        .target()?
+        .dyn_into::<Element>()
+        .ok()?
+        .closest("a[href]")
+        .ok()??
+        .dyn_into::<HtmlAnchorElement>()
+        .ok()?;
+    (link.target().is_empty() && !link.has_attribute("download")).then_some(link)
+}
+
+fn can_warm(primary: bool, pointer: &str) -> bool {
+    primary && matches!(pointer, "mouse" | "pen")
+}
+
 pub fn install(on_depart: impl Fn() + 'static) {
     let reduced = query("(prefers-reduced-motion: reduce)");
     let _ = document().body().unwrap().set_attribute("data-entered", "");
@@ -106,34 +131,30 @@ pub fn install(on_depart: impl Fn() + 'static) {
             }
         }
     });
+    // Touch scrolling also fires pointerdown. Only a click commits the
+    // selection, stops the music warmup and starts the dock motion.
+    let motion = reduced.clone();
+    listen(&document(), "pointerdown", move |ev| {
+        if let Some(press) = ev.dyn_ref::<PointerEvent>()
+            && can_warm(press.is_primary(), &press.pointer_type())
+            && let Some(link) = plain_link(press)
+            && !motion.matches()
+            && !by_id("navCard").has_attribute("data-docking")
+            && let Some(target) = prefetch::target(&link)
+        {
+            prefetch::prepare(target, Prefetch::Speculative);
+        }
+    });
+    listen(&document(), "pointercancel", |_| prefetch::cancel_press());
     listen(&document(), "click", move |ev| {
         let Some(click) = ev.dyn_ref::<MouseEvent>() else {
             return;
         };
-        if click.default_prevented()
-            || click.button() != 0
-            || click.alt_key()
-            || click.ctrl_key()
-            || click.shift_key()
-            || click.meta_key()
-        {
-            return;
-        }
-        let Some(link) = click
-            .target()
-            .and_then(|t| t.dyn_into::<Element>().ok())
-            .and_then(|t| t.closest("a[href]").ok().flatten())
-            .and_then(|t| t.dyn_into::<HtmlAnchorElement>().ok())
-        else {
+        let Some(link) = plain_link(click) else {
             return;
         };
-        if !link.target().is_empty() || link.has_attribute("download") {
-            return;
-        }
-        let path = link.pathname();
-        let local = link.origin() == window().location().origin().unwrap_or_default();
-        let section = prefetch::section(&path);
-        if !(local && section.is_some() || link.href().starts_with("https://iqwqi.win/")) {
+        let target = prefetch::target(&link);
+        if target.is_none() && !link.href().starts_with("https://iqwqi.win/") {
             return;
         }
         on_depart();
@@ -152,15 +173,18 @@ pub fn install(on_depart: impl Fn() + 'static) {
         if nav.has_attribute("data-returning") {
             reset_nav();
         }
-        if local && let Some(section) = section {
-            prefetch::prepare(&format!("{path}{}", link.search()), section);
+        if let Some(target) = target {
+            prefetch::prepare(target, Prefetch::Intent);
         } else {
             prefetch::clear();
         }
         if destination.borrow_mut().replace(link.href()).is_some() {
             return;
         }
-        let delay = dock::start(false);
+        // The dock settles at 89% and the last staggered icon at 91%.
+        // Start the navigation in the still tail, leaving at least one
+        // 60 Hz frame after the hop even on the shorter touch timeline.
+        let delay = dock::start(false) - 24;
         set_siblings_inert(true);
         // A cached page may resume timers scheduled on a previous visit.
         let id = visit.get().wrapping_add(1);
@@ -187,4 +211,20 @@ pub fn install(on_depart: impl Fn() + 'static) {
             delay + 12_000,
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::can_warm;
+
+    #[test]
+    fn touch_scrolling_and_secondary_pointers_wait_for_click() {
+        for kind in ["mouse", "pen"] {
+            assert!(can_warm(true, kind));
+            assert!(!can_warm(false, kind));
+        }
+        for kind in ["touch", ""] {
+            assert!(!can_warm(true, kind));
+        }
+    }
 }
