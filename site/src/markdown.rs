@@ -18,6 +18,8 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rendered {
     pub html: String,
+    /// The original Markdown anchor when the article header carries the first H1.
+    pub title_id: Option<String>,
     /// Only headings shown in the desktop and mobile contents lists.
     pub headings: Vec<Heading>,
 }
@@ -100,11 +102,30 @@ fn destination(url: &mut CowStr<'_>) {
     }
 }
 
+// Spaces next to Han characters are optional in mixed titles such as
+// "C++ 基础". Keep word boundaries elsewhere, along with case and punctuation.
+fn title_key(text: &str) -> String {
+    let han = |ch| matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{323af}');
+    let mut key = String::new();
+    for word in text.split_whitespace() {
+        if !key.is_empty() && !key.ends_with(han) && !word.starts_with(han) {
+            key.push(' ');
+        }
+        key.push_str(word);
+    }
+    key
+}
+
 pub fn render(body: &str) -> Result<Rendered> {
+    render_with_title(body, None)
+}
+
+pub fn render_with_title(body: &str, title: Option<&str>) -> Result<Rendered> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("markdown");
     let mut diagram = 0;
     let mut headings = Vec::new();
+    let mut title_id = None;
     let mut used = [
         "waline",
         "back-to-top",
@@ -137,12 +158,41 @@ pub fn render(body: &str) -> Result<Rendered> {
             Event::End(TagEnd::Heading(level)) => {
                 let (start, text) = heading.take().expect("balanced Markdown headings");
                 let slug = heading_slug(&text, &mut used);
-                if let Event::Start(Tag::Heading { id, .. }) = &mut events[start] {
-                    *id = Some(slug.clone().into());
-                }
                 let depth = *level as u8;
+                let promote = start == 0
+                    && depth == 1
+                    && title_id.is_none()
+                    && !text.trim().is_empty()
+                    && events[1..].iter().all(|e| matches!(e, Event::Text(_)))
+                    && title.is_some_and(|name| title_key(name) == title_key(&text));
                 if depth <= 3 {
-                    headings.push(Heading { depth, slug, text });
+                    headings.push(Heading {
+                        depth,
+                        slug: slug.clone(),
+                        text,
+                    });
+                }
+                // Reserve the original slug and retain its contents entry even
+                // when the header takes over rendering this one heading.
+                if promote {
+                    title_id = Some(slug);
+                    events.clear();
+                    continue;
+                }
+                if let Event::Start(Tag::Heading { id, .. }) = &mut events[start] {
+                    *id = Some(slug.into());
+                }
+                // Wrap plain headings at the slash in e.g. unordered_map/unordered_set.
+                // Work after slug assignment, leaving rich markup and code alone.
+                if matches!(&events[start + 1..], [Event::Text(t)] if t.contains('/'))
+                    && let Some(Event::Text(label)) = events.pop()
+                {
+                    for (i, part) in label.split_inclusive('/').enumerate() {
+                        if i > 0 {
+                            events.push(Event::InlineHtml("<wbr>".into()));
+                        }
+                        events.push(Event::Text(part.to_owned().into()));
+                    }
                 }
             }
             Event::Start(Tag::CodeBlock(kind)) => {
@@ -212,12 +262,62 @@ pub fn render(body: &str) -> Result<Rendered> {
     let mut html = String::new();
     html::push_html(&mut html, events.into_iter());
     markup.finish(&mut html);
-    Ok(Rendered { html, headings })
+    Ok(Rendered {
+        html,
+        title_id,
+        headings,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn article_header_keeps_the_first_anchor_and_later_slug_numbers() -> Result<()> {
+        let body = "# C++ 基础\n\n# C++ 基础\n\n## 例子\n\n正文";
+        let original = render(body)?;
+        for title in ["C++基础", "C++ 基础"] {
+            let page = render_with_title(body, Some(title))?;
+            assert_eq!(page.title_id.as_deref(), Some("c-基础"));
+            assert_eq!(page.headings, original.headings);
+            assert_eq!(page.html.matches("<h1 ").count(), 1);
+            assert!(page.html.starts_with(r#"<h1 id="c-基础-1">"#));
+            assert!(page.html.contains("<p>正文</p>"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn soft_breaks_leave_heading_text_anchors_and_code_intact() -> Result<()> {
+        let page = render("## map/set\n\n## `a/b`\n\na/b")?;
+        assert_eq!(page.headings[0].text, "map/set");
+        assert_eq!(page.headings[0].slug, "mapset");
+        assert!(page.html.contains("map/<wbr>set"));
+        assert_eq!(page.html.matches("<wbr>").count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn distinct_or_formatted_headings_remain_in_the_body() -> Result<()> {
+        for (title, body) in [
+            ("AB CD", "# A BCD"),
+            ("C++", "# C"),
+            ("Rust", "# rust"),
+            ("Rust", "前言\n\n# Rust"),
+            ("Rust", "## Rust"),
+            ("Rust", "# `Rust`"),
+            ("Rust", "# [Rust](/)"),
+            ("Rust", "# **Rust**"),
+        ] {
+            assert_eq!(
+                render_with_title(body, Some(title))?,
+                render(body)?,
+                "{body}"
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn headings_cannot_shadow_the_comment_host_or_each_other() -> Result<()> {

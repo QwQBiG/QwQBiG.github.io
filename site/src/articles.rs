@@ -88,7 +88,8 @@ impl Post {
                 (label.clone(), tag_pages.contains(&href).then_some(href))
             })
             .collect();
-        let content = markdown::render(&r.body)?;
+        let title = (!r.collection).then_some(r.title.as_str());
+        let content = markdown::render_with_title(&r.body, title)?;
         Ok(Article {
             hidden,
             title: r.title.clone(),
