@@ -115,6 +115,23 @@ mod tests {
     }
 
     #[test]
+    fn aliases_follow_keys_even_when_the_module_orders_them_differently() {
+        let module = b"\0asm\x01\0\0\0\x01\x04\x01\x60\0\0\x02\x31\x02\
+                       \x0c./home_bg.js\x08__wbg_id\0\0\x0c./home_bg.js\x08__wbg_ab\0\0";
+        let glue = GLUE.replace("./x_bg.js", "./home_bg.js").replace(
+            "        __wbg_id:",
+            "        __wbg_ab: function() {},\n        __wbg_id:",
+        );
+        let (binary, script) = shorten("home", module, &glue).unwrap();
+        assert!(binary.ends_with(b"\x0c./home_bg.js\x02i1\0\0\x0c./home_bg.js\x02i0\0\0"));
+        assert_eq!(
+            script,
+            glue.replace("__wbg_ab:", "i0:").replace("__wbg_id:", "i1:")
+        );
+        assert!(shorten("reading", module, &glue).is_none());
+    }
+
+    #[test]
     fn skip_unrecognised_or_incomplete_pairs() {
         for n in 0..WASM.len() {
             assert!(shorten("x", &WASM[..n], GLUE).is_none());
