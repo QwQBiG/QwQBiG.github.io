@@ -147,13 +147,15 @@ pub fn catalog(records: Vec<Record>) -> Result<Vec<Post>> {
     Ok(catalog)
 }
 
+/// Publish the catalog and return a home hint only if the first article
+/// fits the speculative budget but not the smaller Posts document budget.
 pub fn publish(
     catalog: &[Post],
     unlisted: &[Post],
     pkg: &crate::assets::ReaderAssets,
     tag_pages: &BTreeSet<String>,
     runtime: &reader::Runtime<'_>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     // Syntax parsing dominates native rendering. Bound worker count even on
     // many-core builders. Keep document writes and error order deterministic.
     let workers = thread::available_parallelism()
@@ -193,12 +195,12 @@ pub fn publish(
                     .and_then(|i| post.entries.get(i + 1))
                     .filter(|_| !post.collection && !post.hidden);
                 let payload = if let Some(entry) = next
-                    && let Some(json) = read_successor(&entry.href)?
+                    && let Some(fragment) = read_successor(&entry.href)?
                 {
                     small_next.insert(post.path.clone(), entry.href.clone());
                     Some(reader::Successor {
                         path: &entry.href,
-                        json,
+                        json: fragment.json,
                         following: small_next.get(&entry.href).map(String::as_str),
                     })
                 } else {
@@ -212,7 +214,21 @@ pub fn publish(
             }
         }
     }
-    render("/cs/", listing::page(catalog, pkg))
+    // A navigation can cancel an unfinished home hint. Carry a small first
+    // card in the index itself, even if the newest work on Home is a poem.
+    let mut included = None;
+    let mut hint = None;
+    if let Some(first) = listing::listed(catalog).next()
+        && let Some(fragment) = read_successor(&first.record.path)?
+    {
+        if fragment.fits_index() {
+            included = Some((first.record.path.as_str(), fragment.json));
+        } else {
+            hint = Some(first.record.path.clone());
+        }
+    }
+    render("/cs/", listing::page(catalog, pkg, included))?;
+    Ok(hint)
 }
 
 fn write_fragment(
@@ -232,7 +248,18 @@ fn write_fragment(
 const MAX_JSON: u64 = 224 * 1024;
 const MAX_GZIP: u64 = 18 * 1024;
 
-fn read_successor(path: &str) -> Result<Option<String>> {
+struct Fragment {
+    json: String,
+    gzip_bytes: usize,
+}
+
+impl Fragment {
+    fn fits_index(&self) -> bool {
+        self.json.len() <= 64 * 1024 && self.gzip_bytes <= 10 * 1024
+    }
+}
+
+fn read_successor(path: &str) -> Result<Option<Fragment>> {
     let file = article_payload(path)?;
     if file.metadata()?.len() > MAX_JSON {
         return Ok(None);
@@ -240,17 +267,7 @@ fn read_successor(path: &str) -> Result<Option<String>> {
     inline_json(&fs::read_to_string(file)?)
 }
 
-// The latest home card may be a poem. Use the first public Posts card and
-// the same transfer and parse limits as Next, but only ship its URL.
-pub fn first_post_hint(catalog: &[Post]) -> Result<Option<&str>> {
-    let Some(first) = listing::listed(catalog).next() else {
-        return Ok(None);
-    };
-    let path = first.record.path.as_str();
-    Ok(read_successor(path)?.map(|_| path))
-}
-
-fn inline_json(json: &str) -> Result<Option<String>> {
+fn inline_json(json: &str) -> Result<Option<Fragment>> {
     #[cfg(feature = "diagnostics")]
     let _span = fastrace::local::LocalSpan::enter_with_local_parent("successor encoding");
     // A JSON string can contain a literal HTML script terminator.
@@ -260,7 +277,11 @@ fn inline_json(json: &str) -> Result<Option<String>> {
     }
     let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     gzip.write_all(safe.as_bytes())?;
-    Ok((gzip.finish()?.len() as u64 <= MAX_GZIP).then_some(safe))
+    let gzip_bytes = gzip.finish()?.len();
+    Ok((gzip_bytes as u64 <= MAX_GZIP).then_some(Fragment {
+        json: safe,
+        gzip_bytes,
+    }))
 }
 
 #[cfg(test)]
@@ -270,12 +291,27 @@ mod tests {
     fn inline_payload_is_inert_bounded_and_lossless() -> Result<()> {
         let source = "</sCRipt><img src=x> & 诗歌";
         let packed = inline_json(&serde_json::to_string(source)?)?.unwrap();
-        assert!(!packed.contains('<'));
-        assert_eq!(serde_json::from_str::<String>(&packed)?, source);
+        assert!(packed.fits_index());
+        assert!(!packed.json.contains('<'));
+        assert_eq!(serde_json::from_str::<String>(&packed.json)?, source);
         assert!(inline_json(&"x".repeat(MAX_JSON as usize + 1))?.is_none());
         let varied = (0..20000).map(|n| format!("{n:05},")).collect::<String>();
         assert!(inline_json(&varied)?.is_none());
         Ok(())
+    }
+
+    #[test]
+    fn the_index_has_separate_parse_and_transfer_limits() {
+        let mut fragment = Fragment {
+            json: "x".repeat(64 * 1024),
+            gzip_bytes: 10 * 1024,
+        };
+        assert!(fragment.fits_index());
+        fragment.gzip_bytes += 1;
+        assert!(!fragment.fits_index());
+        fragment.gzip_bytes = 1;
+        fragment.json.push('x');
+        assert!(!fragment.fits_index());
     }
 
     #[test]

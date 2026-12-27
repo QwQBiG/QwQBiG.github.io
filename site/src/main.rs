@@ -85,7 +85,8 @@ fn build() -> Result<()> {
         css: &std::fs::read_to_string(format!("dist{}/reading.css", reading_pkg.reading))?,
         module: &assets::startup(&input, "reading")?,
     };
-    articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages, &reader_runtime)?;
+    let first_post =
+        articles::publish(&posts, &unlisted, &reading_pkg, &tag_pages, &reader_runtime)?;
     poetry::publish(&poems, &hidden.poems, &reading_pkg)?;
     let index = calendar_index::encode(&posts, &poems)?;
     standalone(
@@ -113,7 +114,7 @@ fn build() -> Result<()> {
         gallery: &gallery_pkg,
         reader: &reading_pkg,
         profile: &profile_pkg,
-        first_post: articles::first_post_hint(&posts)?,
+        first_post: first_post.as_deref(),
     };
     standalone(
         "/",
