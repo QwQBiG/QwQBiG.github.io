@@ -253,7 +253,6 @@ fn header(post: &Article) -> Element {
     rsx! {
         header { class: "article-heading",
             if !post.collection && !post.series.is_empty() {
-                span { class: "article-flight", "aria-hidden": "true" }
                 div { class: "article-series flex flex-wrap gap-2",
                     for series in &post.series {
                         a { href: "{series.href}", class: "inline-flex items-center gap-1 px-3 py-1 text-sm font-medium rounded-full transition-colors",
