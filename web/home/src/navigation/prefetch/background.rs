@@ -84,20 +84,20 @@ impl Queue {
         {
             return;
         }
-        // While the player buffers, focus and hover only reorder pending work.
-        let mut pending = self.pending.borrow_mut();
-        let hints = pending
-            .get_or_insert_with(|| destinations(self.reader()))
-            .as_mut_slice();
-        if hints.is_empty() {
-            return;
-        }
         if let Some(el) = event
             .target()
             .and_then(|node| node.dyn_into::<Element>().ok())
             && let Ok(Some(link)) = el.closest("a[href]:not([target], [download])")
             && let Some((url, section)) = link.dyn_ref().and_then(target)
         {
+            // While the player buffers, focus and hover only reorder pending work.
+            let mut pending = self.pending.borrow_mut();
+            let hints = pending
+                .get_or_insert_with(|| destinations(self.reader()))
+                .as_mut_slice();
+            if hints.is_empty() {
+                return;
+            }
             let mut chosen = Hints::default();
             chosen.destination(url, section, order(section, self.reader()));
             promote(hints, chosen);
@@ -162,7 +162,7 @@ fn warmup_delays(reader: Plan, first: bool) -> (i32, i32) {
 
 pub(in crate::navigation) fn install(
     music: impl Fn(bool) + 'static,
-    portrait: Option<impl Fn() + Clone + 'static>,
+    portrait: Option<Rc<crate::portrait::Portrait>>,
 ) -> impl Fn() {
     let queue = Rc::new(Queue::default());
     let group = document().create_element("div").unwrap();
@@ -202,11 +202,19 @@ pub(in crate::navigation) fn install(
                 crate::wait(portrait_ms).await;
             }
             if queue.enabled.get()
-                && let Some(warm) = portrait
+                && let Some(portrait) = &portrait
             {
-                warm();
+                portrait.warm_next();
             }
             crate::wait(links_ms).await;
+            // Yield only speculative links to a confirmed tap. Resume on decode
+            // or after half a second even if the image server stalls.
+            for _ in 0..4 {
+                if !queue.enabled.get() || !portrait.as_ref().is_some_and(|p| p.waiting()) {
+                    break;
+                }
+                crate::wait(125).await;
+            }
             if queue.enabled.get() && !queue.ready.replace(true) {
                 queue.pump(&group);
             }

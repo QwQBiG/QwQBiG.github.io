@@ -21,6 +21,14 @@ struct Cursor {
 }
 
 impl Cursor {
+    fn first_press(self, primary: bool, button: i16, kind: &str) -> bool {
+        self.revision == 0 && primary && button == 0 && matches!(kind, "touch" | "pen")
+    }
+
+    fn waiting(self, displayed: usize, fading: bool) -> bool {
+        !self.failed && !fading && self.requested != displayed
+    }
+
     fn advance(mut self, steps: usize) -> Self {
         if !self.failed {
             self.requested = (self.requested + steps) % EXPRESSIONS.len();
@@ -63,7 +71,7 @@ impl Sources {
     }
 }
 
-struct Portrait {
+pub(super) struct Portrait {
     root: Element,
     button: Element,
     hint: Element,
@@ -71,6 +79,7 @@ struct Portrait {
     images: [HtmlImageElement; 2],
     sources: Sources,
     warm: [RefCell<Option<HtmlImageElement>>; EXPRESSIONS.len()],
+    holding_first: Cell<bool>,
     cursor: Cell<Cursor>,
     displayed: Cell<usize>,
     active: Cell<usize>,
@@ -91,6 +100,7 @@ impl Portrait {
             images: [first, second],
             root,
             warm: Default::default(),
+            holding_first: Cell::new(false),
             cursor: Cell::default(),
             displayed: Cell::new(0),
             active: Cell::new(0),
@@ -127,31 +137,48 @@ impl Portrait {
         let _ = image.set_attribute("fetchpriority", if urgent { "high" } else { "low" });
         self.sources.apply(&image, index);
         slot.replace(Some(image.clone()));
+        let first = index == 1 && self.cursor.get().revision == 0;
+        if first {
+            self.holding_first.set(true);
+        }
         let this = self.clone();
         spawn_local(async move {
-            if !decoded(&image).await {
+            let loaded = decoded(&image).await;
+            // A press can beat window.load. A later queue wakeup must not
+            // start the remaining expressions early if the tap was canceled.
+            if first {
+                if loaded && this.cursor.get().revision == 0 {
+                    wait(1_000).await;
+                }
+                this.holding_first.set(false);
+            }
+            if !loaded {
                 this.warm[index].take();
                 return;
-            }
-            // The first tap stays warm. Give the player and reader a head
-            // start before downloading the two less likely expressions.
-            // A tap bypasses this delay via prepare() and resumes the chain.
-            if !urgent && index == 1 && this.cursor.get().revision == 0 {
-                wait(1_000).await;
             }
             this.warm_next();
         });
     }
 
-    fn warm_next(self: &Rc<Self>) {
+    pub(super) fn waiting(&self) -> bool {
+        self.cursor
+            .get()
+            .waiting(self.displayed.get(), self.fading.get())
+    }
+
+    pub(super) fn warm_next(self: &Rc<Self>) {
         // A tap owns the incoming slot until the fade finishes. Its
         // completion will restart speculation from the new expression.
-        if self.cursor.get().requested != self.displayed.get() || !crate::can_warm_home() {
+        let cursor = self.cursor.get();
+        if cursor.requested != self.displayed.get()
+            || (cursor.revision == 0 && self.holding_first.get())
+            || !crate::can_warm_home()
+        {
             return;
         }
         // Decode one responsive candidate at a time, in tap order.
         for step in 1..EXPRESSIONS.len() {
-            let index = self.cursor.get().advance(step).requested;
+            let index = cursor.advance(step).requested;
             if index == self.displayed.get() {
                 continue;
             }
@@ -272,14 +299,39 @@ async fn decoded(image: &HtmlImageElement) -> bool {
     image.natural_width() > 0
 }
 
-pub fn mount() -> Option<impl Fn() + Clone> {
+fn preview_intent(event: &web_sys::Event) -> bool {
+    if let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() {
+        return pointer.pointer_type() == "mouse";
+    }
+    event.type_() == "focus"
+        && event.current_target().is_some_and(|target| {
+            target
+                .unchecked_ref::<Element>()
+                .matches(":focus-visible")
+                .unwrap_or(false)
+        })
+}
+
+pub(super) fn mount() -> Option<Rc<Portrait>> {
     let portrait = Rc::new(Portrait::find()?);
     let active = portrait.clone();
     listen(&portrait.button, "click", move |_| active.advance(1));
+    // A primary press can borrow the time before click for the first download.
+    // Scrolling may cancel the gesture, so only click changes the cursor.
+    let active = portrait.clone();
+    listen(&portrait.button, "pointerdown", move |ev| {
+        let cursor = active.cursor.get();
+        if let Some(p) = ev.dyn_ref::<web_sys::PointerEvent>()
+            && cursor.first_press(p.is_primary(), p.button(), &p.pointer_type())
+            && crate::can_preview_home()
+        {
+            active.preload(cursor.advance(1).requested, true);
+        }
+    });
     for event in ["pointerenter", "focus"] {
         let active = portrait.clone();
         listen(&portrait.button, event, move |ev| {
-            if crate::preview_intent(&ev) && ui::can_prefetch(ui::Prefetch::Speculative) {
+            if preview_intent(&ev) && ui::can_prefetch(ui::Prefetch::Speculative) {
                 active.preload(active.cursor.get().advance(1).requested, true);
             }
         });
@@ -287,12 +339,37 @@ pub fn mount() -> Option<impl Fn() + Clone> {
     let _ = portrait.root.set_attribute("data-ready", "true");
     // The home queue owns speculative work. A real interaction above
     // still starts or promotes the requested expression immediately.
-    Some(move || portrait.warm_next())
+    Some(portrait)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_primary_contact_can_bring_the_download_forward() {
+        let start = Cursor::default();
+        for kind in ["touch", "pen"] {
+            assert!(start.first_press(true, 0, kind));
+            assert!(!start.first_press(false, 0, kind));
+            assert!(!start.first_press(true, 2, kind));
+            assert!(!start.advance(4).first_press(true, 0, kind));
+        }
+        assert!(!start.first_press(true, 0, "mouse"));
+    }
+
+    #[test]
+    fn only_a_requested_image_awaiting_decode_needs_bandwidth() {
+        let start = Cursor::default();
+        assert!(!start.waiting(0, false));
+        let mut tap = start.advance(1);
+        assert!(tap.waiting(0, false));
+        assert!(!tap.waiting(0, true));
+        assert!(!tap.waiting(1, false));
+        tap.failed = true;
+        assert!(!tap.waiting(0, false));
+        assert!(tap.advance(1).waiting(0, false));
+    }
 
     #[test]
     fn cold_clicks_wrap_and_failures_repeat() {

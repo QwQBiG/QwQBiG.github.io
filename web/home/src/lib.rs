@@ -17,28 +17,16 @@ async fn wait(ms: i32) {
     let _ = JsFuture::from(timer).await;
 }
 
-// A touch scroll also fires pointerenter. A tap will run the
-// actual click handler, while a mouse hover or keyboard focus can start early.
-fn preview_intent(event: &web_sys::Event) -> bool {
-    if let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() {
-        return pointer.pointer_type() == "mouse";
-    }
-    event.type_() == "focus"
-        && event.current_target().is_some_and(|target| {
-            target
-                .unchecked_ref::<Element>()
-                .matches(":focus-visible")
-                .unwrap_or(false)
-        })
-}
-
 // Speed checks open a fresh home in a frame for each trial. Speculating
 // there would warm later trials and compete with the measured destination.
-fn can_warm_home() -> bool {
-    dom::document().ready_state() == "complete"
-        && dom::window().top().ok().flatten() == Some(dom::window())
+fn can_preview_home() -> bool {
+    dom::window().top().ok().flatten() == Some(dom::window())
         && !dom::by_id("navCard").has_attribute("aria-busy")
         && dom::can_prefetch(dom::Prefetch::Speculative)
+}
+
+fn can_warm_home() -> bool {
+    dom::document().ready_state() == "complete" && can_preview_home()
 }
 
 // Each widget observes one target. A failed observation leaves it active.
@@ -69,14 +57,14 @@ fn observe(
 
 #[wasm_bindgen(start)]
 pub fn mount() {
-    let portrait_preload = portrait::mount();
+    let portrait = portrait::mount();
     let music_preload = music::mount();
     date::mount();
     motion::mount();
     // Leave the native player and plain links available until the handlers exist.
     let _ = dom::by_id("audio-player").remove_attribute("controls");
     let _ = dom::by_id("passive-mode").set_attribute("media", "not all");
-    navigation::install(music_preload, portrait_preload);
+    navigation::install(music_preload, portrait);
     dom::document()
         .document_element()
         .unwrap()

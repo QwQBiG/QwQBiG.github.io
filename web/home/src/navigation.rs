@@ -106,7 +106,7 @@ fn can_warm(primary: bool, pointer: &str) -> bool {
 
 pub fn install(
     music_preload: impl Fn(bool) + 'static,
-    portrait_preload: Option<impl Fn() + Clone + 'static>,
+    portrait: Option<Rc<crate::portrait::Portrait>>,
 ) {
     let reduced = query("(prefers-reduced-motion: reduce)");
     let _ = document().body().unwrap().set_attribute("data-entered", "");
@@ -135,7 +135,7 @@ pub fn install(
         }
     });
     // Restore the dock before checking whether a cached visit can resume.
-    let on_depart = prefetch::install(music_preload, portrait_preload);
+    let on_depart = prefetch::install(music_preload, portrait);
     // Touch scrolling also fires pointerdown. Only a click commits the
     // selection, pauses the background queue and starts the dock motion.
     let motion = reduced.clone();
