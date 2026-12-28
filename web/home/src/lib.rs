@@ -69,14 +69,14 @@ fn observe(
 
 #[wasm_bindgen(start)]
 pub fn mount() {
-    portrait::mount();
+    let portrait_preload = portrait::mount();
     let music_preload = music::mount();
     date::mount();
     motion::mount();
     // Leave the native player and plain links available until the handlers exist.
     let _ = dom::by_id("audio-player").remove_attribute("controls");
     let _ = dom::by_id("passive-mode").set_attribute("media", "not all");
-    navigation::install(music_preload);
+    navigation::install(music_preload, portrait_preload);
     dom::document()
         .document_element()
         .unwrap()

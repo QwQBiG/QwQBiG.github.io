@@ -144,7 +144,9 @@ impl Portrait {
     }
 
     fn warm_next(self: &Rc<Self>) {
-        if !crate::can_warm_home() {
+        // A tap owns the incoming slot until the fade finishes. Its
+        // completion will restart speculation from the new expression.
+        if self.cursor.get().requested != self.displayed.get() || !crate::can_warm_home() {
             return;
         }
         // Decode one responsive candidate at a time, in tap order.
@@ -270,10 +272,8 @@ async fn decoded(image: &HtmlImageElement) -> bool {
     image.natural_width() > 0
 }
 
-pub fn mount() {
-    let Some(portrait) = Portrait::find().map(Rc::new) else {
-        return;
-    };
+pub fn mount() -> Option<impl Fn() + Clone> {
+    let portrait = Rc::new(Portrait::find()?);
     let active = portrait.clone();
     listen(&portrait.button, "click", move |_| active.advance(1));
     for event in ["pointerenter", "focus"] {
@@ -285,11 +285,9 @@ pub fn mount() {
         });
     }
     let _ = portrait.root.set_attribute("data-ready", "true");
-    let active = portrait.clone();
-    listen(&window(), "load", move |_| active.warm_next());
-    let active = portrait.clone();
-    listen(&document(), "visibilitychange", move |_| active.warm_next());
-    portrait.warm_next();
+    // The home queue owns speculative work. A real interaction above
+    // still starts or promotes the requested expression immediately.
+    Some(move || portrait.warm_next())
 }
 
 #[cfg(test)]

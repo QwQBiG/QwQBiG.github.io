@@ -59,7 +59,7 @@ After a frame, the reader may parse the current Next article during idle time if
 
 Hidden documents, Save-Data and 2G skip optional requests. On reported 3G connections, only warm a destination on user intent. A click reuses an active prefetch and gives it a fresh 10-second budget once. To verify recovery, interrupt a reader request or return a 503. Check that the current URL and scroll position survive, retry works and the GitHub link opens the original Markdown where available. Missing payloads and revision mismatches still fall back to full HTML.
 
-After a visible, top-level homepage loads on an unconstrained connection, the native player can buffer without playing. The first portrait expression warms immediately. The remaining expressions wait one second after it decodes unless the visitor interacts. At most two background link hints run at once. Posts and its reader come first, followed by the latest work. Hover and focus prioritize a destination without changing its reader resource order. Selecting a card bypasses the queue.
+After a visible, top-level homepage loads on an unconstrained connection, the native player can buffer without playing. The first unseen portrait expression normally warms immediately. On a slow initial transfer it waits 350 ms so the first audio samples and reader CSS can arrive sooner. The remaining expressions wait one second after it decodes unless the visitor interacts. At most two background link hints run at once. Posts and its reader come first, followed by the latest work. Hover and focus prioritize a destination without changing its reader resource order. Selecting a card or changing the expression bypasses the queue.
 
 The homepage body transfer time provides a local estimate for the similarly sized reader binary. Compare early taps and longer visits with a fresh cache, checking both list paint and reader readiness.
 
@@ -67,7 +67,7 @@ The homepage body transfer time provides a local estimate for the similarly size
 | --- | --- | --- |
 | Up to 450 ms or unknown | After 250 ms, Posts and CSS | Warm the document and missing reader files |
 | Over 450 through 900 ms | After 250 ms, Posts and WASM | Add the document and at most one missing file, CSS before bindings |
-| Over 900 ms | Start shared CSS alongside audio, then open the queue after 450 ms with small files before WASM | Warm only the document and CSS |
+| Over 900 ms | Start shared CSS alongside audio, then open the link queue after 700 ms with small files before WASM | Warm only the document and CSS |
 
 Posts includes its first public article when the escaped fragment fits both 64 KiB and an estimated 10 KiB gzip budget. Larger articles within the Next limits get a home selection hint instead. If neither is available, the first visible card can start a read immediately. Other suggestions keep their 300 ms delay. Check direct and in-page visits to `/cs/` and verify that Back restores the list.
 
