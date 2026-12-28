@@ -69,13 +69,14 @@ fn home_transfer_ms() -> Option<f64> {
     (start > 0. && end > start).then_some(end - start)
 }
 
-// A fresh hint started on press only has the dock animation to finish.
-// Background work has more time, unless even painting the list is at risk.
+// Give the binary a head start only when it needs more than a dock animation
+// but can still finish in the background. On a fast transfer, a late stylesheet
+// can cost an entire round trip before the list paints.
 fn reader_plan(transfer: Option<f64>, background: bool) -> Plan {
     const DOCK_MS: f64 = 450.;
-    match (transfer, background) {
-        (Some(ms), true) if ms <= 2. * DOCK_MS => Plan::WasmFirst,
-        (Some(ms), false) if ms > DOCK_MS => Plan::SkipWasm,
+    match transfer {
+        Some(ms) if ms > DOCK_MS && !background => Plan::SkipWasm,
+        Some(ms) if ms > DOCK_MS && ms <= 2. * DOCK_MS => Plan::WasmFirst,
         _ => Plan::StyleFirst,
     }
 }
@@ -255,8 +256,10 @@ mod tests {
         use Plan::*;
         for (transfer, queued, pressed) in [
             (None, StyleFirst, StyleFirst),
-            (Some(200.), WasmFirst, StyleFirst),
+            (Some(200.), StyleFirst, StyleFirst),
+            (Some(450.), StyleFirst, StyleFirst),
             (Some(650.), WasmFirst, SkipWasm),
+            (Some(900.), WasmFirst, SkipWasm),
             (Some(1200.), StyleFirst, SkipWasm),
         ] {
             assert_eq!(reader_plan(transfer, true), queued);
