@@ -19,11 +19,9 @@ struct WarmPage {
     path: String,
     body: Body,
     bundled_link: Option<Element>,
-    following: Option<Rc<Hint>>,
 }
 
-// When B is included with A, use the ordinary Next request budget for C.
-// Only a click consuming B can transfer that hint to a new navigation.
+// A hint can outlive its original visit only when its parent is selected.
 struct Hint {
     path: String,
     intent: Cell<u32>,
@@ -41,36 +39,36 @@ impl Drop for WarmPage {
 
 thread_local! {
     static WARM: RefCell<VecDeque<WarmPage>> = const { RefCell::new(VecDeque::new()) };
+    // The parent may itself still be in flight and have no WarmPage yet.
+    static FOLLOWING: Cell<Option<(String, Rc<Hint>)>> = const { Cell::new(None) };
 }
 
 pub(super) fn take(path: &str) -> (Option<Body>, Option<String>) {
-    let mut pages = WARM.take();
-    let Some(index) = pages.iter().position(|page| page.path == path) else {
-        return (None, None);
-    };
-    let page = pages.remove(index).unwrap();
-    let following = page.following.as_ref().map(|hint| {
+    let following = FOLLOWING.take().and_then(|(parent, hint)| {
+        if parent != path {
+            return None;
+        }
         hint.intent.set(INTENT.get());
-        hint.path.clone()
+        Some(hint.path.clone())
     });
-    // If C already finished, preserve its body. Otherwise the same in-flight
-    // read will deliver it to B under the updated intent.
+    let mut pages = WARM.take();
+    let selected = pages
+        .iter()
+        .find(|page| page.path == path)
+        .map(|page| page.body.clone());
+    // Preserve an already completed successor, or let the pending hint
+    // deliver it under the new intent. Every other body belongs to the old page.
     pages.retain(|page| Some(&page.path) == following.as_ref());
     WARM.set(pages);
-    (Some(page.body.clone()), following)
+    (selected, following)
 }
 
 pub(super) fn clear() {
+    FOLLOWING.take();
     WARM.take();
 }
 
-fn remember(
-    path: String,
-    body: Body,
-    intent: u32,
-    bundled_link: Option<Element>,
-    following: Option<Rc<Hint>>,
-) {
+fn remember(path: String, body: Body, intent: u32, bundled_link: Option<Element>) {
     if INTENT.get() == intent {
         WARM.with_borrow_mut(|pages| {
             pages.retain(|page| page.path != path);
@@ -81,7 +79,6 @@ fn remember(
                 path,
                 body,
                 bundled_link,
-                following,
             };
             // Hovering a series link may replace the hint, never the included article.
             let pinned = pages.front().is_some_and(|p| p.bundled_link.is_some());
@@ -135,7 +132,7 @@ fn prefetch(path: String, kind: Prefetch) -> Option<Rc<Hint>> {
     spawn_local(async move {
         let _permit = permit;
         if let Ok(body) = read.body().await {
-            remember(pending.path.clone(), body, pending.intent.get(), None, None);
+            remember(pending.path.clone(), body, pending.intent.get(), None);
             // A slow response can arrive after the destination has mounted.
             #[cfg(not(test))]
             if pending.intent.get() == INTENT.get() && pending.path.starts_with("/cs/posts/") {
@@ -236,8 +233,10 @@ fn prepare_after_paint() {
     }
 }
 
-// Only the initial document may carry a successor. Check the canonical URL
-// and revision on click, just as for an ordinary network navigation.
+// A direct article may include B. On a fast A → B click, the earlier
+// read of C can still be running. Only then use the other slot for D.
+// Both links must pass the build-time size checks. No fetch completion
+// starts another request on its own.
 pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
     if let Ok(Some(link)) = main.query_selector("[data-post-navigation] a[rel=next]")
         && let Some(path) = link_path(link.clone())
@@ -246,10 +245,16 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
         if let Some(script) = bundle
             && let Some(body) = bundled_body(&script, &path)
         {
-            let following = following_hint(&link, &path);
-            remember(path, body, INTENT.get(), Some(link), following);
-        } else {
+            // Keep the inert source with its history entry. A parsed document
+            // loses its main element as soon as that visit is committed.
+            let _ = main.append_child(&script);
+            remember(path.clone(), body, INTENT.get(), Some(link.clone()));
+        } else if !fetch::in_flight(&path) {
             let _ = prefetch(path, Prefetch::Speculative);
+            return;
+        }
+        if let Some(hint) = following_hint(&link, &path) {
+            FOLLOWING.set(Some((path, hint)));
         }
     }
 }
@@ -318,27 +323,33 @@ thread_local! {
     };
 }
 
-// Keep this seed in main so both a direct visit and a reader swap receive
-// it. Consume it once, before the visibility observer can start a fetch.
-fn first_post() {
+// Rehydrate only the original text, never another visit's edited DOM.
+// Back does not restart the initial lookahead. Page::parse still validates
+// the canonical URL and reader revision on every click.
+fn restore_bundle() {
     let doc = document();
     let Ok(Some(script)) = doc.query_selector(
-        "main[data-reader] > script#reader-first[type='application/json'][data-path]",
+        "main[data-reader] > script:is(#reader-first,#reader-next)[type='application/json'][data-path]",
     ) else {
         return;
     };
-    script.remove();
-    if let Ok(Some(link)) = doc.query_selector(".post-index a.post-preview:first-child")
+    let selector = if script.id() == "reader-first" {
+        ".post-index a.post-preview:first-child"
+    } else {
+        "[data-post-navigation] a[rel=next]"
+    };
+    if let Ok(Some(link)) = doc.query_selector(selector)
         && let Some(path) = link_path(link.clone())
         && path.starts_with("/cs/posts/")
+        && !is_warm(&path)
         && let Some(body) = bundled_body(&script, &path)
     {
-        remember(path, body, INTENT.get(), Some(link), None);
+        remember(path, body, INTENT.get(), Some(link));
     }
 }
 
 pub fn mount() {
-    first_post();
+    restore_bundle();
     // Covers the initial bundle and responses completed before the swap.
     #[cfg(not(test))]
     prepare_after_paint();
@@ -371,7 +382,7 @@ mod tests {
                 begin("b").unwrap();
             }
             let intent = INTENT.get();
-            remember("b".into(), Rc::new("body".into()), intent, None, None);
+            remember("b".into(), Rc::new("body".into()), intent, None);
             let (pending, _permit) = fetch::speculative("c").unwrap();
             history_changed(same_visit);
 
@@ -386,35 +397,28 @@ mod tests {
     }
 
     #[test]
-    fn following_read_survives_only_its_bundled_parent_click() {
-        for completed in [false, true] {
+    fn following_read_survives_a_pending_or_completed_parent_click() {
+        for (parent_ready, completed) in
+            [(false, false), (false, true), (true, false), (true, true)]
+        {
             let hint = Rc::new(Hint {
                 path: "c".into(),
                 intent: Cell::new(INTENT.get()),
             });
             let body = Rc::new("c body".to_owned());
-            remember(
-                "b".into(),
-                Rc::new("b body".into()),
-                INTENT.get(),
-                None,
-                Some(hint.clone()),
-            );
+            if parent_ready {
+                remember("b".into(), Rc::new("b body".into()), INTENT.get(), None);
+            }
+            FOLLOWING.set(Some(("b".into(), hint.clone())));
             let finish = || {
-                remember(
-                    hint.path.clone(),
-                    body.clone(),
-                    hint.intent.get(),
-                    None,
-                    None,
-                );
+                remember(hint.path.clone(), body.clone(), hint.intent.get(), None);
             };
             if completed {
                 finish();
             }
             super::super::advance();
             let (b, next) = take("b");
-            assert_eq!(b.as_deref().unwrap(), "b body");
+            assert_eq!(b.is_some(), parent_ready);
             assert_eq!(next.as_deref(), Some("c"));
             if !completed {
                 finish();
@@ -435,17 +439,12 @@ mod tests {
             intent: Cell::new(INTENT.get()),
         });
         let body = Rc::new("body".to_owned());
-        remember(
-            "b".into(),
-            body.clone(),
-            INTENT.get(),
-            None,
-            Some(hint.clone()),
-        );
-        remember("c".into(), body.clone(), INTENT.get(), None, None);
+        remember("b".into(), Rc::new("b body".into()), INTENT.get(), None);
+        FOLLOWING.set(Some(("b".into(), hint.clone())));
+        remember("c".into(), body.clone(), INTENT.get(), None);
         super::super::advance();
         assert_eq!(take("elsewhere"), (None, None));
-        remember(hint.path.clone(), body, hint.intent.get(), None, None);
+        remember(hint.path.clone(), body, hint.intent.get(), None);
         assert!(!is_warm("c"));
     }
 
@@ -453,12 +452,12 @@ mod tests {
     fn repeated_hints_leave_the_seeded_body_for_one_click() {
         let path = "/cs/posts/example/";
         let next = Rc::new("next".to_owned());
-        remember(path.into(), next.clone(), INTENT.get(), None, None);
+        remember(path.into(), next.clone(), INTENT.get(), None);
         assert!(prefetch(path.into(), Prefetch::Speculative).is_none());
         assert!(prefetch(path.into(), Prefetch::Intent).is_none());
         assert!(Rc::ptr_eq(&take(path).0.unwrap(), &next));
         assert!(!is_warm(path));
-        remember(path.into(), next.clone(), INTENT.get(), None, None);
+        remember(path.into(), next.clone(), INTENT.get(), None);
         clear();
         assert_eq!(Rc::strong_count(&next), 1);
     }
@@ -468,14 +467,13 @@ mod tests {
         let intent = INTENT.get();
         let a = Rc::new("a".to_owned());
         let b = Rc::new("b".to_owned());
-        remember("a".into(), a.clone(), intent, None, None);
-        remember("b".into(), b.clone(), intent, None, None);
-        remember("c".into(), Rc::new("c".into()), intent, None, None);
+        remember("a".into(), a.clone(), intent, None);
+        remember("b".into(), b.clone(), intent, None);
+        remember("c".into(), Rc::new("c".into()), intent, None);
         remember(
             "b".into(),
             Rc::new("stale".into()),
             intent.wrapping_sub(1),
-            None,
             None,
         );
         assert_eq!(Rc::strong_count(&a), 1);
