@@ -1,6 +1,6 @@
 //! Warm the routes actually linked from this homepage. Let the browser decide
 //! whether to honor each low priority hint. A click can always skip the queue.
-use super::{Hint, Hints, plan, target};
+use super::{Hint, Hints, home_transfer_ms, plan, reader_plan, target};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -18,6 +18,7 @@ fn destinations() -> IntoIter<Hint> {
     // Keep Posts and the shared reader first, then the latest work, even
     // though its card follows all the individual tags in the home grid.
     let cards = by_id("home-cards");
+    let posts = reader_plan(home_transfer_ms(), true);
     for selector in [
         "a[href='/cs/']",
         "a[data-latest-posts]",
@@ -33,7 +34,12 @@ fn destinations() -> IntoIter<Hint> {
                 && !link.has_attribute("download")
                 && let Some((url, section)) = target(link)
             {
-                hints.destination(url, section, plan(section, true));
+                let order = if url == "/cs/" {
+                    posts
+                } else {
+                    plan(section, true)
+                };
+                hints.destination(url, section, order);
             }
         }
     }
