@@ -233,10 +233,13 @@ fn prepare_after_paint() {
     }
 }
 
-// A direct article may include B. On a fast A → B click, the earlier
-// read of C can still be running. Only then use the other slot for D.
-// Both links must pass the build-time size checks. No fetch completion
-// starts another request on its own.
+// On A → B, a carried read of C can finish on either side of B's
+// validation. In both cases B may start its size-checked hint for D.
+// A cold C still takes priority. Completion alone never extends a chain.
+fn next_reserved(path: &str) -> bool {
+    is_warm(path) || fetch::in_flight(path)
+}
+
 pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
     if let Ok(Some(link)) = main.query_selector("[data-post-navigation] a[rel=next]")
         && let Some(path) = link_path(link.clone())
@@ -249,7 +252,7 @@ pub(super) fn next_article(main: &Element, bundle: Option<Element>) {
             // loses its main element as soon as that visit is committed.
             let _ = main.append_child(&script);
             remember(path.clone(), body, INTENT.get(), Some(link.clone()));
-        } else if !fetch::in_flight(&path) {
+        } else if !next_reserved(&path) {
             let _ = prefetch(path, Prefetch::Speculative);
             return;
         }
@@ -423,9 +426,12 @@ mod tests {
             if !completed {
                 finish();
             }
+            assert!(next_reserved("c"));
+            assert!(!next_reserved("elsewhere"));
             super::super::advance();
             let (c, next) = take("c");
             assert!(Rc::ptr_eq(&c.unwrap(), &body));
+            assert!(!next_reserved("c"));
             assert!(next.is_none());
             finish();
             assert!(!is_warm("c"));

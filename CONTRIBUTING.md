@@ -49,7 +49,9 @@ Each simulated Next click runs until one frame after the article changes. *Prefe
 
 Direct technical article links carry the reader stylesheet and module. In-page visits use a sibling `reader.json` containing the same article and metadata without the runtime. The generator includes at most one public successor in direct visits, capped at 224 KiB of escaped JSON and 18 KiB in a build-time gzip estimate. If that article has a small public successor, the reader can warm it before the first click.
 
-Only selecting the expected article carries its successor across a swap. If that read is still in flight when the new article is validated, the second slot can start one more small article. Both links must meet the publication and size limits. A completed request never starts another read on its own.
+Only selecting the expected article carries its successor across a swap. When the new article is validated, a pending or completed successor can leave room for one more small article. Both links must meet the publication and size limits. A completed request never starts another read on its own.
+
+Static `reader.json` requests use the browser's default same-origin credentials so they can reuse the document connection. They stay on the current origin and never follow redirects. HTML reads and comment requests still omit credentials. When investigating a slow first remote read, compare connection IDs and setup time as well as server cache status.
 
 Back restores the original bundled text with its history entry. Reopening the first Posts card or a bundled Next uses a fresh document and checks its URL and revision again. To verify, block the matching `reader.json`, open the link, go Back and open it again. Forward should restore the previous visit's own scroll and fold state.
 
