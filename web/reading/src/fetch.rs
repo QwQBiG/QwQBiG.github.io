@@ -155,6 +155,10 @@ pub fn foreground(path: &str) -> Rc<Read> {
     READS.with(|reads| reads.foreground(path))
 }
 
+pub fn in_flight(path: &str) -> bool {
+    READS.with(|reads| reads.find(path).is_some_and(|read| read.in_flight()))
+}
+
 pub fn speculative(path: &str) -> Option<(Rc<Read>, SemaphorePermit<'static>)> {
     static BUDGET: Semaphore = Semaphore::new(2);
     READS.with(|reads| reads.speculative(path, &BUDGET))
