@@ -32,14 +32,59 @@ const ID: &str = "destination-prefetch";
 enum Plan {
     Inline,
     DocumentAndStyle,
-    DocumentFirst,
+    StyleFirst,
+    WasmFirst,
+    SkipWasm,
+}
+
+enum Asset {
+    Style,
+    Wasm,
+    Bindings,
+}
+
+impl Plan {
+    fn assets(self) -> &'static [Asset] {
+        use Asset::*;
+        match self {
+            Self::Inline => &[],
+            Self::DocumentAndStyle => &[Style],
+            Self::StyleFirst => &[Style, Wasm, Bindings],
+            Self::WasmFirst => &[Wasm, Style, Bindings],
+            Self::SkipWasm => &[Style, Bindings],
+        }
+    }
+}
+
+// The compressed homepage and reader binary are comparable in size. Use
+// body transfer time only: a slow DNS lookup says little about a warm socket.
+fn home_transfer_ms() -> Option<f64> {
+    let nav = window()
+        .performance()?
+        .get_entries_by_type("navigation")
+        .get(0);
+    let time = |key: &str| js_sys::Reflect::get(&nav, &key.into()).ok()?.as_f64();
+    let start = time("responseStart")?;
+    let end = time("responseEnd")?;
+    (start > 0. && end > start).then_some(end - start)
+}
+
+// A fresh hint started on press only has the dock animation to finish.
+// Background work has more time, unless even painting the list is at risk.
+fn reader_plan(transfer: Option<f64>, background: bool) -> Plan {
+    const DOCK_MS: f64 = 450.;
+    match (transfer, background) {
+        (Some(ms), true) if ms <= 2. * DOCK_MS => Plan::WasmFirst,
+        (Some(ms), false) if ms > DOCK_MS => Plan::SkipWasm,
+        _ => Plan::StyleFirst,
+    }
 }
 
 fn plan(section: &str, speculative: bool) -> Plan {
     match section {
         "timer" | "calendar" | "article" => Plan::Inline,
         _ if !speculative => Plan::DocumentAndStyle,
-        _ => Plan::DocumentFirst,
+        _ => Plan::StyleFirst,
     }
 }
 
@@ -93,17 +138,24 @@ impl Hints {
         }
     }
 
-    fn package(&mut self, name: &str, modules: bool) {
+    fn package(&mut self, name: &str, plan: Plan) {
         let Some(pkg) = by_id("home-module").get_attribute(&format!("data-{name}")) else {
             return;
         };
-        if name != "search" {
-            let sheet = if name == "profile" { "about" } else { name };
-            self.add(format!("{pkg}/{sheet}.css"), false);
-        }
-        if modules {
-            self.add(format!("{pkg}/{name}_bg.wasm"), true);
-            self.add(format!("{pkg}/{name}.js"), true);
+        self.assets(&pkg, name, plan);
+    }
+
+    fn assets(&mut self, pkg: &str, name: &str, plan: Plan) {
+        for asset in plan.assets() {
+            match asset {
+                Asset::Style if name == "search" => continue,
+                Asset::Style => {
+                    let sheet = if name == "profile" { "about" } else { name };
+                    self.add(format!("{pkg}/{sheet}.css"), false);
+                }
+                Asset::Wasm => self.add(format!("{pkg}/{name}_bg.wasm"), true),
+                Asset::Bindings => self.add(format!("{pkg}/{name}.js"), true),
+            }
         }
     }
 
@@ -112,15 +164,14 @@ impl Hints {
         if plan == Plan::Inline {
             return;
         }
-        let modules = plan == Plan::DocumentFirst;
         if section == "search" {
-            self.package("reading", modules);
-            if modules {
+            self.package("reading", plan);
+            if plan == Plan::StyleFirst {
                 self.add("/posts.json".into(), true);
-                self.package("search", true);
+                self.package("search", plan);
             }
         } else {
-            self.package(section, modules);
+            self.package(section, plan);
         }
     }
 }
@@ -149,9 +200,14 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
     group.set_id(ID);
     let _ = group.set_attribute("hidden", "");
     let _ = group.set_attribute("data-url", &url);
-    let plan = plan(section, ui::can_prefetch(Prefetch::Speculative));
+    let speculative = ui::can_prefetch(Prefetch::Speculative);
+    let plan = if section == "reading" && speculative {
+        reader_plan(home_transfer_ms(), false)
+    } else {
+        plan(section, speculative)
+    };
     let mut hints = Hints::default();
-    let posts = url == "/cs/" && plan == Plan::DocumentFirst;
+    let posts = url == "/cs/" && plan == Plan::StyleFirst;
     hints.destination(url, section, plan);
     // Only a deliberate visit to Posts should warm the compact reader body.
     // Direct article links still need their standalone HTML document.
@@ -167,7 +223,7 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
             let _ = group.append_child(&link);
         }
     }
-    if plan == Plan::DocumentFirst
+    if plan == Plan::StyleFirst
         && section == "gallery"
         && let Some(template) = doc
             .get_element_by_id("gallery-thumbnail")
@@ -192,7 +248,45 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Hints, Plan, plan, section};
+    use super::{Hints, Plan, plan, reader_plan, section};
+
+    #[test]
+    fn give_the_reader_a_head_start_only_when_there_is_time() {
+        use Plan::*;
+        for (transfer, queued, pressed) in [
+            (None, StyleFirst, StyleFirst),
+            (Some(200.), WasmFirst, StyleFirst),
+            (Some(650.), WasmFirst, SkipWasm),
+            (Some(1200.), StyleFirst, SkipWasm),
+        ] {
+            assert_eq!(reader_plan(transfer, true), queued);
+            assert_eq!(reader_plan(transfer, false), pressed);
+        }
+    }
+
+    #[test]
+    fn the_two_initial_slots_hold_the_list_and_its_largest_dependency() {
+        let mut hints = Hints::default();
+        hints.add("/cs/".into(), false);
+        hints.assets("/r", "reading", Plan::WasmFirst);
+        hints.assets("/r", "reading", Plan::StyleFirst);
+        let paths: Vec<_> = hints.0.iter().map(|h| (h.url.as_str(), h.cors)).collect();
+        assert_eq!(
+            paths,
+            [
+                ("/cs/", false),
+                ("/r/reading_bg.wasm", true),
+                ("/r/reading.css", false),
+                ("/r/reading.js", true)
+            ]
+        );
+        let mut press = Hints::default();
+        press.assets("/r", "reading", Plan::SkipWasm);
+        assert_eq!(press.0.len(), 2);
+        assert_eq!(press.0[0].url, "/r/reading.css");
+        assert_eq!(press.0[1].url, "/r/reading.js");
+        assert!(press.0[1].cors);
+    }
 
     #[test]
     fn duplicate_destinations_keep_the_first_position_and_shared_assets_are_unique() {
@@ -215,7 +309,7 @@ mod tests {
             assert_eq!(plan(name, false), Plan::Inline);
         }
         for name in ["search", "gallery", "profile", "reading"] {
-            assert_eq!(plan(name, true), Plan::DocumentFirst);
+            assert_eq!(plan(name, true), Plan::StyleFirst);
             assert_eq!(plan(name, false), Plan::DocumentAndStyle);
         }
     }

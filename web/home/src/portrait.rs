@@ -131,9 +131,15 @@ impl Portrait {
         spawn_local(async move {
             if !decoded(&image).await {
                 this.warm[index].take();
-            } else {
-                this.warm_next();
+                return;
             }
+            // The first tap stays warm. Give the player and reader a head
+            // start before downloading the two less likely expressions.
+            // A tap bypasses this delay via prepare() and resumes the chain.
+            if !urgent && index == 1 && this.cursor.get().revision == 0 {
+                wait(1_000).await;
+            }
+            this.warm_next();
         });
     }
 
