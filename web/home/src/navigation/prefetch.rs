@@ -34,7 +34,7 @@ enum Plan {
     DocumentAndStyle,
     StyleFirst,
     WasmFirst,
-    SkipWasm,
+    StyleOrBindings,
 }
 
 enum Asset {
@@ -51,7 +51,7 @@ impl Plan {
             Self::DocumentAndStyle => &[Style],
             Self::StyleFirst => &[Style, Wasm, Bindings],
             Self::WasmFirst => &[Wasm, Style, Bindings],
-            Self::SkipWasm => &[Style, Bindings],
+            Self::StyleOrBindings => &[Style, Bindings],
         }
     }
 }
@@ -75,7 +75,7 @@ fn home_transfer_ms() -> Option<f64> {
 fn reader_plan(transfer: Option<f64>, background: bool) -> Plan {
     const DOCK_MS: f64 = 450.;
     match transfer {
-        Some(ms) if ms > DOCK_MS && !background => Plan::SkipWasm,
+        Some(ms) if ms > DOCK_MS && !background => Plan::StyleOrBindings,
         Some(ms) if ms > DOCK_MS && ms <= 2. * DOCK_MS => Plan::WasmFirst,
         _ => Plan::StyleFirst,
     }
@@ -136,6 +136,16 @@ impl Hints {
     fn add(&mut self, url: String, cors: bool) {
         if !self.0.iter().any(|hint| hint.url == url) {
             self.0.push(Hint { url, cors });
+        }
+    }
+
+    // The document is always first. During a short press budget, spend
+    // one more request on CSS, or on bindings if CSS is already covered.
+    fn select(&self, plan: Plan, mut issue: impl FnMut(&Hint) -> bool) {
+        for (index, hint) in self.0.iter().enumerate() {
+            if issue(hint) && index > 0 && plan == Plan::StyleOrBindings {
+                break;
+            }
         }
     }
 
@@ -219,11 +229,10 @@ pub(super) fn prepare((url, section): (String, &str), kind: Prefetch) {
     {
         hints.add(ui::reader_resource(&path), true);
     }
-    for hint in hints.0 {
-        if let Some(link) = hint.link() {
-            let _ = group.append_child(&link);
-        }
-    }
+    hints.select(plan, |hint| {
+        hint.link()
+            .is_some_and(|link| group.append_child(&link).is_ok())
+    });
     if plan == Plan::StyleFirst
         && section == "gallery"
         && let Some(template) = doc
@@ -258,9 +267,9 @@ mod tests {
             (None, StyleFirst, StyleFirst),
             (Some(200.), StyleFirst, StyleFirst),
             (Some(450.), StyleFirst, StyleFirst),
-            (Some(650.), WasmFirst, SkipWasm),
-            (Some(900.), WasmFirst, SkipWasm),
-            (Some(1200.), StyleFirst, SkipWasm),
+            (Some(650.), WasmFirst, StyleOrBindings),
+            (Some(900.), WasmFirst, StyleOrBindings),
+            (Some(1200.), StyleFirst, StyleOrBindings),
         ] {
             assert_eq!(reader_plan(transfer, true), queued);
             assert_eq!(reader_plan(transfer, false), pressed);
@@ -284,11 +293,33 @@ mod tests {
             ]
         );
         let mut press = Hints::default();
-        press.assets("/r", "reading", Plan::SkipWasm);
+        press.assets("/r", "reading", Plan::StyleOrBindings);
         assert_eq!(press.0.len(), 2);
         assert_eq!(press.0[0].url, "/r/reading.css");
         assert_eq!(press.0[1].url, "/r/reading.js");
         assert!(press.0[1].cors);
+    }
+
+    #[test]
+    fn a_limited_press_adds_only_the_first_missing_asset_after_the_document() {
+        let mut hints = Hints::default();
+        hints.add("/cs/".into(), false);
+        hints.assets("/r", "reading", Plan::StyleOrBindings);
+        for (covered, expected) in [
+            ("", vec!["/cs/", "/r/reading.css"]),
+            ("/cs/", vec!["/r/reading.css"]),
+            ("/r/reading.css", vec!["/cs/", "/r/reading.js"]),
+        ] {
+            let mut issued = Vec::new();
+            hints.select(Plan::StyleOrBindings, |hint| {
+                if hint.url == covered {
+                    return false;
+                }
+                issued.push(hint.url.clone());
+                true
+            });
+            assert_eq!(issued, expected);
+        }
     }
 
     #[test]
