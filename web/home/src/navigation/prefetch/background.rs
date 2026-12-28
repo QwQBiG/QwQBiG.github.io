@@ -149,7 +149,21 @@ impl Queue {
     }
 }
 
-pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn() {
+// Delays are relative to the previous stage. Let audio and CSS start
+// together, then stagger the unseen portrait and speculative links.
+// Never depend on a media event: the browser can ignore preload.
+fn warmup_delays(reader: Plan, first: bool) -> (i32, i32) {
+    if first && reader == Plan::SmallFirst {
+        (350, 350)
+    } else {
+        (0, 250)
+    }
+}
+
+pub(in crate::navigation) fn install(
+    music: impl Fn(bool) + 'static,
+    portrait: Option<impl Fn() + Clone + 'static>,
+) -> impl Fn() {
     let queue = Rc::new(Queue::default());
     let group = document().create_element("div").unwrap();
     let _ = group.set_attribute("hidden", "");
@@ -167,29 +181,36 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
             return;
         }
         queue.ready.set(false);
-        // On a slow transfer only the shared stylesheet may start alongside
-        // the player. It occupies a normal slot until its load or error event.
-        let slow_start =
-            enabled && queue.pending.borrow().is_none() && queue.reader() == Plan::SmallFirst;
-        if slow_start {
+        music(enabled);
+        if !enabled {
+            return;
+        }
+        let (portrait_ms, links_ms) =
+            warmup_delays(queue.reader(), queue.pending.borrow().is_none());
+        if portrait_ms > 0 {
             let mut style = Hints::default();
             style.package("reading", Plan::DocumentAndStyle);
             if let Some(hint) = style.0.first() {
                 queue.issue(&group, hint);
             }
         }
-        music(enabled);
-        if enabled {
-            let queue = queue.clone();
-            let group = group.clone();
-            spawn_local(async move {
-                // On a weak connection, give CSS one dock interval before
-                // guessing Posts. An actual selection never waits for this.
-                crate::wait(if slow_start { 450 } else { 250 }).await;
-                queue.ready.set(true);
+        let portrait = portrait.clone();
+        let queue = queue.clone();
+        let group = group.clone();
+        spawn_local(async move {
+            if portrait_ms > 0 {
+                crate::wait(portrait_ms).await;
+            }
+            if queue.enabled.get()
+                && let Some(warm) = portrait
+            {
+                warm();
+            }
+            crate::wait(links_ms).await;
+            if queue.enabled.get() && !queue.ready.replace(true) {
                 queue.pump(&group);
-            });
-        }
+            }
+        });
     });
     for event in ["load", "pageshow", "pagehide"] {
         let refresh = update.clone();
@@ -204,6 +225,16 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_cold_slow_transfer_defers_the_unseen_expression() {
+        assert_eq!(warmup_delays(Plan::SmallFirst, true), (350, 350));
+        for plan in [Plan::SmallFirst, Plan::WasmFirst, Plan::StyleFirst] {
+            assert_eq!(warmup_delays(plan, false), (0, 250));
+        }
+        assert_eq!(warmup_delays(Plan::WasmFirst, true), (0, 250));
+        assert_eq!(warmup_delays(Plan::StyleFirst, true), (0, 250));
+    }
 
     #[test]
     fn focus_keeps_the_shared_reader_order_for_every_list() {

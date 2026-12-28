@@ -104,7 +104,10 @@ fn can_warm(primary: bool, pointer: &str) -> bool {
     primary && matches!(pointer, "mouse" | "pen")
 }
 
-pub fn install(music_preload: impl Fn(bool) + 'static) {
+pub fn install(
+    music_preload: impl Fn(bool) + 'static,
+    portrait_preload: Option<impl Fn() + Clone + 'static>,
+) {
     let reduced = query("(prefers-reduced-motion: reduce)");
     let _ = document().body().unwrap().set_attribute("data-entered", "");
     if returning() && !reduced.matches() {
@@ -132,7 +135,7 @@ pub fn install(music_preload: impl Fn(bool) + 'static) {
         }
     });
     // Restore the dock before checking whether a cached visit can resume.
-    let on_depart = prefetch::install(music_preload);
+    let on_depart = prefetch::install(music_preload, portrait_preload);
     // Touch scrolling also fires pointerdown. Only a click commits the
     // selection, pauses the background queue and starts the dock motion.
     let motion = reduced.clone();
