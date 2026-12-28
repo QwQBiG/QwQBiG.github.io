@@ -33,6 +33,7 @@ enum Plan {
     Inline,
     DocumentAndStyle,
     StyleFirst,
+    SmallFirst,
     WasmFirst,
     StyleOrBindings,
 }
@@ -50,6 +51,7 @@ impl Plan {
             Self::Inline => &[],
             Self::DocumentAndStyle => &[Style],
             Self::StyleFirst => &[Style, Wasm, Bindings],
+            Self::SmallFirst => &[Style, Bindings, Wasm],
             Self::WasmFirst => &[Wasm, Style, Bindings],
             Self::StyleOrBindings => &[Style, Bindings],
         }
@@ -69,14 +71,20 @@ fn home_transfer_ms() -> Option<f64> {
     (start > 0. && end > start).then_some(end - start)
 }
 
-// Give the binary a head start only when it needs more than a dock animation
-// but can still finish in the background. On a fast transfer, a late stylesheet
-// can cost an entire round trip before the list paints.
+// If the binary is unlikely to finish even with a head start, finish the
+// small shared files first. Do not add bindings on top of a slow CSS read.
 fn reader_plan(transfer: Option<f64>, background: bool) -> Plan {
     const DOCK_MS: f64 = 450.;
     match transfer {
+        Some(ms) if ms > 2. * DOCK_MS => {
+            if background {
+                Plan::SmallFirst
+            } else {
+                Plan::DocumentAndStyle
+            }
+        }
         Some(ms) if ms > DOCK_MS && !background => Plan::StyleOrBindings,
-        Some(ms) if ms > DOCK_MS && ms <= 2. * DOCK_MS => Plan::WasmFirst,
+        Some(ms) if ms > DOCK_MS => Plan::WasmFirst,
         _ => Plan::StyleFirst,
     }
 }
@@ -269,7 +277,8 @@ mod tests {
             (Some(450.), StyleFirst, StyleFirst),
             (Some(650.), WasmFirst, StyleOrBindings),
             (Some(900.), WasmFirst, StyleOrBindings),
-            (Some(1200.), StyleFirst, StyleOrBindings),
+            (Some(901.), SmallFirst, DocumentAndStyle),
+            (Some(1200.), SmallFirst, DocumentAndStyle),
         ] {
             assert_eq!(reader_plan(transfer, true), queued);
             assert_eq!(reader_plan(transfer, false), pressed);

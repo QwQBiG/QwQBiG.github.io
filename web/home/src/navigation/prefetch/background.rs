@@ -1,8 +1,8 @@
 //! Warm the routes actually linked from this homepage. Let the browser decide
 //! whether to honor each low priority hint. A click can always skip the queue.
-use super::{Hint, Hints, home_transfer_ms, plan, reader_plan, target};
+use super::{Hint, Hints, Plan, home_transfer_ms, plan, reader_plan, target};
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     rc::Rc,
     vec::IntoIter,
 };
@@ -13,12 +13,19 @@ use web_sys::{Element, Event, HtmlAnchorElement, PointerEvent};
 
 const LIMIT: usize = 2;
 
-fn destinations() -> IntoIter<Hint> {
+fn order(section: &str, reader: Plan) -> Plan {
+    if section == "reading" {
+        reader
+    } else {
+        plan(section, true)
+    }
+}
+
+fn destinations(reader: Plan) -> IntoIter<Hint> {
     let mut hints = Hints::default();
     // Keep Posts and the shared reader first, then the latest work, even
     // though its card follows all the individual tags in the home grid.
     let cards = by_id("home-cards");
-    let posts = reader_plan(home_transfer_ms(), true);
     for selector in [
         "a[href='/cs/']",
         "a[data-latest-posts]",
@@ -34,12 +41,7 @@ fn destinations() -> IntoIter<Hint> {
                 && !link.has_attribute("download")
                 && let Some((url, section)) = target(link)
             {
-                let order = if url == "/cs/" {
-                    posts
-                } else {
-                    plan(section, true)
-                };
-                hints.destination(url, section, order);
+                hints.destination(url, section, order(section, reader));
             }
         }
     }
@@ -58,12 +60,22 @@ fn promote(pending: &mut [Hint], chosen: Hints) {
 
 #[derive(Default)]
 struct Queue {
+    reader: OnceCell<Plan>,
     pending: RefCell<Option<IntoIter<Hint>>>,
     in_flight: Cell<usize>,
     enabled: Cell<bool>,
+    ready: Cell<bool>,
 }
 
 impl Queue {
+    // Sample after load. Hover and focus only change the destination, not
+    // the measured order of the shared resources.
+    fn reader(&self) -> Plan {
+        *self
+            .reader
+            .get_or_init(|| reader_plan(home_transfer_ms(), true))
+    }
+
     fn prioritize(&self, event: Event) {
         if !self.enabled.get()
             || event
@@ -72,10 +84,11 @@ impl Queue {
         {
             return;
         }
-        // A focus or hover during the player's head start can order the
-        // queue, but only the scheduled pump may start its first requests.
+        // While the player buffers, focus and hover only reorder pending work.
         let mut pending = self.pending.borrow_mut();
-        let hints = pending.get_or_insert_with(destinations).as_mut_slice();
+        let hints = pending
+            .get_or_insert_with(|| destinations(self.reader()))
+            .as_mut_slice();
         if hints.is_empty() {
             return;
         }
@@ -86,24 +99,28 @@ impl Queue {
             && let Some((url, section)) = link.dyn_ref().and_then(target)
         {
             let mut chosen = Hints::default();
-            chosen.destination(url, section, plan(section, true));
+            chosen.destination(url, section, order(section, self.reader()));
             promote(hints, chosen);
         }
     }
 
+    fn issue(&self, group: &Element, hint: &Hint) {
+        let Some(link) = hint.link() else { return };
+        let _ = link.set_attribute("fetchpriority", "low");
+        if group.append_child(&link).is_ok() {
+            self.in_flight.set(self.in_flight.get() + 1);
+        }
+    }
+
     fn pump(&self, group: &Element) {
-        if !self.enabled.get() || !ui::can_prefetch(Prefetch::Speculative) {
+        if !self.enabled.get() || !self.ready.get() || !ui::can_prefetch(Prefetch::Speculative) {
             return;
         }
         let mut pending = self.pending.borrow_mut();
-        let hints = pending.get_or_insert_with(destinations);
+        let hints = pending.get_or_insert_with(|| destinations(self.reader()));
         while self.in_flight.get() < LIMIT {
             let Some(hint) = hints.next() else { break };
-            let Some(link) = hint.link() else { continue };
-            let _ = link.set_attribute("fetchpriority", "low");
-            if group.append_child(&link).is_ok() {
-                self.in_flight.set(self.in_flight.get() + 1);
-            }
+            self.issue(group, &hint);
         }
     }
 
@@ -149,13 +166,27 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
         if queue.enabled.replace(enabled) == enabled {
             return;
         }
+        queue.ready.set(false);
+        // On a slow transfer only the shared stylesheet may start alongside
+        // the player. It occupies a normal slot until its load or error event.
+        let slow_start =
+            enabled && queue.pending.borrow().is_none() && queue.reader() == Plan::SmallFirst;
+        if slow_start {
+            let mut style = Hints::default();
+            style.package("reading", Plan::DocumentAndStyle);
+            if let Some(hint) = style.0.first() {
+                queue.issue(&group, hint);
+            }
+        }
         music(enabled);
         if enabled {
             let queue = queue.clone();
             let group = group.clone();
             spawn_local(async move {
-                // Give the native player the first network turn.
-                crate::wait(250).await;
+                // On a weak connection, give CSS one dock interval before
+                // guessing Posts. An actual selection never waits for this.
+                crate::wait(if slow_start { 450 } else { 250 }).await;
+                queue.ready.set(true);
                 queue.pump(&group);
             });
         }
@@ -173,6 +204,28 @@ pub(in crate::navigation) fn install(music: impl Fn(bool) + 'static) -> impl Fn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn focus_keeps_the_shared_reader_order_for_every_list() {
+        for (transfer, second) in [
+            (200., "reading.css"),
+            (700., "reading_bg.wasm"),
+            (1400., "reading.css"),
+        ] {
+            let reader = reader_plan(Some(transfer), true);
+            let mut links = Hints::default();
+            links.add("/cs/".into(), false);
+            links.assets("/r", "reading", reader);
+            links.add("/tags/".into(), false);
+            let mut chosen = Hints::default();
+            chosen.add("/tags/".into(), false);
+            chosen.assets("/r", "reading", order("reading", reader));
+            promote(&mut links.0, chosen);
+            assert_eq!(links.0[0].url, "/tags/");
+            assert_eq!(links.0[1].url, format!("/r/{second}"));
+            assert_eq!(order("gallery", reader), Plan::StyleFirst);
+        }
+    }
 
     #[test]
     fn a_choice_moves_only_pending_resources_and_keeps_document_first() {
