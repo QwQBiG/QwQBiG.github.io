@@ -1,4 +1,4 @@
-//! Anonymous reads share the response body through the last byte.
+//! Reader requests share the response body through the last byte.
 //! Reserve the URL before spawn_local so events in one turn see the same read.
 use crate::payload::{self, Body};
 use asyncband::{
@@ -12,7 +12,9 @@ use std::{
 use ui::window;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{AbortController, RequestCredentials, RequestInit, Response};
+use web_sys::{
+    AbortController, RequestCredentials, RequestInit, RequestMode, RequestRedirect, Response,
+};
 
 type Outcome = Result<Body, Failure>;
 
@@ -180,9 +182,20 @@ impl Read {
     }
 
     async fn download(self: &Rc<Self>) -> Outcome {
+        // Only the transfer uses the smaller article document. Keep the
+        // public path as the singleflight key and history entry.
+        let resource = ui::reader_resource(&self.path);
+        let article = resource != self.path;
         let controller = AbortController::new()?;
         let options = RequestInit::new();
-        options.set_credentials(RequestCredentials::Omit);
+        if article {
+            // Omit can open a second connection even on a cache hit at the edge.
+            // Use the browser's same-origin default for static reader.json only.
+            options.set_mode(RequestMode::SameOrigin);
+            options.set_redirect(RequestRedirect::Manual);
+        } else {
+            options.set_credentials(RequestCredentials::Omit);
+        }
         options.set_signal(Some(&controller.signal()));
         let _ = self.controller.set(controller);
 
@@ -200,9 +213,6 @@ impl Read {
         self.timer
             .set(Some((schedule(&callback, budget)?, callback)));
         let result = async {
-            // Keep the public URL as the singleflight key and history entry.
-            // Only the transfer uses a smaller, script-free article document.
-            let resource = ui::reader_resource(&self.path);
             let response: Response =
                 JsFuture::from(browser.fetch_with_str_and_init(&resource, &options))
                     .await?
@@ -213,7 +223,7 @@ impl Read {
             if !response.ok() || response.redirected() {
                 return Err(Failure::FullPage);
             }
-            let body = if resource != self.path {
+            let body = if article {
                 response.json()?
             } else {
                 response.text()?
